@@ -27,7 +27,7 @@ async function main(){
   const renderer=new THREE.WebGLRenderer({canvas,context:gl,antialias:true}); renderer.info.autoReset=true;
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.25,42000); camera.rotation.order='YXZ';
   const dbg=gl.getExtension('WEBGL_debug_renderer_info'),gpu=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):''; const mobile=matchMedia('(pointer:coarse)').matches;
-  const autoQ=/swiftshader|llvmpipe/i.test(gpu)?1:/adreno[^0-9]*(8\d\d|7[4-9]\d)|apple|mali-g(7[1-9]|9)|immortalis|xclipse/i.test(gpu)?2:mobile?1:2;
+  const autoQ=/swiftshader|llvmpipe/i.test(gpu)||(mobile&&/apple/i.test(gpu))?1:/adreno[^0-9]*(8\d\d|7[4-9]\d)|apple|mali-g(7[1-9]|9)|immortalis|xclipse/i.test(gpu)?2:mobile?1:2;
   let qMode=num('q')??'auto'; const season=['summer','fall','winter'].includes(Q.get('season'))?Q.get('season'):'summer';
   const uv=v=>({value:v}), u={uTime:uv(0),uSun:uv(new THREE.Vector3(0,1,0)),uSunCol:uv(new THREE.Color()),uSkyCol:uv(new THREE.Color()),uGroundCol:uv(new THREE.Color()),uSnow:uv(season==='winter'?1:0),uFall:uv(season==='fall'?1:0),uWind:uv(new THREE.Vector2(1,.3)),uNight:uv(0)};
   // --- time slicing: await ctx.idle() continues at once while the frame's budget lasts, else in a later frame
