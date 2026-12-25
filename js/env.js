@@ -53,7 +53,7 @@ export function patchShaders(){
   color=O*color; color=pow(max(vec3(0.),color),vec3(2.2)); color=clamp(LINEAR_REC2020_TO_LINEAR_SRGB*color,0.,1.);
   if(covLook.x>.5){ // film: olive greens, teal in the shade, amber in the light, a soft shoulder
    float g=max(0.,color.g-max(color.r,color.b)); color+=vec3(.46,-.10,-.04)*g; float b=max(0.,color.b-max(color.r,color.g)); color+=vec3(-.02,.36,-.10)*b;
-   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.10,0.); color*=mix(vec3(.90,1.02,1.03),vec3(1.09,1.0,.86),smoothstep(.02,.42,l)); color+=vec3(.002,.0075,.0085)*(1.-smoothstep(0.,.12,l))*smoothstep(.0,.02,l);
+   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.10,0.); color*=mix(vec3(.90,1.02,1.03),vec3(1.07,1.0,.89),smoothstep(.02,.42,l)); color+=vec3(.002,.0075,.0085)*(1.-smoothstep(0.,.12,l))*smoothstep(.0,.02,l);
    color=mix(color,color*color*(3.-2.*color),.22); return clamp(color,0.,1.); }
   // the painted look: richer color, cool lifted shade, warm light
   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.20,0.); color+=vec3(.010,.013,.034)*(1.-smoothstep(0.,.20,l))*smoothstep(.0,.02,l); color*=mix(vec3(1.),vec3(1.07,1.02,.93),smoothstep(.22,.75,l)); return clamp(color,0.,1.); }`);
@@ -130,7 +130,7 @@ export function createEnv(ctx){
   let pm=null,rt=null; const envScene=new THREE.Scene(); E.envScene=envScene;
   E.refreshEnv=()=>{ if(!envScene.children.length)return; pm=pm||new THREE.PMREMGenerator(renderer); const old=rt,tm=renderer.toneMapping; renderer.toneMapping=THREE.NoToneMapping; rt=pm.fromScene(envScene,0,.1,100,{size:128}); renderer.toneMapping=tm; scene.environment=rt.texture; scene.environmentIntensity=1; if(old)old.dispose(); E.envAge=0; };
   let sAge=0; E.update=(dt,cam,ground)=>{ if(E.dirty){const n=performance.now();if(!E._c||n-E._c>110){E._c=n;E.compute();}} E.envAge+=dt; if(E.envAge>1e8||(E.wantEnv&&E.envAge>2)){E.wantEnv=false;E.refreshEnv();}
-    const alt=Math.max(0,cam.position.y-ground),sh=sun.shadow; sh.near0=Math.max(E.near0||24,alt*1.6); sh.dist=Math.max(E.shadowDist,Math.min(900,alt*3.2)); sAge+=dt; if(sh.stale(cam)||sAge>(E.shadowEvery||.12)){renderer.shadowMap.needsUpdate=true;sAge=0;} };
+    const alt=Math.max(0,cam.position.y-ground),sh=sun.shadow; sh.near0=Math.max(E.near0||24,alt*1.6); sh.dist=Math.max(E.shadowDist*(LK.x&&!LK.y?.7:1),Math.min(900,alt*3.2)); sAge+=dt; if(sh.stale(cam)||sAge>(E.shadowEvery||.12)){renderer.shadowMap.needsUpdate=true;sAge=0;} };
   E.contextLost=()=>{pm=null;rt=null;scene.environment=null;E.envAge=1e9;};
   return E;
 }

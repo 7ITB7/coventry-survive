@@ -37,7 +37,7 @@
 .fight .aimb{right:104px;bottom:4px}.fight .rel{right:104px;bottom:66px}
 #ui .wpn{right:0;bottom:106px;min-height:48px;max-width:190px;display:flex;align-items:center;gap:8px;padding:5px 13px 3px 10px;border-radius:10px;background:var(--sd);color:var(--sl);text-align:left}.wpn svg{width:20px;height:20px;flex:none}.wpn b{display:block;font-size:14.5px;line-height:1.15;font-weight:700;white-space:nowrap}.wpn small{font-size:14px;line-height:1.1;font-weight:600;color:#d8dad2}
 .menu2{right:var(--r);bottom:calc(var(--b) + 164px);display:flex;flex-direction:column;gap:9px}
-.drv2 .fight,.drv2 .menu2{display:none}.drv2 .acts2{bottom:calc(var(--b) + 176px)}
+.drv2 .fight,.drv2 .menu2 .fb:not(.vw){display:none}.drv2 .menu2{bottom:auto;top:calc(var(--t) + 162px)}.drv2 .acts2{bottom:calc(var(--b) + 176px)}
 .spd{right:var(--r);bottom:calc(var(--b) + 14px);padding:8px 16px 6px;border-radius:10px;background:var(--sd);text-align:right}.spd b{display:block;font-size:26px;line-height:1.05;font-weight:800;font-variant-numeric:tabular-nums}.spd small{font-size:14px;font-weight:600;color:#d8dad2}
 .ride .acts2{left:auto;right:var(--r);transform:none;align-items:flex-end;bottom:calc(var(--b) + 88px);width:auto}
 .card2 .who{margin:-6px 0 2px;font-size:14.5px;color:#a9aea6}#ui .card2 .sb small{display:block;font-size:13px;font-weight:500;opacity:.8}

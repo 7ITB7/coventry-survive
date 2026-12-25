@@ -174,3 +174,5 @@
 }
 @media (min-width:1000px) and (min-height:600px){.mini{width:148px;height:148px}.tools{width:148px}.head{right:calc(var(--r) + 170px)}.blade b{font-size:27px}}
 @media (prefers-reduced-motion:reduce){#ui *{transition:none!important}}
+
+.spdo{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);transform:translateX(-50%);z-index:30;padding:4px 10px 3px;border-radius:8px;background:rgba(0,0,0,.72);color:#fff;font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}.spdo[hidden]{display:none}

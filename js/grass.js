@@ -158,13 +158,13 @@ export default async function create(ctx) {
   const fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), S = new THREE.Sphere(), last = { x: 1e9, z: 0, y: 0, fx: 0, fz: 0, fy: 0 }, dir = new THREE.Vector3(); let tick = 0;
   const stats = { up: 0, flat: 0, tris: 0, cells: 0 };
   function update(dt, cp) {
-    const cam = ctx.camera, p = cam.position; tick++; u.uRG.value.set(Q[0], Q[1], Q[2]); cam.getWorldDirection(dir);
+    const cam = ctx.camera, p = cam.position; tick++; { const k = LK.x && !LK.y ? .72 : 1; u.uRG.value.set(Q[0] * k, Q[1] * k, Q[2] * k); } cam.getWorldDirection(dir);
     const g0 = ctx.height(p.x, p.z), alt = g0 == null ? 0 : p.y - g0; root.visible = alt < 40 && tiles.size > 0; if (!root.visible) return;
     if (!dirty && Math.hypot(p.x - last.x, p.z - last.z) < 1.5 && dir.x * last.fx + dir.y * last.fy + dir.z * last.fz > .992) { u.uCamG.value.set(p.x - root.position.x, p.y, p.z - root.position.z); return; }
     dirty = false; last.x = p.x; last.z = p.z; last.fx = dir.x; last.fy = dir.y; last.fz = dir.z;
     const ox = Math.round(p.x / 32) * 32, oz = Math.round(p.z / 32) * 32; root.position.set(ox, 0, oz); u.uCamG.value.set(p.x - ox, p.y, p.z - oz);
     cam.updateMatrixWorld(); M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(M4);
-    const R = Math.max(Q[0], Q[1]), c0 = Math.floor((p.x - R) / CS), c1 = Math.floor((p.x + R) / CS), d0 = Math.floor((p.z - R) / CS), d1 = Math.floor((p.z + R) / CS); up.n = lawn.n = flat.n = 0; let made = 0; const budget = ctx.loading || cells.size < 4 ? 999 : 5; stats.cells = 0;
+    const R = Math.max(Q[0], Q[1]) * (LK.x && !LK.y ? .72 : 1), c0 = Math.floor((p.x - R) / CS), c1 = Math.floor((p.x + R) / CS), d0 = Math.floor((p.z - R) / CS), d1 = Math.floor((p.z + R) / CS); up.n = lawn.n = flat.n = 0; let made = 0; const budget = ctx.loading || cells.size < 4 ? 999 : 5; stats.cells = 0;
     for (let ring = 0; ring <= Math.ceil(R / CS); ring++) for (let j = d0; j <= d1; j++) for (let i = c0; i <= c1; i++) {
       const pi = Math.floor(p.x / CS), pj = Math.floor(p.z / CS); if (Math.max(Math.abs(i - pi), Math.abs(j - pj)) !== ring) continue;
       const mx = (i + .5) * CS, mz = (j + .5) * CS, d = Math.hypot(mx - p.x, mz - p.z) - 5.7; if (d > R) continue;

@@ -60,5 +60,5 @@ export function detail(THREE, old) {
 }
 /** sleeves of the new look: a worn red flannel shirt instead of flat red */
 export function flannel(THREE, old, base) {
-  const g = old.g.clone(), C = g.attributes.aC.array, M = g.attributes.aM.array, n = C.length / 4; for (let i = 0; i < n; i++) { const l = Math.min(1.25, C[i * 4] / 150); if (M[i * 4] % 16 !== 15) continue; M[i * 4] = 2; M[i * 4 + 1] = 160; const y = 92 * l; C[i * 4] = y * 1.02; C[i * 4 + 1] = y * .62; C[i * 4 + 2] = y * .60; } return { ...old, g };
+  const g = old.g.clone(), C = g.attributes.aC.array, M = g.attributes.aM.array, n = C.length / 4; for (let i = 0; i < n; i++) { const l = Math.min(1.25, C[i * 4] / 150); if (M[i * 4] % 16 !== 15) continue; M[i * 4] = 2; M[i * 4 + 1] = 160; const y = 82 * l; C[i * 4] = y * 1.02; C[i * 4 + 1] = y * .62; C[i * 4 + 2] = y * .60; } return { ...old, g };
 }

@@ -34,7 +34,8 @@ float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;`)
     c=mix(c,room*.72*(.4+.6*hBt.a),hGlass);
     float lit=step(hh(sd+3.),.42)*smoothstep(.25,.6,uNight); vec3 warm=mix(vec3(1.,.62,.30),vec3(1.,.80,.56),hh(sd+9.));
     hGlow=warm*lit*(.10+room*1.9)*hGlass*(.55+.9*hh(sd+5.)); }
-  if(vZn>.01&&hGlass<.5){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
+  if(vZn>.01&&covLook.y<.5&&(fl&${F_ROOF})!=0){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hh(dot(hCol.rgb,vec3(17.3,41.7,9.1)))>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*vZn); }
+  if(vZn>.01&&covLook.y>.5&&hGlass<.5){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
     bool roof=(fl&${F_ROOF})!=0; float hk=hh(dot(hCol.rgb,vec3(17.3,41.7,9.1))); vec2 q=roof?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float s1=texture(hA,vec3(vec2(q.x*.42,q.y*.036),${L.stucco}.)).r, s2=texture(hA,vec3(q*.115+.2,${L.concrete}.)).r; float k=vZn;
     if(roof){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hk>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*k); c*=1.+k*(clamp((s2-.34)*2.2,-.30,.24)+(s1-.75)*.8); }
     else if((fl&${F_GRIME})!=0){ float dirt=clamp((.80-s1)*2.6+(.36-s2)*1.8,0.,1.); c=mix(c,c*vec3(.70,.62,.50),dirt*.62*k); c*=1.+.05*k; }

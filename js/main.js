@@ -55,7 +55,7 @@ async function main(){
     setQuality(q){ qMode=q==='auto'||q==null?'auto':Math.max(0,Math.min(3,+q|0)); applyQ(qMode==='auto'?autoQ:qMode); emit('quality',ctx.quality);wake(); },
     get quality(){return qMode;},
     /** 0 Classic, 1 New, 2 New Light */
-    get look(){return look;}, setLook(n){ n=+n|0; if(n===look||n<0||n>2)return; look=n; setLK(n); env.dirty=true; env.wantEnv=true; terrain?.setLook(); far?.setSeason(ctx.season); for(const o of modules)try{o.api?.setLook?.(n);}catch(e){console.error(o.name,e);} emit('look',n); wake(); },
+    get look(){return look;}, /** resolution the picture is really drawn at, 0..1: it drops by itself when a phone cannot keep up */ get sharp(){return scale;}, get fps(){return 1000/ema;}, setLook(n){ n=+n|0; if(n===look||n<0||n>2)return; look=n; setLK(n); env.dirty=true; env.wantEnv=true; terrain?.setLook(); far?.setSeason(ctx.season); for(const o of modules)try{o.api?.setLook?.(n);}catch(e){console.error(o.name,e);} emit('look',n); wake(); },
     /** resolves when the full tiles around (x,z) are built (or after maxMs) */
     ready(x,z,r=260,maxMs=20000){const t0=performance.now(),p={x,z};return new Promise(y=>{const f=()=>{if(!stream||stream.progress(p,r)>=1||performance.now()-t0>maxMs)y();else setTimeout(f,60);};f();});},
     isReady(){return !stream||stream.progress(camera.position,260)>=1;},
