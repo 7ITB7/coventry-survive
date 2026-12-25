@@ -120,7 +120,7 @@ const RE = /* glsl */`
 #include <lights_lambert_pars_fragment>
 void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
   float nl=dot(geometryNormal,directLight.direction);
-  float w=mix(saturate(nl), saturate((nl+.42)/1.42)*.86, gLeaf);
+  float q0=saturate((nl+.42)/1.42), w=mix(mix(saturate(nl),smoothstep(.02,.22,nl)*.9,.6), .26*smoothstep(.10,.30,q0)+.62*smoothstep(.40,.56,q0)+.16*smoothstep(.72,.86,q0), gLeaf);
   float back=saturate(dot(-geometryViewDir,directLight.direction));
   vec3 tr=material.diffuseColor*vec3(1.35,1.42,.62)*(.30*saturate(.35-nl)+.95*back*back*back)*gLeaf*(1.-uSnowT*.6);
   float ao=mix(.42,1.,gAO);
@@ -191,7 +191,8 @@ export default async function create(ctx) {
     else if(uA2C>.5){ a=clamp((a-.45)/max(fwidth(a),.06)+.5,0.,1.); if(a<.03) discard; diffuseColor.a=a; } else if(a<.45) discard;
     float d=t.r*t.r*4.; gLeaf=1.-t.b; gVar=t.g;
     vec3 lf=mix(vL1,vL2,smoothstep(.45,.95,t.g))*mix(vec3(.90,.97,1.05),vec3(1.12,1.04,.86),t.g);
-    col=mix(lf*(.12+1.10*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
+    d=mix(d,.34+.34*smoothstep(.20,.34,d)+.42*smoothstep(.52,.70,d),.72);
+    col=mix(lf*vec3(1.16,1.26,.98)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
     if(twig) col=vWd*.72*(.45+.7*d);
     col=twig?mix(col,vec3(.74,.77,.82),uSnowT*.16*smoothstep(.2,.8,nwP.y)):snowMix(col,nwP,1.,fract(t.g*3.+d));
   }

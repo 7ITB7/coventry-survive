@@ -97,7 +97,7 @@ export const BUILD = [
   { id: 'radio', n: 'Radio mast', d: 'Call for help', need: { radio: 1, scrap: 3, parts: 2 }, r: .8, one: 1 }
 ];
 export const PLACES = {
-  gas: { x: 2520, z: 697, id: '7ce94eed', n: 'the gas station on Main Street' }, fire: { x: 1943, z: -293, id: '897fa8e1', n: 'the fire station at 1755 Main Street' }, pharmacy: { x: -2730, z: -2315, id: '10c9a68b', n: 'the pharmacy at 3514 Main Street' }, north: { x: -2492, z: -2001, id: 'bdace9e1', n: 'the North Coventry fire station' }, lake: { x: 2288, z: 1126, n: 'the lake beach at Patriots Park' }
+  gas: { x: 2520, z: 697, id: '7ce94eed', n: 'the gas station on Main Street' }, fire: { x: 1943, z: -293, id: '897fa8e1', n: 'the fire station at 1755 Main Street' }, pharmacy: { x: 1628, z: 1937, id: 'b00be82a', n: 'the corner store on South Street' }, north: { x: 1094, z: 1538, id: '43c4cfb5', n: 'the South Street fire station' }, lake: { x: 2288, z: 1126, n: 'the lake beach at Patriots Park' }
 };
 /** steps of the first version, so an old saved game finds its place */
 export const OLD = ['arm', 'base', 'wall', 'gas', 'radio', 'meds', 'gen', 'mast', 'call', 'hold', 'out', 'free'];
@@ -111,7 +111,7 @@ export const STEPS = [
   { id: 'hood', t: 'Meet a neighbor', s: 'A few people nearby are still holding on', spot: 1 },
   { id: 'gas', t: 'Get gas', s: 'Take the truck to the gas station on Main Street', p: 'gas', item: 'gas', n: 2 },
   { id: 'radio', t: 'Get the emergency radio', s: 'It is in the fire station at 1755 Main Street', p: 'fire', item: 'radio' },
-  { id: 'meds', t: 'Get antibiotics', s: 'Try the pharmacy across town, at 3514 Main Street', p: 'pharmacy', item: 'antibiotics' },
+  { id: 'meds', t: 'Get antibiotics', s: 'Try the pharmacy shelf at the corner store on South Street, across the lake', p: 'pharmacy', item: 'antibiotics' },
   { id: 'dose', t: 'Deliver the antibiotics', s: 'Talk to whoever runs the place', spot: 1 },
   { id: 'danny', t: 'Find Danny', s: 'He is at the Kings camp', spot: 1 },
   { id: 'truck', t: 'Stop the courier', s: 'Danny knows which road they use', q: 'truck', spot: 1 },
@@ -120,9 +120,9 @@ export const STEPS = [
   { id: 'samples', t: 'Get 3 samples of the cure', s: 'Steal, trade or fight. The Clans tab has your options' },
   { id: 'mask', t: 'Find the 3 scientists', s: 'Three of your neighbors are lying. The Case tab has your clues' },
   { id: 'bite', t: 'Meet Rae on the road', s: 'She says someone has been following her', q: 'bite', spot: 1 },
-  { id: 'herd', t: 'Bring down the gate', s: 'Station Nine is in the state forest. You need an army', q: 'herd', spot: 1 },
+  { id: 'herd', t: 'Bring down the gate', s: 'Station Nine is in the woods off Lewis Hill Road. You need an army', q: 'herd', spot: 1 },
   { id: 'lab', t: 'Go into Station Nine', s: 'Finish this where it started', q: 'lab', spot: 1 },
-  { id: 'gen', t: 'Get a generator', s: 'You have what the world needs. Now call the boat. The North Coventry fire station kept a spare', p: 'north', item: 'generator' },
+  { id: 'gen', t: 'Get a generator', s: 'You have what the world needs. Now call the boat. The South Street fire station kept a spare', p: 'north', item: 'generator' },
   { id: 'mast', t: 'Build the generator and the radio mast', s: 'Both go inside your walls at the base' },
   { id: 'call', t: 'Call for help', s: 'Use the radio at your base after dark' },
   { id: 'hold', t: 'Hold out until dawn', s: 'The call was loud. Everything heard it' },

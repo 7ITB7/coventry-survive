@@ -19,7 +19,7 @@ export default function createQuests(L) {
   // ------------------------------------------------------------------ places
   const free = (x, z, r = .5) => !block(x, z, r) && !trunk(x, z, r * .7) && T.wet(x, z) < .3;
   function around(x, z, r0, r1, r = .6) { for (let i = 0; i < 40; i++) { const a = R() * 6.28, d = r0 + R() * (r1 - r0), q = { x: x + Math.sin(a) * d, z: z - Math.cos(a) * d }; if (free(q.x, q.z, r) && !g.fence(x, z, q.x, q.z)) return q; } return { x, z }; }
-  const road = (x, z, m = 420) => nav.nearest(x, z, m);
+  const road = (x, z, m = 420) => nav.nearest(x, z, m, s => nav.open(s) && nav.fl[s] & 4);
   function side(x, z, off = 2.6) { const k = road(x, z); if (!k) return { ...around(x, z, 0, 14), h: 0 }; for (const o of [off, off + 2, off + 5, off + 9]) for (const s of [1, -1]) { const a = k.h + 1.5708 * s, q = { x: k.x + Math.sin(a) * (k.hw + o), z: k.z - Math.cos(a) * (k.hw + o), h: a + Math.PI }; if (free(q.x, q.z, .8)) return q; } return { x: k.x, z: k.z, h: k.h }; }
   /** a stretch of road from here, as points */
   function path(x, z, len, h) {

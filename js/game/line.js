@@ -1,0 +1,66 @@
+// The Line: the army's wall around the lake, Main Street and Brenda Lane. ringMath is plain numbers; createLine(L) draws the wall near the player.
+import { RING, GATES } from './line_data.js';
+const hyp = Math.hypot, N = RING.length;
+/** metres inside the wall (negative outside), with the closest point on it in o */
+export function depth(x, z, o) {
+  let m = 1e9, c = false; for (let i = 0, j = N - 1; i < N; j = i++) { const a = RING[j], b = RING[i], ex = b[0] - a[0], ez = b[1] - a[1]; if ((b[1] > z) !== (a[1] > z) && x < (a[0] - b[0]) * (z - b[1]) / (a[1] - b[1]) + b[0]) c = !c; let t = ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez); t = t < 0 ? 0 : t > 1 ? 1 : t; const px = a[0] + ex * t, pz = a[1] + ez * t, d = hyp(x - px, z - pz); if (d < m) { m = d; if (o) { o.x = px; o.z = pz; o.i = j; } } }
+  return c ? m : -m;
+}
+export const inside = (x, z, m = 0) => depth(x, z) > m;
+// a coarse picture of where the wall is close, so that asking costs next to nothing in the middle of town
+const GX = 32, x0 = Math.min(...RING.map(p => p[0])) - 64, z0 = Math.min(...RING.map(p => p[1])) - 64, W = Math.ceil((Math.max(...RING.map(p => p[0])) + 64 - x0) / GX), D = Math.ceil((Math.max(...RING.map(p => p[1])) + 64 - z0) / GX), far = new Uint8Array(W * D);
+for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) far[j * W + i] = depth(x0 + (i + .5) * GX, z0 + (j + .5) * GX) > 40 ? 1 : 0;
+/** the wall, and everything behind it, as something you cannot stand in */
+export function blocked(x, z, r = .3) { const i = (x - x0) / GX | 0, j = (z - z0) / GX | 0; if (x > x0 && z > z0 && i < W && j < D && far[j * W + i]) return false; return depth(x, z) < r + .45; }
+const CX = RING.reduce((a, p) => a + p[0], 0) / N, CZ = RING.reduce((a, p) => a + p[1], 0) / N;
+/** the nearest point that is at least m metres inside */
+export function pull(x, z, m = 1) {
+  const o = {}; for (let i = 0; i < 6; i++) { const d = depth(x, z, o); if (d >= m - .01) break; let nx = d > .001 ? x - o.x : o.x - x, nz = d > .001 ? z - o.z : o.z - z, l = hyp(nx, nz); if (l < .01) { nx = CX - x; nz = CZ - z; l = hyp(nx, nz); } x = o.x + nx / l * m; z = o.z + nz / l * m; }
+  return { x, z };
+}
+/** a saved game from the days of the full town: everything it owns comes inside, nothing is lost */
+export function moveIn(G, BUILD, home, FIELDS = []) {
+  if (G.line) return null; const out = p => p && typeof p.x === 'number' && !inside(p.x, p.z, 3), r = { moved: false, base: false }; G.line = 1;
+  const at = { x: home.x, z: home.z, h: home.h }; if (out(G)) { G.x = at.x; G.z = at.z; G.h = at.h; r.moved = true; } if (out(G.start)) G.start = { ...at }; let k = 0; const back = a => { const f = FIELDS.find(f => f.l === a.l && f.k === a.k); if (f) { a.x = f.at[0]; a.z = f.at[1]; a.put = 0; } };
+  G.rides = (G.rides || []).filter(q => { if (q.air == null || !out(q) || !G.air?.[q.air]) return true; back(G.air[q.air]); return false; }); for (const a of G.air || []) if (!a.put && out(a)) back(a); for (const q of [G.truck, ...(G.rides || [])]) if (out(q)) { const w = q === G.truck ? 0 : ++k; q.x = +(G.x + 3 + w * 2.6).toFixed(1); q.z = +(G.z + (w ? 3.5 : 0)).toFixed(1); }
+  if (out(G.base)) { const b = G.base, put = need => { for (const [i, n] of Object.entries(need || {})) G.stash[i] = (G.stash[i] || 0) + n; }; for (const s of b.segs || []) if (s.hp > 0) put({ wood: 2, nails: 4 }); for (const i of b.items || []) put(BUILD.find(d => d.id === i.k)?.need); G.base = null; r.base = true; }
+  if (G.qs) { G.qs.at = {}; if (G.qs.cur) delete G.qs.cur; } if (G.war) G.war.at = {}; if (G.job && (out(G.job) || G.job.x != null)) G.job = null; G.spot = null; for (const m of Object.keys(G.hood || {})) if (out(G.hood[m])) delete G.hood[m]; for (const m of ['shade', 'way', 'crate']) if (out(G[m])) delete G[m];
+  if (G.blast) G.blast = G.blast.filter(b => inside(b[0], b[2])); return r;
+}
+export default function createLine(app, ctx) {
+  const { THREE } = ctx, P = 4, H = 4.3, MAX = 230, root = new THREE.Group(); root.name = 'line'; ctx.scene.add(root);
+  // one drawing holds the concrete, the steel gate and the wire
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const c = cv.getContext('2d'); let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  c.fillStyle = '#b3aea2'; c.fillRect(0, 0, 512, 512); for (let i = 0; i < 900; i++) { c.fillStyle = `rgba(${rnd() < .5 ? '70,66,58' : '225,220,206'},${rnd() * .07})`; const w = 8 + rnd() * 70; c.fillRect(rnd() * 512, rnd() * 512, w, w * (.2 + rnd() * .6)); }
+  for (let i = 0; i < 46; i++) { const x = rnd() * 512, w = 2 + rnd() * 9, h = 60 + rnd() * 330, g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(58,50,40,.34)'); g.addColorStop(1, 'rgba(58,50,40,0)'); c.fillStyle = g; c.fillRect(x, 0, w, h); }
+  c.fillStyle = 'rgba(74,92,52,.34)'; for (let i = 0; i < 60; i++) { const w = 12 + rnd() * 50; c.beginPath(); c.ellipse(rnd() * 512, 512 - rnd() * 34, w, 8 + rnd() * 22, 0, 0, 7); c.fill(); } c.strokeStyle = 'rgba(52,48,42,.8)'; c.lineWidth = 5; c.strokeRect(2, 2, 508, 520); c.lineWidth = 2; for (const y of [150, 330]) { c.beginPath(); c.moveTo(0, y); c.lineTo(512, y); c.stroke(); } for (const x of [70, 442]) for (const y of [60, 240, 420]) { c.fillStyle = 'rgba(40,36,32,.75)'; c.beginPath(); c.arc(x, y, 7, 0, 7); c.fill(); }
+  // steel gate with hazard stripes
+  c.fillStyle = '#4d5a52'; c.fillRect(512, 0, 512, 384); for (let i = 0; i < 9; i++) { c.fillStyle = i % 2 ? 'rgba(0,0,0,.16)' : 'rgba(255,255,255,.07)'; c.fillRect(512 + i * 57, 0, 28, 384); } for (let i = 0; i < 50; i++) { c.fillStyle = `rgba(128,70,34,${.1 + rnd() * .3})`; c.fillRect(512 + rnd() * 500, rnd() * 330, 3 + rnd() * 12, 20 + rnd() * 60); }
+  c.save(); c.beginPath(); c.rect(512, 288, 512, 60); c.clip(); c.fillStyle = '#e0b023'; c.fillRect(512, 288, 512, 60); c.fillStyle = '#1d1d1b'; for (let i = -1; i < 12; i++) { c.beginPath(); c.moveTo(512 + i * 52, 348); c.lineTo(538 + i * 52, 348); c.lineTo(590 + i * 52, 288); c.lineTo(564 + i * 52, 288); c.fill(); } c.restore();
+  c.fillStyle = '#efece2'; c.textAlign = 'center'; c.font = '700 74px Overpass, Arial, sans-serif'; c.fillText('ROAD CLOSED', 768, 130, 470); c.font = '700 42px Overpass, Arial, sans-serif'; c.fillText('QUARANTINE LINE', 768, 196, 440);
+  c.clearRect(512, 384, 512, 128); c.strokeStyle = '#8f928f'; c.lineWidth = 3; for (let i = 0; i < 17; i++) { c.beginPath(); c.ellipse(528 + i * 32, 448, 34, 50, 0, 0, 7); c.stroke(); for (let k = 0; k < 7; k++) { const a = k * .9 + i, x = 528 + i * 32 + Math.cos(a) * 34, y = 448 + Math.sin(a) * 50; c.beginPath(); c.moveTo(x - 6, y - 5); c.lineTo(x + 6, y + 5); c.stroke(); } }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.generateMipmaps = true;
+  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: .4, side: THREE.DoubleSide });
+  const quad = (o, A, B, C, D, u0, v0, u1, v1) => { const n = o.p.length / 3; o.p.push(...A, ...B, ...C, ...D); o.u.push(u0, v0, u1, v0, u1, v1, u0, v1); o.i.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  const geo = o => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2)); g.setIndex(o.i); g.computeVertexNormals(); return g; };
+  function panel(gate) { const o = { p: [], u: [], i: [] }, w = P / 2 + .02, u0 = gate ? .5 : 0, u1 = gate ? 1 : .5, v0 = gate ? .25 : 0; // foot, face, top on both sides
+    for (const f of [1, -1]) { const S = [[-1.6, .55], [.25, .55], [.75, .24], [H, .19]]; for (let k = 0; k < 3; k++) { const [y0, d0] = S[k], [y1, d1] = S[k + 1], t0 = v0 + (1 - v0) * Math.max(0, y0) / H, t1 = v0 + (1 - v0) * Math.max(.02, y1) / H; quad(o, [-w * f, y0, d0 * f], [w * f, y0, d0 * f], [w * f, y1, d1 * f], [-w * f, y1, d1 * f], u0, t0, u1, t1); } }
+    quad(o, [-w, H, .19], [w, H, .19], [w, H, -.19], [-w, H, -.19], u0, .96, u1, .99); for (const x of [-w, w]) quad(o, [x, -1.6, -.24], [x, -1.6, .24], [x, H, .19], [x, H, -.19], u0, .3, u0 + .04, .9); quad(o, [-w, H - .12, .02], [w, H - .12, .02], [w, H + .72, .02], [-w, H + .72, .02], .5, 0, 1, .245); return geo(o); }
+  function tower() { const o = { p: [], u: [], i: [] }, bx = (x0, y0, z0, x1, y1, z1, u, v) => { for (const [A, B, C, D] of [[[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]]) quad(o, A, B, C, D, u[0], v[0], u[1], v[1]); };
+    const st = [[.52, .56], [.5, .9]], co = [[.05, .45], [.3, .9]], G2 = [[.52, .9], [.91, .99]]; for (const x of [-1.5, 1.5]) for (const z of [-1.5, 1.5]) bx(x - .14, -2, z - .14, x + .14, 8, z + .14, ...st); for (const y of [2.6, 5.2]) { bx(-1.5, y, 1.42, 1.5, y + .16, 1.58, ...st); bx(-1.5, y, -1.58, 1.5, y + .16, -1.42, ...st); bx(-1.58, y, -1.5, -1.42, y + .16, 1.5, ...st); bx(1.42, y, -1.5, 1.58, y + .16, 1.5, ...st); }
+    bx(-2, 7.6, -2, 2, 7.85, 2, ...co); bx(-2, 7.85, 1.88, 2, 8.95, 2, ...G2); bx(-2, 7.85, -2, 2, 8.95, -1.88, ...G2); bx(-2, 7.85, -2, -1.88, 8.95, 2, ...G2); bx(1.88, 7.85, -2, 2, 8.95, 2, ...G2); for (const x of [-1.8, 1.8]) for (const z of [-1.8, 1.8]) bx(x - .07, 8.9, z - .07, x + .07, 10.4, z + .07, ...st); bx(-2.4, 10.35, -2.4, 2.4, 10.55, 2.4, ...G2); return geo(o); }
+  function barrier() { const o = { p: [], u: [], i: [] }; for (const f of [1, -1]) for (const [y0, d0, y1, d1] of [[-.4, .32, .18, .32], [.18, .32, .36, .16], [.36, .16, .85, .09]]) quad(o, [-1.5 * f, y0, d0 * f], [1.5 * f, y0, d0 * f], [1.5 * f, y1, d1 * f], [-1.5 * f, y1, d1 * f], .02, Math.max(.02, y0 / 2), .48, y1 / 2); quad(o, [-1.5, .85, .09], [1.5, .85, .09], [1.5, .85, -.09], [-1.5, .85, -.09], .1, .5, .4, .52); for (const x of [-1.5, 1.5]) quad(o, [x, -.4, -.3], [x, -.4, .3], [x, .85, .09], [x, .85, -.09], .1, .1, .2, .5); return geo(o); }
+  const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; root.add(m); return m; }, wall = mk(panel(0), MAX), gate = mk(panel(1), 40), tow = mk(tower(), 12), bar = mk(barrier(), 60);
+  // every panel, once: x, z, heading, gate or not
+  const runs = [], posts = []; for (let i = 0; i < N; i++) { const a = RING[i], b = RING[(i + 1) % N], L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.round(L / P), h = Math.atan2(b[0] - a[0], -(b[1] - a[1])); posts.push([a[0], a[1], h]); for (let k = 0; k < n; k++) { const t = (k + .5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; let g = 0; for (const q of GATES) if (hyp(q[0] - x, q[1] - z) < q[3] / Math.max(.45, Math.abs(Math.sin(q[2] - h))) + 1.2) g = 1; runs.push([x, z, h, g, L / n / P]); } for (let k = 1; k < Math.floor(L / 260); k++) { const t = k / Math.floor(L / 260); posts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, h]); } }
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1); let lx = 1e9, lz = 1e9, t = 0, miss = 0;
+  const y = (x, z) => { const h = app.height(x, z); if (h == null || h !== h) return null; if (!ctx.exact(x, z)) miss++; return h; };
+  function lay(x, z) {
+    miss = 0; let a = 0, b = 0, c1 = 0, d = 0; const R = ctx.quality > 1 ? 430 : ctx.quality > 0 ? 330 : 240; const near = []; for (const r of runs) { const e = hyp(r[0] - x, r[1] - z); if (e < R) near.push([e, r]); } near.sort((i, j) => i[0] - j[0]);
+    for (const [, r] of near) { if (r[3] ? b >= 40 : a >= MAX) continue; const s2 = Math.sin(r[2]) * 2, c2 = -Math.cos(r[2]) * 2, h0 = y(r[0] - s2, r[1] - c2), h1 = y(r[0] + s2, r[1] + c2); if (h0 == null || h1 == null) continue; p.set(r[0], (h0 + h1) / 2 - Math.min(.5, Math.abs(h0 - h1) / 3), r[1]); q.setFromAxisAngle(up, -r[2] + Math.PI / 2); sc.set(r[4], 1, 1); M.compose(p, q, sc); r[3] ? gate.setMatrixAt(b++, M) : wall.setMatrixAt(a++, M); }
+    sc.set(1, 1, 1); for (const r of posts) { if (c1 >= 12 || hyp(r[0] - x, r[1] - z) > R + 60) continue; const g = pull(r[0], r[1], 3.4), h = y(g.x, g.z); if (h == null) continue; p.set(g.x, h, g.z); q.setFromAxisAngle(up, -r[2] + Math.PI / 2); tow.setMatrixAt(c1++, M.compose(p, q, sc)); }
+    for (const r of GATES) { if (hyp(r[0] - x, r[1] - z) > R) continue; for (let k = -1; k <= 1; k++) for (const w of [6, 11]) { if (d >= 60 || w === 11 && !k) continue; const o = pull(r[0], r[1], w), dx = r[0] - o.x, dz = r[1] - o.z, l = hyp(dx, dz) || 1, bx = o.x - dz / l * k * (w === 6 ? 3.3 : 2.1), bz = o.z + dx / l * k * (w === 6 ? 3.3 : 2.1), h = y(bx, bz); if (h == null) continue; p.set(bx, h, bz); q.setFromAxisAngle(up, -Math.atan2(dx, -dz) + k * .3 + (w === 11 ? .5 : 0)); bar.setMatrixAt(d++, M.compose(p, q, sc)); } }
+    wall.count = a; gate.count = b; tow.count = c1; bar.count = d; for (const m of [wall, gate, tow, bar]) m.instanceMatrix.needsUpdate = true; lx = x; lz = z;
+  }
+  return { update(dt, x, z) { if ((t -= dt) > 0) return; t = miss ? 1.2 : .5; if (hyp(x - lx, z - lz) > 45 || miss) lay(x, z); }, root, lay };
+}

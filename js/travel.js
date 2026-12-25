@@ -8,6 +8,7 @@ const ease = t => t * t * (3 - 2 * t);
 export function readStore() { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } }
 export function writeStore(patch) { try { localStorage.setItem(LS, JSON.stringify(Object.assign(readStore(), patch))); } catch { /* storage may be blocked in a sandboxed frame */ } }
 
+import { inside as inLine, pull as pullIn } from './game/line.js';
 export default function create(app) {
   const cam = app.ctx.camera, g = app.roads, el = app.ctx.renderer?.domElement || document.getElementById('gl');
   const nav = g instanceof Nav ? g : new Nav(g.json || g, g.x ? g : g.bin);
@@ -216,6 +217,7 @@ export default function create(app) {
   const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\b(road|rd)\b/g, 'rd').replace(/\b(street|st)\b/g, 'st').replace(/\b(drive|dr)\b/g, 'dr').replace(/\b(lane|ln)\b/g, 'ln').replace(/\b(avenue|ave|av)\b/g, 'ave').replace(/\b(trail|trl|tr)\b/g, 'trl').replace(/\b(turnpike|tpke|tnpk)\b/g, 'tpke').replace(/\b(extension|ext|extn)\b/g, 'ext').replace(/\b(circle|cir)\b/g, 'cir').replace(/\b(court|ct)\b/g, 'ct').replace(/\s+/g, ' ').trim();
   /** {x,z,heading?,snap?,street?,name?,mode?} — instant; the UI covers it with a fade */
   function goto(t) {
+    if (t && isFinite(t.x) && isFinite(t.z) && !inLine(t.x, t.z, 2.5)) { const q = pullIn(t.x, t.z, 6); t = { ...t, x: q.x, z: q.z }; }
     blend = null; if (plan) setPlan(null); state.going = false; look.gaze = null; look.yaw = look.ty = look.pitch = look.tp = 0; look.zoom = look.tz = 1; if (t.mode && t.mode !== state.mode) state.mode = t.mode;
     if (state.mode === 'drive' && t.snap !== false) { const f = frontage(t); if (!f) return false; if (t.heading != null) f.dir = Math.cos(t.heading - f.h) >= 0 ? 0 : 1; if (nav.fl[f.s] & F.ONEWAY) f.dir = 0; placeDrive(f.s, f.d, f.dir); if (f.look && t.heading == null) { look.gaze = f.look; look.snap = true; } }
     else { if (t.snap === false && t.up != null) state.mode = 'fly'; else if (state.mode === 'drive') state.mode = 'walk';
@@ -245,6 +247,7 @@ export default function create(app) {
     }
     let x = state.x, y = state.y, z = state.z, h = state.baseHeading + look.yaw, p = clamp((state.basePitch || 0) + look.pitch, -1.45, 1.3);
     if (blend) { blend.t += dt / blend.d; if (blend.t >= 1) blend = null; else { const e = ease(blend.t), b = blend; x = b.x + (x - b.x) * e; z = b.z + (z - b.z) * e; y = b.y + (y - b.y) * e; h = b.h + wrap(h - b.h) * e; p = b.p + (p - b.p) * e; const gy = H(x, z); if (gy != null) y = Math.max(y, gy + 1.2); } }
+    if (m !== 'drive' && !hook.inside && !inLine(W.x, W.z, .9)) { const q = pullIn(W.x, W.z, 1); W.x = state.x = q.x; W.z = state.z = q.z; W.vx *= .4; W.vz *= .4; hook.edge?.(); }
     state.heading = wrap(h); state.pitch = p; state.moving = state.speed > .15; if (hook.cam && !blend && m !== 'fly') { const q = hook.cam(dt, x, y, z, h, p); if (q) { x = q.x; y = q.y; z = q.z; } } cam.position.set(x, y, z); cam.rotation.order = 'YXZ'; cam.rotation.set(p, -h, 0);
     if (hook.zoom) look.tz = hook.zoom(); else if (look.tz > 1 && state.moving && !drag.n) { if ((look.zt = (look.zt || 0) + dt) > 2.5) look.tz = 1; } else look.zt = 0; // a zoom never outstays its use
     look.zoom = damp(look.zoom, look.tz, 10, dt); const A = cam.aspect || 1, hf = 74 * D2R; let vf = 2 * Math.atan(Math.tan(hf / 2) / A) / D2R; vf = clamp(vf, 48, 68) + (reduced.matches || m === 'fly' ? 0 : clamp(state.speed - 9, 0, 18) * .28); vf = 2 * Math.atan(Math.tan(vf * D2R / 2) / look.zoom) / D2R;

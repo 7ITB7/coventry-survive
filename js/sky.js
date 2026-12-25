@@ -8,7 +8,7 @@ uniform sampler2D uNoise,uCloud; uniform vec3 uSunD,uSunE,uMoonD,uMoonE,uAmb,uGn
 #include <common>
 #include <dithering_pars_fragment>
 vec2 gX,gY; float cR(vec2 p){ return textureGrad(uCloud,p,gX,gY).r; }
-void main(){ vec3 d=normalize(vD); vec3 h=vec3(d.x,max(d.y,0.),d.z); vec3 col=skyLut(normalize(h)); { float L=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(L),col,.88)*1.25; }
+void main(){ vec3 d=normalize(vD); vec3 h=vec3(d.x,max(d.y,0.),d.z); vec3 col=skyLut(normalize(h)); { float L=dot(col,vec3(.2126,.7152,.0722)); col=mix(vec3(L),col,1.22)*mix(vec3(1.22),vec3(.92,1.10,1.30),smoothstep(.02,.45,d.y)*(1.-uCl.w)); }
  float sd=dot(d,uSunD); vec3 T=uSunE;
  float above=smoothstep(-.012,.004,d.y);
  vec3 disc=T*(smoothstep(.99998,.999992,sd)*900.+pow(max(sd,0.),2600.)*3.+pow(max(sd,0.),380.)*.35+pow(max(sd,0.),40.)*.035)*(1.-uEnv*.9);
@@ -19,8 +19,8 @@ void main(){ vec3 d=normalize(vD); vec3 h=vec3(d.x,max(d.y,0.),d.z); vec3 col=sk
   float k=1./(d.y+.035); vec2 w=vec2(uCl.z*.00042,uCl.z*.00017); vec2 sh=uSunD.xz/(.42+uSunD.y)*.030; gX=dFdx(d.xz*k)*.105; gY=dFdy(d.xz*k)*.105; float T=1.,sum=0.; vec3 acc=vec3(0.);
   if(uCl.y<.5&&cov>.01){ float thr=1.-cov; vec2 dt=vec2(textureGrad(uCloud,d.xz*k*.33+w*2.2,gX*3.14,gY*3.14).g-.5);
    vec3 E=uSunE*.31831,A=uAmb*.31831; float ph=.85+1.5*pow(max(sd,0.),10.)*.8; 
-   for(int i=0;i<CSTEPS;i++){ float hh=float(i)/float(CSTEPS-1); vec2 p=d.xz*k*(1.+.085*hh)*.105+w+dt*.008; float n=cR(p); float q=n+dt.x*.075*(.5+hh)-thr-hh*hh*.20; float den=smoothstep(-.01,.15,q);
-    if(den>.003){ float occS=smoothstep(-.02,.20,cR(p+sh*(1.-hh*.6))-thr-.12*hh); float lit=mix(1.,.55,occS*(1.-hh*.55)); vec3 c=E*ph*lit*.95+A*mix(.62,1.05,hh); float a=1.-exp(-den*den*(3.-2.*den)*10./float(CSTEPS)); acc+=T*a*c; sum+=T*a; T*=1.-a; if(T<.04)break; } }
+   for(int i=0;i<CSTEPS;i++){ float hh=float(i)/float(CSTEPS-1); vec2 p=d.xz*k*(1.+.085*hh)*.105+w+dt*.008; float n=cR(p); float q=n+dt.x*.075*(.5+hh)-thr-hh*hh*.20; float den=smoothstep(.0,.07,q);
+    if(den>.003){ float occS=smoothstep(-.02,.20,cR(p+sh*(1.-hh*.6))-thr-.12*hh); float lit=mix(1.12,.60,smoothstep(.30,.62,occS*(1.-hh*.45))); vec3 c=mix(vec3(dot(E,vec3(.333))),E,.35)*ph*lit*1.02+A*mix(.95,1.10,hh)*vec3(.94,1.,1.14); float a=1.-exp(-den*den*(3.-2.*den)*10./float(CSTEPS)); acc+=T*a*c; sum+=T*a; T*=1.-a; if(T<.04)break; } }
    if(sum>.001){ vec3 hz=skyLut(normalize(vec3(d.x,.015,d.z))); acc/=sum; float air=smoothstep(.0,.30,d.y); acc=mix(hz,acc,air*.95+.03); float al=(1.-T)*smoothstep(.004,.06,d.y); col=mix(col,acc,al); occ=al; } }
   // thin high cirrus
   vec2 q=d.xz/(d.y+.14); float ci=texture2D(uCloud,vec2(q.x*.10+q.y*.035,q.y*.115-q.x*.03)+uCl.z*.00006+.21,1.5).b; col=mix(col,uSunE*.29+uAmb*.27,ci*.05*(1.-occ)*(1.-uCl.y)*smoothstep(.03,.35,d.y));

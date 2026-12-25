@@ -47,12 +47,17 @@ void main(){ vec3 V=normalize(vFogW); float d=length(vFogW); vec2 p=vW.xz; float
  #ifdef STREAM
  block=max(block,.72); 
  #endif
- vec3 refl=mix(sky,tree,block);
+ block=smoothstep(.30,.62,block); tree*=vec3(.95,1.25,1.05); vec3 refl=mix(sky,tree,block);
  // body colour: tea-stained New England water over a brown bed
- vec3 E=uAmb+uSunE*max(uSunD.y,0.)*(1.-.0); float k=1.-exp(-max(dep,0.)*1.15); vec3 bodyDeep=vec3(.0105,.0175,.0140)*.75, bed=vec3(.085,.066,.036); vec3 body=mix(bed*exp(-max(dep,0.)*vec3(.9,1.1,1.9)),bodyDeep,k)*E*.31831;
+ vec3 E=uAmb+uSunE*max(uSunD.y,0.)*(1.-.0); float k=1.-exp(-max(dep,0.)*1.15); vec3 bodyDeep=vec3(.0105,.0175,.0140)*.75, bed=vec3(.085,.066,.036); bodyDeep=vec3(.010,.060,.082); bed=vec3(.115,.120,.066); vec3 body=mix(bed*exp(-max(dep,0.)*vec3(1.1,.55,.60)),bodyDeep,k)*E*.31831;
  // sun glitter
  vec3 Hh=normalize(uSunD-V); float s=max(dot(N,Hh),0.); float gl=pow(s,mix(1500.,260.,smoothstep(20.,400.,d)))*mix(7.,1.7,smoothstep(20.,400.,d)); float gn=texture2D(tNoise,p*.9+uTime*.21).b*texture2D(tNoise,p.yx*.63-uTime*.17).b; gl*=mix(1.,smoothstep(.2,.55,gn)*2.4,.8); float FH=.02+.98*pow(1.-max(dot(-V,Hh),0.),5.);
- vec3 c=mix(body,refl,F)+uSunE*gl*(FH+.03)*(1.-block*.9);
+ F=mix(F,.05+.62*smoothstep(.10,.34,F),.6); gl=mix(gl,1.9*smoothstep(.35,.9,gl),.75); vec3 c=mix(body,refl,F)+uSunE*gl*(FH+.03)*(1.-block*.9);
+ #ifndef STREAM
+ { // drawn ripples: short bright strokes that slide with the wind, and a soft line where the water meets the shore
+  float w1=texture2D(tNoise,vec2(p.x/7.4+p.y/31.,p.y/1.9)+uTime*vec2(.012,.045)).r, w2=texture2D(tNoise,p/27.-uTime*vec2(.004,.007)).g; float sk=smoothstep(.655,.70,w1*.78+w2*.30)*(1.-smoothstep(16.,85.,d))*smoothstep(.05,.5,dep); c+=(uAmb*.55+uSunE*.35)*.31831*sk*.30*vec3(.86,1.,1.05);
+  float sh=smoothstep(.16,.10,dep+.10*sin(uTime*.7+n3.r*14.)*n3.g)*smoothstep(.02,.05,dep); c=mix(c,(uAmb+uSunE*.6)*.31831*.8,sh*.55); }
+ #endif
  float a=smoothstep(.0,.16,dep); a=mix(a,1.,F*a*.5); a*=mix(.62,1.,k); 
  #ifdef STREAM
  a=.86*smoothstep(0.,.35,dep);

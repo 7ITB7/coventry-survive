@@ -23,6 +23,16 @@ export function patchShaders(){
   return c; }
 #endif`;
   SC.clipping_planes_fragment='#if defined(USE_FOG)&&defined(COV_BREAK)&&!defined(USE_BATCHING)\n covCut();\n#endif\n'+SC.clipping_planes_fragment; SC.color_fragment+='\n#if defined(USE_FOG)&&defined(COV_BREAK)&&!defined(USE_BATCHING)\n diffuseColor.rgb*=1.-.86*covChar;\n#endif';
+  // drawn look for machines, houses and props: light falls in flat steps, sharp corners get a thin ink line
+  SC.opaque_fragment=`#if defined(COV_CEL) && defined(STANDARD)
+{ vec3 cW=vec3(.2126,.7152,.0722), cE=totalEmissiveRadiance, cL=max(outgoingLight-cE,vec3(0.)); float cA=max(dot(diffuseColor.rgb,cW),.012), cX=log2(max(dot(cL,cW)/cA,1e-4))*COV_CEL, cF=fract(cX), cQ=floor(cX)+smoothstep(.40,.60,cF)+.5-.5;
+ cL*=mix(1.,exp2((cQ-cX)/COV_CEL),COV_CELK); float cD=length(vViewPosition);
+ #ifdef COV_INK
+ float cI=smoothstep(COV_INK,COV_INK*2.4,length(fwidth(normalize(vNormal))))*(1.-smoothstep(9.,34.,cD)); cL*=1.-.78*cI;
+ #endif
+ outgoingLight=cL+cE; }
+#endif
+`+SC.opaque_fragment;
   // haze belongs in linear light, before tone mapping
   SC.tonemapping_fragment=`#if defined(USE_FOG) && !defined(COV_FOGGED)
 #define COV_FOGGED
@@ -39,7 +49,9 @@ export function patchShaders(){
   const mat3 O=mat3(vec3(1.1271005818144368,-0.1413297634984383,-0.14132976349843826),vec3(-0.11060664309660323,1.157823702216272,-0.11060664309660294),vec3(-0.016493938717834573,-0.016493938717834257,1.2519364065950405));
   color*=toneMappingExposure; color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
   color=agxDefaultContrastApprox(color); float l=dot(color,vec3(.2126,.7152,.0722)); color=pow(max(color,0.),vec3(1.09))*1.03; l=dot(color,vec3(.2126,.7152,.0722)); color=l+(color-l)*1.13;
-  color=O*color; color=pow(max(vec3(0.),color),vec3(2.2)); color=LINEAR_REC2020_TO_LINEAR_SRGB*color; return clamp(color,0.,1.); }`);
+  color=O*color; color=pow(max(vec3(0.),color),vec3(2.2)); color=clamp(LINEAR_REC2020_TO_LINEAR_SRGB*color,0.,1.);
+  // the painted look: richer color, cool lifted shade, warm light
+  l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.20,0.); color+=vec3(.010,.013,.034)*(1.-smoothstep(0.,.20,l))*smoothstep(.0,.02,l); color*=mix(vec3(1.),vec3(1.07,1.02,.93),smoothstep(.22,.75,l)); return clamp(color,0.,1.); }`);
   if(!SC.tonemapping_pars_fragment.includes('1.09')) console.warn('tone map patch failed');
   // diffuse sky light comes from the hemisphere light for every material; the environment map only adds reflections
   SC.lights_fragment_maps=SC.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );','');
@@ -63,15 +75,15 @@ export const DAY={summer:191,fall:288,winter:30};
 const LW=64,LH=48;
 export function createEnv(ctx){
   const {renderer,scene,u}=ctx, atm=new Atmos();
-  const sun=new SunLight(0xffffff,1); sun.castShadow=true; sun.shadow.bias=-.0004; sun.shadow.normalBias=.045; sun.shadow.radius=1.6; scene.add(sun);
+  const sun=new SunLight(0xffffff,1); sun.castShadow=true; sun.shadow.bias=-.0004; sun.shadow.normalBias=.045; sun.shadow.radius=1.1; scene.add(sun);
   const hemi=new THREE.HemisphereLight(0xffffff,0x888888,1); scene.add(hemi);
   scene.fog=new THREE.Fog(0xffffff,1,1e5);
-  renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1; renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.2; renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false;
   const lutF=new Float32Array(LW*LH*3),lutH=new Uint16Array(LW*LH*4); const lut=new THREE.DataTexture(lutH,LW,LH,THREE.RGBAFormat,THREE.HalfFloatType); lut.minFilter=lut.magFilter=THREE.LinearFilter; lut.wrapS=lut.wrapT=THREE.ClampToEdgeWrapping; lut.colorSpace=THREE.NoColorSpace; lut.generateMipmaps=false;
   const E={atm,sun,hemi,lut,time:14.5,season:'summer',weather:'clear',sunDir:new THREE.Vector3(),moonDir:new THREE.Vector3(),mainIsSun:true,night:0,ov:0,cloud:.4,adapt:1,sunE:[0,0,0],moonE:[0,0,0],shadowDist:150,dirty:true,envAge:1e9,snowfall:0,listeners:[]};
   const t=[0,0,0],r=[0,0,0],tmp=new THREE.Color();
-  const B=[[-7.5,.060],[-5.5,.085],[-4,.15],[-3,.30],[-2,.52],[-1,.78],[-.4,.93],[0,1]];
+  const B=[[-7.5,.105],[-5.5,.14],[-4,.21],[-3,.34],[-2,.52],[-1,.78],[-.4,.93],[0,1]];
   const curve=l=>{ if(l<=B[0][0])return B[0][1]; for(let i=1;i<B.length;i++) if(l<=B[i][0]){const a=B[i-1],b=B[i],f=(l-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;} return 1; };
   E.compute=()=>{ E.dirty=false; const W=WEATHER[E.weather]||WEATHER.clear,day=DAY[E.season],dst=E.season!=='winter',snow=E.season==='winter';
     sunDir(day,E.time,dst,E.sunDir); sunDir((day+182)%365,E.time+12.6,dst,E.moonDir); const mus=E.sunDir.y,mum=E.moonDir.y;
@@ -95,7 +107,7 @@ export function createEnv(ctx){
     const k=S; E.sunE=Es.map(v=>v*k); E.moonE=Em.map(v=>v*k);
     for(let i=0;i<LW*LH;i++){for(let c=0;c<3;c++) lutH[i*4+c]=THREE.DataUtils.toHalfFloat(Math.min(6e4,lutF[i*3+c]*k)); lutH[i*4+3]=15360;} lut.needsUpdate=true;
     const mI=Math.max(main[0],main[1],main[2],1e-12); sun.color.setRGB(main[0]/mI,main[1]/mI,main[2]/mI,THREE.LinearSRGBColorSpace); sun.intensity=mI*k; sun.position.copy(md); if(sun.position.y<.03)sun.position.y=.03; sun.position.normalize(); sun.visible=true;
-    {const l=lum(up); for(let c=0;c<3;c++) up[c]=up[c]*.5+l*.5*[1.01,1,.985][c];} // shade under real skies is greyer than a pure blue dome: trees, clouds and ground scatter back
+    {const l=lum(up); for(let c=0;c<3;c++) up[c]=(up[c]*.72+l*.28)*[1.04,1.08,1.16][c];} // shade under real skies is greyer than a pure blue dome: trees, clouds and ground scatter back
     const mx=Math.max(...up); hemi.color.setRGB(up[0]/mx,up[1]/mx,up[2]/mx,THREE.LinearSRGBColorSpace); hemi.intensity=mx*k;
     const alb=snow?[.52,.54,.57]:E.season==='fall'?[.20,.16,.10]:[.155,.155,.09]; const mu0=Math.max(sun.position.y,0); const g=[0,1,2].map(c=>alb[c]*(up[c]+main[c]*mu0*.7)*k); hemi.groundColor.setRGB(g[0]/(mx*k),g[1]/(mx*k),g[2]/(mx*k),THREE.LinearSRGBColorSpace);
     u.uSun.value.copy(sun.position); u.uSunCol.value.setRGB(main[0]*k,main[1]*k,main[2]*k,THREE.LinearSRGBColorSpace); u.uSkyCol.value.setRGB(up[0]*k,up[1]*k,up[2]*k,THREE.LinearSRGBColorSpace); u.uGroundCol.value.setRGB(...g,THREE.LinearSRGBColorSpace);

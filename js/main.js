@@ -46,7 +46,7 @@ async function main(){
   let stream=null,far=null,terrain=null,water=null,sky=null; const modules=[],failed={};
   const env=createEnv(ctx); env.season=season; env.time=num('t')??(season==='winter'?14:15.6); env.weather=WEATHER[Q.get('weather')]?Q.get('weather'):'clear';
   const app={ctx,env,base,THREE,on,emit,world:{},roads:null,travel:null,ui:null,start:START,weathers:Object.keys(WEATHER),hours:env.time,season,weather:env.weather,modules,layers:{},params:Q,
-    height:(x,z)=>ctx.height(x,z), solid:null,
+    height:(x,z)=>ctx.height(x,z), solid:null, line:null,
     setTime(h){h=((+h%24)+24)%24;env.time=h;app.hours=h;env.dirty=true;env.wantEnv=true;emit('time',h);wake();},
     setSeason(s){ if(!['summer','fall','winter'].includes(s))return; ctx.season=app.season=env.season=s;u.uSnow.value=s==='winter'?1:0;u.uFall.value=s==='fall'?1:0; if(env.weather==='snow'&&s!=='winter'){env.weather=app.weather='overcast';} env.dirty=true;env.wantEnv=true; terrain?.setSeason(s);far?.setSeason(s); for(const o of modules)try{o.m.setSeason?.(s);}catch(e){console.error(o.name,e);} emit('season',s);wake(); },
     setWeather(w){ if(!WEATHER[w])return; if(w==='snow'&&ctx.season!=='winter')app.setSeason('winter'); env.weather=app.weather=w;env.dirty=true;env.wantEnv=true;emit('weather',w);wake(); },
@@ -92,6 +92,7 @@ async function main(){
   say(.3,'Loading streets'); [app.roads]=await Promise.all([pRoads,pWorld]); ctx.roads=app.roads; ctx.world=app.world; ctx.landmarks=app.world.landmarks||undefined;
   if(want('water')){try{water=createWater(ctx,env,far,noise);water.setStreams(app.world.water?.streams);}catch(e){console.error('water',e);}} if(water)env.dirty=true;
   if(app.world.water&&water)modules.push({name:'docks',m:docks(ctx,app.world.water)});
+  import('./game/line.js').then(m=>{app.line=m.default(app,ctx);const put=()=>{const s=app.solid;if(!s)return setTimeout(put,400);if(!s.line){app.solid=(x,z,r)=>m.blocked(x,z,r)||s(x,z,r);app.solid.line=1;}};put();}).catch(e=>console.warn('line',e));
   say(.36,'Loading trees and houses'); for(const r of await pMods){ if(!r)continue; const [n,m]=r; try{const n0=scene.children.length,o=await m.default(ctx); for(let k=n0;k<scene.children.length;k++)scene.children[k].userData.mod??=n; if(o)modules.push({name:n,m:{addTile(){},removeTile(){},...pick(o)},api:o}); app.layers[n]=o; if(typeof o?.solid==='function'&&!app.solid)app.solid=(x,z,r)=>o.solid(x,z,r);}catch(e){failed[n]=String(e).slice(0,200);console.error('module '+n+' failed: '+(e&&e.stack||e));} }
   if(want('water')&&water)modules.push({name:'streams',m:{addTile:t=>water.addStreams(t),removeTile(){}}});
   stream=createStream(ctx,{index,terrain,far:far||{setLoaded(){}},water,decoder,modules,emit}); 
@@ -113,6 +114,7 @@ async function main(){
     const g=ctx.height(camera.position.x,camera.position.z)??0,alt=Math.max(0,camera.position.y-g),nr=alt<4?.22:Math.min(6,.22+(alt-4)*.05); if(Math.abs(nr-camera.near)>.05*camera.near){camera.near=nr;camera.updateProjectionMatrix();}
     camera.updateMatrixWorld(); head(alt); eye(dt,alt,force); env.update(dt,camera,g); sky?.update(); const fov=camera.fov*Math.PI/180; terrain?.update(camera,H/fov); far?.update(camera);
     for(const o of modules)if(o.m.update)try{const n=scene.children.length;o.m.update(dt,camera.position);for(let k=n;k<scene.children.length;k++)scene.children[k].userData.mod??=o.name;}catch(e){o.ue=(o.ue||0)+1;if(o.ue<4)console.error('update '+o.name+': '+(e&&e.stack||e));}
+    if(app.line)app.line.update(dt,camera.position.x,camera.position.z);
     if(app.ui?.update)try{app.ui.update(dt);}catch(e){if(!app.uiErr)console.error('ui',e);app.uiErr=1;}
     if(app.game?.active)try{app.game.update(dt);}catch(e){app.gameErr=(app.gameErr||0)+1;if(app.gameErr<6)console.error('game: '+(e&&e.stack||e));}
     snow&&snow.update(dt);

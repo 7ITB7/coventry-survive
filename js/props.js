@@ -400,7 +400,7 @@ function signMaterial(ctx, tex) {
   return m
 }
 function propMaterial(ctx, tex) {
-  const { THREE, u: U } = ctx, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: 0 }), z = { value: 0 }; m.defines = { ...m.defines, COV_BREAK: 1 }
+  const { THREE, u: U } = ctx, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: 0 }), z = { value: 0 }; m.defines = { ...m.defines, COV_BREAK: 1, COV_CEL: '1.15', COV_CELK: '.8', COV_INK: '.34' }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tD: { value: tex.d }, uNight: U.uNight || z, uSnow: U.uSnow || z, uEnv: { get value() { return ctx.scene?.environment ? 0 : .32 } }, uSkyC: U.uSkyCol || { value: new THREE.Color(.6, .7, .8) }, uGndC: U.uGroundCol || { value: new THREE.Color(.2, .2, .15) } })
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; varying float vT; varying vec2 vP; varying vec3 vI; varying float vH;')

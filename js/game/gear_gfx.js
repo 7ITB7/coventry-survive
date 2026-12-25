@@ -26,7 +26,7 @@ function assets(ctx){ if(shared)return shared; const A=shared={alb:{value:blank(
 const WC=[[.5,.3,.2,0,.6],[.30,.23,.17,0,.8],[.35,.3,.28,0,1],[.46,.34,.21,0,.62],[.40,.36,.31,0,.95],[.62,.62,.60,1,.26],[.42,.42,.42,1,.34],[.19,.095,.05,.25,.8],[.30,.25,.22,.7,.55],[.10,.10,.10,0,.6],[.36,.32,.27,0,.95],[.5,.46,.38,0,1],[.2,.17,.14,0,1],[.62,.50,.33,0,.8],[.55,.54,.52,1,.35],[.5,.5,.5,0,.5]];
 const GL_COMMON=`uniform sampler2DArray uAlb,uNrm; varying vec4 vC; varying vec3 vM; varying float vWr,vL; varying vec2 vU; varying vec3 vTP,vTN; varying mat3 vO; vec3 gN; float gR,gMt,gW; bool gTri;
 const vec4 WC[16]=vec4[16](${WC.map(w=>`vec4(${w.slice(0,4).map(v=>v.toFixed(3))})`).join()}); const float WR[16]=float[16](${WC.map(w=>w[4].toFixed(2)).join()});\n`;
-export function gearMaterial(ctx,{view=false,U={},transparent=false}={}){ const A=assets(ctx); const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:1}); if(transparent){m.transparent=true;}
+export function gearMaterial(ctx,{view=false,U={},transparent=false}={}){ const A=assets(ctx); const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:1}); m.defines={...m.defines,COV_CEL:'1.15',COV_CELK:'.85',COV_INK:'.30'}; if(transparent){m.transparent=true;}
   const un=Object.assign({uAlb:A.alb,uNrm:A.nrm,uTint:{value:new THREE.Vector4(1,1,1,0)},uAdd:{value:new THREE.Vector3()},uSnowA:ctx.u?.uSnow||{value:0}},U); m.userData.un=un;
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,un);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
