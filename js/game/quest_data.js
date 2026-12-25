@@ -8,7 +8,8 @@ export const GANGS = {
   scrap: { n: 'Scrappers', gfx: 'farmer', guns: ['sawed', 'wrench', 'shotgun', 'sledge'], livery: 'orange' },
   riders: { n: 'Rail Riders', gfx: 'rider', guns: ['smg', 'pistol', 'revolver'], livery: 'yellow' },
   lake: { n: 'Lakeside Watch', guns: ['rifle', 'carbine', 'pistol'], livery: 'blue' }, farm: { n: 'Homestead Growers', gfx: 'farmer', guns: ['shotgun', 'rifle', 'revolver'], livery: 'green' },
-  militia: { n: 'Hale\'s Militia', look: { top: 'jacket', topColor: '#3d3a66', bot: 'slacks', botColor: '#d8d5cc', extra: 'ban', extraColor: '#8e2f28', hair: null }, guns: ['rifle', 'musket', 'dmr', 'carbine'], livery: 'white' }
+  militia: { n: 'Hale\'s Militia', look: { top: 'jacket', topColor: '#3d3a66', bot: 'slacks', botColor: '#d8d5cc', extra: 'ban', extraColor: '#8e2f28', hair: null }, guns: ['rifle', 'musket', 'dmr', 'carbine'], livery: 'white' },
+  hunters: { n: 'Bounty hunter', guns: ['rifle', 'shotgun', 'smg', 'carbine', 'revolver', 'pistol', 'combat'], livery: 'black' }
 };
 const N = (n, o) => ({ n, ...o }), W1 = ['walker', 'walker', 'runner'];
 export const FAME = [[0, 'Nobody'], [4, 'Local trouble'], [12, 'Somebody'], [24, 'The one with the dogs'], [40, 'Trouble on two wheels'], [60, 'The name they whisper'], [85, 'Terror of Route 31'], [115, 'Legend of Coventry']];
@@ -163,7 +164,7 @@ export const QUESTS = [
     { k: 'chase', at: { near: [90, 150], on: 1 }, gang: 'lantern', n: 3, who: 'Courier', hp: 170, wp: 'smg', bike: 'dirt', len: 2000, txt: 'Stop the courier with the cold case', say: [['rae', 'Black bikes. That is them. Go, go, go!']] },
     { k: 'grab', at: 'fell', item: 'meds', t2: 'Open the cold case', t: 2.5, txt: 'Take the cold case' },
     { k: 'scene', L: a => [['rae', 'It is empty. No, wait. There is a file taped in the lid.'], ['Lantern file', 'The antidote was packed as eight samples in eight cold cases. All eight trucks were hit in the first hour. Recover them. Trust no one who asks what is in the box.'], ['rae', 'Eight samples. One cure, in eight pieces. And I bet I know who hit the trucks. Every gang with a wall around it has one, and not one of them knows what the others have.'], ['Lantern file', 'Staff in place in town: three. They have names, papers and gardens now. Their old files follow.'], ['rae', 'Three of our neighbors are not our neighbors.']] },
-    { k: 'shake', n: 3, gang: 'lantern', t: 75, txt: 'More black bikes', say: [['rae', 'They want their file back!']], fin: 1 }], after: a => { a.openCase(); a.addFile(); a.L.war.open(); } },
+    { k: 'shake', n: 3, gang: 'lantern', t: 75, txt: 'More black bikes', say: [['rae', 'They want their file back!']], fin: 1 }], after: a => { a.openCase(); a.addFile(); a.L.war.open(); if (!a.case.who.length) a.say([['rae', 'Three of our neighbors were not our neighbors. And we do not have any neighbors left. ...I am not asking.']]); } },
   { id: 'relay', main: 1, n: 'The Relay', start: { near: [420, 760] }, rw: [['ammo556', 40], ['kit', 1]], fame: 4, st: [
     { k: 'scene', L: [['Danny', 'There is a Lantern relay in the woods. If you plug my box into it, I can pull the staff files. It will take a minute and make a horrible noise.'], ['rae', 'It is always a horrible noise with you.']] },
     { k: 'gang', at: { near: [70, 120], off: 12 }, gang: 'lantern', n: 5, camp: 1, as2: 'mast', txt: 'Clear the relay' },

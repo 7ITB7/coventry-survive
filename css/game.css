@@ -15,6 +15,13 @@
 .vit .hp u i{background:#e2574c}.vit .fo u i{background:#d99a3a}.vit .wa u i{background:#5aa0cf}.vit .low svg{color:#ff8a7d;animation:svb 1s infinite}
 @keyframes svb{50%{opacity:.35}}
 .sta{height:4px;margin-top:6px;border-radius:2px;background:rgba(255,255,255,.18);transition:opacity .4s}.sta i{display:block;height:100%;border-radius:2px;background:#c9d36a}
+.vit .heat{display:flex;align-items:center;gap:3px;margin:4px 0 0;font-size:12px;line-height:1;font-weight:700;color:#ffb3a8}
+.vit .heat[hidden]{display:none}
+.sv.wanted .obj{margin-top:20px}
+.vit .heat b{margin-right:4px}
+.vit .heat i{width:15px;height:6px;border-radius:2px;background:rgba(255,255,255,.2)}
+.vit .heat i.on{background:#e2574c}
+.vit .heat.seen{color:#ffd45c}
 #ui .obj{left:var(--l);top:calc(var(--t) + 152px);max-width:min(270px,calc(100% - 128px));display:flex;gap:10px;align-items:flex-start;text-align:left;padding:8px 13px 7px 10px;background:var(--sd);border-radius:9px;color:var(--sl);border-left:4px solid var(--yellow)}
 .obj b{display:block;font-size:15.5px;line-height:1.2;font-weight:700}.obj small{display:block;margin-top:2px;font-size:13.5px;line-height:1.25;font-weight:500;color:#cfd2cb}
 .arw{flex:none;width:19px;height:19px;margin-top:1px;color:var(--yellow)}.arw svg{width:19px;height:19px;stroke-width:1}
