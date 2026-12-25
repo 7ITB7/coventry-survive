@@ -2,6 +2,8 @@
 import * as THREE from '../lib/three.module.js';
 import {patchShaders,createEnv,WEATHER,haze} from './env.js';
 import {createSky} from './sky.js';
+import touchGuard from './touch.js';
+touchGuard();
 import {createTerrain,sampleH} from './terrain.js';
 import {createFar} from './far.js';
 import {createWater} from './water.js';

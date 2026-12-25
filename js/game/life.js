@@ -31,17 +31,17 @@ export default async function createLife(app, g, progress = () => { }) {
   function flash(p, k = .55) { const f = fx.find(f => f.t <= 0) || fx[0]; f.t = .055; f.s.position.copy(p); f.s.scale.setScalar(k * (.8 + R() * .5)); f.s.material.rotation = R() * 6; f.s.visible = true; }
 
   // ------------------------------------------------------------------ the player, seen from behind
-  let me = -1, meA = '', meH = 0, held = null, camD = 4.3, camS = .3, camU = .5, hidden = false; const cam = { x: 0, y: 0, z: 0 };
+  let me = -1, meA = '', meH = 0, held = null, camD = 4.3, camS = .3, camU = .5, tight = false; const cam = { x: 0, y: 0, z: 0 };
   const fp = () => !P || !!inside() || !!G()?.fp; // rooms are too small for a camera behind you
   function addMe() { if (P && me < 0) { me = P.spawn({ seed: 7, role: 'you' }); held = undefined; } }
   function meReset() { if (me >= 0) { P.remove(me); me = -1; } }
   function stepMe(dt) {
     if (!P) return; if (fp() || S.mode === 'drive' || S.mode === 'fly') { if (me >= 0) meReset(); return; } addMe(); if (me < 0) return;
-    const w = g.eq === 'fists' ? null : g.eq, d = WEAPONS[g.eq]; if (held !== w) { held = w; P.hold(me, w); }
-    if (riding) { P.set(me, W.x, riding.y, W.z, riding.h, 'ride', Math.abs(riding.v), { ride: riding.o.anchors(), aim: 0 }); return; }
+    const w = g.eq === 'fists' ? null : g.eq, d = WEAPONS[g.eq]; tight = !g.dead && camD < (tight ? 1.15 : .95); const oy = tight ? -60 : 0; if (held !== w) { held = w; P.hold(me, w); }
+    if (riding) { P.set(me, W.x, riding.y + oy, W.z, riding.h, 'ride', Math.abs(riding.v), { ride: riding.o.anchors(), aim: 0 }); return; }
     const sp = hyp(W.vx, W.vz); let an, rate = 1; const act = g.swinging > 0 || g.aim || g.holding && d.t === 'gun';
     if (g.dead) an = 'die'; else if (g.reloading) an = 'reload'; else if (g.swinging > 0 && d.t === 'melee') { an = 'melee'; rate = g.swingRate || 1; } else if (g.swinging > 0 || g.holding && d.t === 'gun') an = shotT > 0 ? 'shoot' : g.eq === 'bow' ? 'bow' : 'aim'; else if (g.aim) an = g.eq === 'bow' ? 'bow' : 'aim'; else if (g.working > 0) an = 'work'; else { an = sp > 5.4 ? 'sprint' : sp > 2.7 ? 'run' : sp > .15 ? 'walk' : 'idle'; rate = sp; }
-    shotT -= dt; if (!g.dead) meH = act ? turn(meH, S.heading, 14 * dt) : sp > .4 ? turn(meH, Math.atan2(W.vx, -W.vz), 9 * dt) : meH; meA = an; P.set(me, W.x, W.y, W.z, meH, an, rate, { aim: act ? S.pitch : 0 });
+    shotT -= dt; if (!g.dead) meH = act ? turn(meH, S.heading, 14 * dt) : sp > .4 ? turn(meH, Math.atan2(W.vx, -W.vz), 9 * dt) : meH; meA = an; P.set(me, W.x, W.y + oy, W.z, meH, an, rate, { aim: act ? S.pitch : 0 });
   }
   let shotT = 0; function shot(id) { shotT = .5; if (me >= 0 && P) { P.kick?.(me); if (id !== 'bow') { P.muzzle(me, V, V2); flash(V, .24); } } }
   /** camera over the shoulder, pulled in by walls and the ground */

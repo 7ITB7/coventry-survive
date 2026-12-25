@@ -166,7 +166,7 @@ export default function create(app) {
   function shoreDist(x, z, max = 160) { let m = max; for (const w of water) if (x > w.x0 - m && x < w.x1 + m && z > w.z0 - m && z < w.z1 + m) m = Math.min(m, edge(w.b.rings[0], x, z)); return m; }
   const docks = (app.world?.water?.docks || []).filter(d => d.pts?.length >= 4 || d.l).map(d => d.pts ? d : { ...d, pts: [d.x - Math.cos(d.a) * d.l / 2, d.z - Math.sin(d.a) * d.l / 2, d.x + Math.cos(d.a) * d.l / 2, d.z + Math.sin(d.a) * d.l / 2] });
   function onDock(x, z) { for (const d of docks) { const p = d.pts, st = p.length % 3 === 0 && d.y == null ? 3 : 2; for (let i = 0; i + st + 1 < p.length; i += st) { const dx = p[i + st] - p[i], dz = p[i + st + 1] - p[i + 1], L = dx * dx + dz * dz, t = L ? clamp(((x - p[i]) * dx + (z - p[i + 1]) * dz) / L, 0, 1) : 0; if (Math.hypot(p[i] + dx * t - x, p[i + 1] + dz * t - z) < (d.w || 2) / 2 + .2) return d.y ?? null; } } return null; }
-  const hook = { solid: null, floor: null, speed: null, move: null, cam: null }; // Survive mode: walls, floors and pace of its own
+  const hook = { solid: null, floor: null, speed: null, move: null, cam: null, zoom: null }; // Survive mode: walls, floors and pace of its own
   const solid = (x, z) => hook.solid ? hook.solid(x, z, .35) : app.solid ? app.solid(x, z, .35) : false;
   let roadHit = null;
   function floor(x, z) { const hy = hook.floor && hook.floor(x, z); if (hy != null) return hy; let y = H(x, z); const dk = docks.length ? onDock(x, z) : null; if (dk != null) return dk; if (roadHit && Math.hypot(roadHit.x - x, roadHit.z - z) < roadHit.hw + 3) y = Math.max(y ?? -1e9, roadHit.y); return y ?? W.y; }
@@ -240,8 +240,9 @@ export default function create(app) {
     let x = state.x, y = state.y, z = state.z, h = state.baseHeading + look.yaw, p = clamp((state.basePitch || 0) + look.pitch, -1.45, 1.3);
     if (blend) { blend.t += dt / blend.d; if (blend.t >= 1) blend = null; else { const e = ease(blend.t), b = blend; x = b.x + (x - b.x) * e; z = b.z + (z - b.z) * e; y = b.y + (y - b.y) * e; h = b.h + wrap(h - b.h) * e; p = b.p + (p - b.p) * e; const gy = H(x, z); if (gy != null) y = Math.max(y, gy + 1.2); } }
     state.heading = wrap(h); state.pitch = p; state.moving = state.speed > .15; if (hook.cam && !blend && m !== 'fly') { const q = hook.cam(dt, x, y, z, h, p); if (q) { x = q.x; y = q.y; z = q.z; } } cam.position.set(x, y, z); cam.rotation.order = 'YXZ'; cam.rotation.set(p, -h, 0);
+    if (hook.zoom) look.tz = hook.zoom(); else if (look.tz > 1 && state.moving && !drag.n) { if ((look.zt = (look.zt || 0) + dt) > 2.5) look.tz = 1; } else look.zt = 0; // a zoom never outstays its use
     look.zoom = damp(look.zoom, look.tz, 10, dt); const A = cam.aspect || 1, hf = 74 * D2R; let vf = 2 * Math.atan(Math.tan(hf / 2) / A) / D2R; vf = clamp(vf, 48, 68) + (reduced.matches || m === 'fly' ? 0 : clamp(state.speed - 9, 0, 18) * .28); vf = 2 * Math.atan(Math.tan(vf * D2R / 2) / look.zoom) / D2R;
-    if (Math.abs(vf - fov) > .02) { fov = cam.fov = vf; cam.updateProjectionMatrix(); } cam.updateMatrixWorld?.();
+    if (Math.abs(vf - fov) > .02 || Math.abs(vf - cam.fov) > .02) { fov = cam.fov = vf; cam.updateProjectionMatrix(); } cam.updateMatrixWorld?.();
     saveT += dt; if (saveT > 4) save(); for (const f of frameFns) f(dt);
   }
   const frameFns = [];
@@ -252,17 +253,18 @@ export default function create(app) {
   const drag = { n: 0, p: new Map(), pinch: 0 };
   if (el) {
     el.style.touchAction = 'none';
-    el.addEventListener('pointerdown', e => { if (e.button > 0) return; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ } drag.p.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }); drag.n = drag.p.size; drag.pinch = 0; look.gaze = null; emit('touch'); });
+    el.addEventListener('pointerdown', e => { if (e.button > 0) return; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointers */ } if (e.isPrimary && e.pointerType === 'touch') drag.p.clear(); drag.p.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }); drag.n = drag.p.size; drag.pinch = 0; look.gaze = null; emit('touch'); });
     el.addEventListener('pointermove', e => {
       const q = drag.p.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; q.x = e.clientX; q.y = e.clientY;
-      if (drag.n === 2) { const [a, b] = [...drag.p.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (drag.pinch) { const r = d / drag.pinch; if (state.mode === 'fly') Y.talt = clamp(Y.talt / r, 3, 700); else look.tz = clamp(look.tz * r, 1, 3.5); } drag.pinch = d; return; }
-      if (drag.n > 2) return; const k = 1.25 * (cam.fov * D2R) / (el.clientHeight || innerHeight); // the scene follows the finger
+      if (hook.zoom) { let last; for (last of drag.p.keys()); if (last !== e.pointerId) return; } // in the game two thumbs are two thumbs, not a pinch: the newest one looks around
+      else if (drag.n === 2) { const [a, b] = [...drag.p.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (drag.pinch) { const r = d / drag.pinch; if (state.mode === 'fly') Y.talt = clamp(Y.talt / r, 3, 700); else look.tz = clamp(look.tz * r, 1, 3.5); } drag.pinch = d; return; }
+      if (drag.n > 2 && !hook.zoom) return; const k = 1.25 * (cam.fov * D2R) / (el.clientHeight || innerHeight); // the scene follows the finger
       look.ty -= dx * k; look.tp += dy * k; if (state.mode === 'drive') { look.ty = clamp(look.ty, -2.9, 2.9); look.tp = clamp(look.tp, -1.1, 1.1); } look.held = 2.2;
     });
     const up = e => { const q = drag.p.get(e.pointerId); if (!q) return; drag.p.delete(e.pointerId); drag.n = drag.p.size; drag.pinch = 0; const dx = q.x - q.x0, dy = q.y - q.y0, dt = performance.now() - q.t;
       if (state.choices && e.type === 'pointerup' && dt < 260 && Math.abs(dx) > 55 && Math.abs(dy) < 45) { look.ty += dx * 1.25 * (cam.fov * D2R) / (el.clientHeight || innerHeight); flick(dx > 0 ? 1 : -1); } else if (e.type === 'pointerup' && dt < 260 && Math.hypot(dx, dy) < 8) emit('tap', { x: e.clientX, y: e.clientY }); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', e => { e.preventDefault(); const r = Math.exp(-e.deltaY * .0012); if (state.mode === 'fly') Y.talt = clamp(Y.talt / r, 3, 700); else look.tz = clamp(look.tz * r, 1, 3.5); }, { passive: false });
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); addEventListener('covrelease', () => { drag.p.clear(); drag.n = drag.pinch = 0; if (look.tz < 1.15) look.tz = 1; });
+    el.addEventListener('wheel', e => { e.preventDefault(); const r = Math.exp(-e.deltaY * .0012); if (state.mode === 'fly') Y.talt = clamp(Y.talt / r, 3, 700); else if (!hook.zoom) look.tz = clamp(look.tz * r, 1, 3.5); }, { passive: false });
   }
   /** swipe or arrow key at a junction: move the choice one step left or right of the current one */
   function flick(dir) { const c = state.choices; if (!c) return false; const i = c.options.findIndex(o => o.l === c.taken), j = clamp((i < 0 ? 0 : i) + dir, 0, c.options.length - 1); if (c.options[j].l !== c.taken) choose(c.options[j].l); return true; }
