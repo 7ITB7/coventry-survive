@@ -50,7 +50,7 @@ export default async function createLife(app, g, progress = () => { }) {
   function addMe() { if (P && me < 0) { me = P.spawn({ seed: 7, role: 'you', look: myLook() }); held = undefined; } }
   function meReset() { if (me >= 0) { P.remove(me); me = -1; } }
   function stepMe(dt) {
-    if (!P) return; if (fp() || S.mode === 'drive' || S.mode === 'fly' || quests.dog) { if (me >= 0) meReset(); return; } addMe(); if (me < 0) return;
+    if (!P) return; if (fp() || S.mode === 'drive' || S.mode === 'fly' || quests.dog) { if (me >= 0) meReset(); if (riding) { rgT -= dt; shotT -= dt; } return; } addMe(); if (me < 0) return;
     const w = g.eq === 'fists' ? null : WEAPONS[g.eq].as || g.eq, d = WEAPONS[g.eq]; tight = !g.dead && camD < (tight ? 1.15 : .95); const oy = tight ? -60 : 0; if (held !== w) { held = w; P.hold(me, w); }
     if (riding) { P.set(me, W.x, riding.y + oy, W.z, riding.h, 'ride', Math.abs(riding.v), { ride: riding.o.anchors(), aim: rgT > 0 ? S.pitch : 0, gun: rgT > 0 && (RIDEGUN.includes(g.eq) || AIR[riding.r.k]) && d.t === 'gun' ? wrap(S.heading - riding.h) : null }); rgT -= dt; shotT -= dt; return; }
     if (!g.dead && g.act3) { const q = g.act3; meH = turn(meH, S.heading, 20 * dt); meA = q.n; PO.t = Math.min(1, q.t / q.T); PO.aim = 0; P.set(me, W.x, W.y + oy, W.z, meH, q.n, 1, PO); return; }

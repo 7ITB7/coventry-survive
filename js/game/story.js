@@ -1,17 +1,18 @@
 // Survive mode: the partner, the neighbors and the story. Every person here is invented; none of them stands for anyone who lives in town.
 export const MATE = { hp: 160, name: 'Rae', last: 'Calloway' };
 export const LOOKS = {
-  hair: [['updo_rae', 'Loose updo'], ['wavy_rae', 'Long and wavy'], ['braid_rae', 'Braid'], ['bob_rae', 'Bob'], ['pony', 'Ponytail'], ['long', 'Straight'], ['curl', 'Curls'], ['beanie', 'Beanie'], ['cap', 'Cap'], ['helmet', 'Helmet']],
-  top: [['wrap_rae', 'Wrap top and belt'], ['tank_rae', 'Tank top'], ['biker_rae', 'Biker jacket'], ['flannelf', 'Flannel'], ['hoodie', 'Hoodie'], ['sweaterf', 'Sweater'], ['jacket', 'Work jacket'], ['tee', 'T-shirt'], ['moto', 'Riding jersey']],
-  bot: [['field_rae', 'Field pants'], ['jeansf_rae', 'Fitted jeans'], ['jeans', 'Loose jeans'], ['cargo', 'Cargo pants'], ['slacks', 'Slacks']],
-  shoe: [['boot', 'Boots'], ['sneaker', 'Sneakers']], extra: [['', 'Nothing'], ['pack', 'Pack'], ['vest', 'Vest'], ['ban', 'Bandana'], ['bib', 'Overalls']],
+  hair: [['updo2_rae', 'Loose updo'], ['loose_rae', 'Long and loose'], ['updo_rae', 'Pinned curls'], ['wavy_rae', 'Long and wavy'], ['braid_rae', 'Braid'], ['bob_rae', 'Bob'], ['pony', 'Ponytail'], ['long', 'Straight'], ['curl', 'Curls'], ['beanie', 'Beanie'], ['cap', 'Cap'], ['helmet', 'Helmet']],
+  top: [['saloon_rae', 'Corset and ruffles'], ['halter_rae', 'Halter top'], ['wrap_rae', 'Wrap top and belt'], ['tank_rae', 'Tank top'], ['biker_rae', 'Biker jacket'], ['flannelf', 'Flannel'], ['hoodie', 'Hoodie'], ['sweaterf', 'Sweater'], ['jacket', 'Work jacket'], ['tee', 'T-shirt'], ['moto', 'Riding jersey']],
+  bot: [['skirt_rae', 'Short skirt'], ['shorts_rae', 'Cut-off shorts'], ['field_rae', 'Field pants'], ['jeansf_rae', 'Fitted jeans'], ['jeans', 'Loose jeans'], ['cargo', 'Cargo pants'], ['slacks', 'Slacks']],
+  shoe: [['stock', 'Boots and stockings'], ['boot', 'Boots'], ['sneaker', 'Sneakers']], extra: [['', 'Nothing'], ['pack', 'Pack'], ['vest', 'Vest'], ['ban', 'Bandana'], ['bib', 'Overalls']],
   skin: ['#f0c8ac', '#e3b092', '#d8a07e', '#c98d68', '#b07850', '#8d5c3c', '#6b432c', '#4a2c1b'],
   hairColor: ['#120d0a', '#2b1a12', '#4a2e1c', '#7a4a26', '#a8743c', '#d9b474', '#8a2f1c', '#c0c0c4', '#c2447c', '#2f6fae', '#3d8a5a', '#6a3f9a'],
-  color: ['#1d1c1e', '#2b2d31', '#5c6066', '#d8d5cc', '#8e2f28', '#b5512a', '#c9962e', '#4a6b3a', '#2f6f73', '#2b5259', '#4a3a2e', '#33465e', '#3d5fa0', '#6b3f7a', '#b0577a', '#6f5334']
+  color: ['#1d1c1e', '#2b2d31', '#5c6066', '#d8d5cc', '#8e2f28', '#b5512a', '#c9962e', '#4a6b3a', '#2f6f73', '#2b5259', '#4a3a2e', '#33465e', '#3d5fa0', '#4a6a92', '#6b3f7a', '#b0577a', '#6a2433', '#a33a2c', '#7a4326', '#6f5334']
 };
-export const RAE = { hair: 'updo_rae', top: 'wrap_rae', bot: 'field_rae', shoe: 'boot', extra: '', skin: '#e3b092', hairColor: '#4a2e1c', topColor: '#2b5259', botColor: '#4a3a2e' };
+export const RAE = { hair: 'updo2_rae', top: 'saloon_rae', bot: 'skirt_rae', shoe: 'stock', extra: '', skin: '#e3b092', hairColor: '#4a2e1c', topColor: '#7a4326', botColor: '#6a2433' };
 // how she used to start: saves that never touched it get her new outfit
-export const RAE_OLD = { hair: 'wavy_rae', top: 'tank_rae', bot: 'jeansf_rae', shoe: 'boot', extra: '', skin: '#c98d68', hairColor: '#2b1a12', topColor: '#2b2d31', botColor: '#33465e' };
+export const RAE_OLD = [{ hair: 'wavy_rae', top: 'tank_rae', bot: 'jeansf_rae', shoe: 'boot', extra: '', skin: '#c98d68', hairColor: '#2b1a12', topColor: '#2b2d31', botColor: '#33465e' },
+  { hair: 'updo_rae', top: 'wrap_rae', bot: 'field_rae', shoe: 'boot', extra: '', skin: '#e3b092', hairColor: '#4a2e1c', topColor: '#2b5259', botColor: '#4a3a2e' }];
 // lines by how well you know her: 0 new, 1 friends, 2 family
 export const MATE_TALK = [
   ['I drove tow truck out of Willimantic. You learn fast who people are when their car is in a ditch.', 'I am not here to be saved. I just hate shouting alone.', 'I boxed for six years. Lost twice. Both times I talked too much first.', 'Keep left of me when it gets loud. I swing wide on that side.', 'Your dogs like me. That says more about them than me.'],
@@ -59,7 +60,7 @@ export const MYLOOKS = {
   top: [['ken', 'Yours'], ['tee', 'T-shirt'], ['flannel', 'Flannel'], ['hoodie', 'Hoodie'], ['jacket', 'Work jacket'], ['moto', 'Riding jersey']], bot: [['jeans', 'Jeans'], ['cargo', 'Cargo pants'], ['slacks', 'Slacks']], shoe: [['boot', 'Boots'], ['sneaker', 'Sneakers']],
   extra: [['pack', 'Pack'], ['', 'Nothing'], ['vest', 'Vest'], ['ban', 'Bandana'], ['bib', 'Overalls']]
 };
-export const MATEFACE = { head: [['rae', 'Her own'], ['f1', 'Soft'], ['f2', 'Sharp']], girth: [['-0.005', 'Slim'], ['0', 'Athletic'], ['0.007', 'Strong'], ['0.014', 'Broad']], scale: [['0.915', 'Shorter'], ['0.955', 'Average'], ['0.99', 'Tall']] };
+export const MATEFACE = { head: [['rae2', 'Her own'], ['f1', 'Soft'], ['f2', 'Sharp']], girth: [['-0.005', 'Slim'], ['0', 'Athletic'], ['0.007', 'Strong'], ['0.014', 'Broad']], scale: [['0.915', 'Shorter'], ['0.955', 'Average'], ['0.99', 'Tall']] };
 // scenes: [who, line] ... then choices. who: rae is your partner under the name you gave her
 export const SCENES = {
   meet: [['rae', 'Took you long enough! Grab a side and swing!']],

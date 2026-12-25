@@ -1,5 +1,6 @@
 // Zombie renderer: modular bodies (head, hair, top, trousers, arms, shoes) pulled from data textures, one draw call per detail level,
 import {cel} from './cel.js';
+import {LK} from '../look.js';
 import gear,{KD} from './zgear.js';
 // skeleton posed on the CPU every frame (procedural clips + two-bone leg IK, so feet stay planted). Notes: out/game/NOTES_zombies.md
 const NB=24, ROWW=NB*3+9, NM=40, SLOTS=8, PN=52;
@@ -229,7 +230,7 @@ export default async function create(ctx,{max=40}={}){
       if(!far){ if(z.dist<26&&ctx.height)ground(z); else {z.fR*=.8;z.fL*=.8;} F[z.anim](z.P,z,z.t,z.ph,Math.abs(z.v)/z.scale); POST[z.kind]?.(z.P,z,z.t); if(z.bl<1){const k=z.bl*z.bl*(3-2*z.bl),P=z.P,Q=z.Q;for(let j=0;j<PN;j++)P[j]=Q[j]+(P[j]-Q[j])*k;} solve(z); z.solved=true; z.ox=O.x;z.oy=O.y;z.oz=O.z; }
       else if(z.ox!==O.x||z.oy!==O.y||z.oz!==O.z){solve(z);z.ox=O.x;z.oy=O.y;z.oz=O.z;}
       const o=(z.row*ROWW+74)*4; bd[o+3]=z.flash; bd[o+7]=z.fade>0?ss(.25,1,z.fade):0;bd[o+15]=z.glow;
-      if(z.vis){ const L=z.dist*zoom<dk[0]&&n0<dk[2]?(n0++,0):z.dist*zoom<dk[1]?1:2,l=main[L]; l.rows.array[l.n++]=z.row; const ik=inks[L]; if(ik&&(L!==1||z.dist*zoom<inkR[q]))ik.rows.array[ik.n++]=z.row; { const e8=(z.row*ROWW+80)*4,at=MOUTH.has(z.anim); bd[e8]=z.face;bd[e8+1]=z.anim==='die'?1:at||z.kind==='runner'?2:0;bd[e8+2]=at?1:z.anim==='die'?0:(z.t+z.a.k)%3.2<.8?2:z.kind==='runner'?2:3; } if(z.dist<45){ const lie=z.P[FLAT],k4=nb*4,g=.46*(1-ss(30,45,z.dist))*(1-Math.max(0,z.fade)); ba.array[k4]=z.x-O.x+(lie>.02?0:0);ba.array[k4+1]=z.y-O.y;ba.array[k4+2]=z.z-O.z;ba.array[k4+3]=g*(1+.5*lie); const w=.42*z.scale; bb.array[k4]=w+.02*lie;bb.array[k4+1]=w+.55*lie;bb.array[k4+2]=z.hd;bb.array[k4+3]=Math.round(cl(z.sx,-.8,.8)*1000)+cl(z.sz/4+.5,.05,.95); nb++; } }
+      if(z.vis){ const L=z.dist*zoom<dk[0]&&n0<dk[2]?(n0++,0):z.dist*zoom<dk[1]?1:2,l=main[L]; l.rows.array[l.n++]=z.row; const ik=!LK.x&&inks[L]; if(ik&&(L!==1||z.dist*zoom<inkR[q]))ik.rows.array[ik.n++]=z.row; { const e8=(z.row*ROWW+80)*4,at=MOUTH.has(z.anim); bd[e8]=z.face;bd[e8+1]=z.anim==='die'?1:at||z.kind==='runner'?2:0;bd[e8+2]=at?1:z.anim==='die'?0:(z.t+z.a.k)%3.2<.8?2:z.kind==='runner'?2:3; } if(z.dist<45){ const lie=z.P[FLAT],k4=nb*4,g=.46*(1-ss(30,45,z.dist))*(1-Math.max(0,z.fade)); ba.array[k4]=z.x-O.x+(lie>.02?0:0);ba.array[k4+1]=z.y-O.y;ba.array[k4+2]=z.z-O.z;ba.array[k4+3]=g*(1+.5*lie); const w=.42*z.scale; bb.array[k4]=w+.02*lie;bb.array[k4+1]=w+.55*lie;bb.array[k4+2]=z.hd;bb.array[k4+3]=Math.round(cl(z.sx,-.8,.8)*1000)+cl(z.sz/4+.5,.05,.95); nb++; } }
       if(z.dist<shR){ shN.rows.array[shN.n++]=z.row; shF.rows.array[shF.n++]=z.row; } }
     for(const l of[...main,...inks])if(l){l.g.instanceCount=l.n;l.m.visible=l.n>0;if(l.n){l.rows.needsUpdate=true;}} for(const l of[shN,shF]){l.m.visible=l.n>0;if(l.n)l.rows.needsUpdate=true;} bg.instanceCount=nb;blob.visible=nb>0;ba.needsUpdate=bb.needsUpdate=nb>0; if(ord.length)bt.needsUpdate=true;
     // droplets

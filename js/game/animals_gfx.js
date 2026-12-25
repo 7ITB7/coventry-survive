@@ -1,5 +1,6 @@
 // Animals: The four dogs and the local wildlife. One sculpted mesh per kind pulled from data textures, one draw call per detail level,
 import {cel} from './cel.js';
+import {LK} from '../look.js';
 // 31-bone skeleton posed on the CPU (procedural gaits, two-bone leg IK, planted feet). Notes: out/game/NOTES_animals.md
 const SHELLS=9,NB=31,ROWW=NB*3+8,PN=62,NM=16;
 const S=Math.sin,C=Math.cos,PI=Math.PI,D=PI/180,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x);},fr=x=>x-Math.floor(x),mix=(a,b,k)=>a+(b-a)*k;
@@ -190,7 +191,7 @@ export default async function create(ctx,{max=24}={}){
       if(!far){ if(z.dist<60&&ctx.height)ground(z,dt); F[z.f](z.P,z,z.t,z.ph,Math.abs(z.v)); if(z.bl<1){const k=z.bl*z.bl*(3-2*z.bl),P=z.P,Q=z.Q;for(let j=0;j<PN;j++)P[j]=Q[j]+(P[j]-Q[j])*k;} solve(z);z.solved=true;z.ox=O.x;z.oy=O.y;z.oz=O.z; }
       else if(z.ox!==O.x||z.oy!==O.y||z.oz!==O.z){solve(z);z.ox=O.x;z.oy=O.y;z.oz=O.z;}
       bd[z.o1+1]=z.flash;bd[z.o1+2]=z.fade>0?ss(.25,1,z.fade):0; const sz=(.55+.75*z.W)*z.scale*(z.dog?1.15:1);
-      if(z.vis){ const dz=z.dist*zoom/sz,L=dz<dk[0]&&n0<dk[2]?(n0++,0):dz<dk[1]?1:2,l=main[L];l.rows.array[l.n++]=z.row; const ik=inks[L];if(ik&&(L===0||dz<26))ik.rows.array[ik.n++]=z.row; if(false&&z.c.fur&&q>0&&z.fade<0&&dz<(q>1?7:5)&&furL.n<FURN[q]*SHELLS)for(let k=0;k<SHELLS;k++)furL.rows.array[furL.n++]=z.row; if(z.dist<45&&z.f!=='fly'){const lie=z.P[FLAT],low=Math.max(lie,cl(-z.P[PY]*2)),k4=nb*4;ba.array[k4]=z.x-O.x;ba.array[k4+1]=z.y-O.y;ba.array[k4+2]=z.z-O.z;ba.array[k4+3]=(.40+.22*low)*(1-ss(30,45,z.dist))*(1-Math.max(0,z.fade));const w=z.W*z.scale;bb.array[k4]=(z.m.bird?.26:.34+.22*lie)*w;bb.array[k4+1]=(z.m.bird?.34:.72)*w;bb.array[k4+2]=z.hd;bb.array[k4+3]=Math.round(cl(z.sx,-.8,.8)*1000)+cl(z.sz/4+.5,.05,.95);nb++;} }
+      if(z.vis){ const dz=z.dist*zoom/sz,L=dz<dk[0]&&n0<dk[2]?(n0++,0):dz<dk[1]?1:2,l=main[L];l.rows.array[l.n++]=z.row; const ik=!LK.x&&inks[L];if(ik&&(L===0||dz<26))ik.rows.array[ik.n++]=z.row; if(false&&z.c.fur&&q>0&&z.fade<0&&dz<(q>1?7:5)&&furL.n<FURN[q]*SHELLS)for(let k=0;k<SHELLS;k++)furL.rows.array[furL.n++]=z.row; if(z.dist<45&&z.f!=='fly'){const lie=z.P[FLAT],low=Math.max(lie,cl(-z.P[PY]*2)),k4=nb*4;ba.array[k4]=z.x-O.x;ba.array[k4+1]=z.y-O.y;ba.array[k4+2]=z.z-O.z;ba.array[k4+3]=(.40+.22*low)*(1-ss(30,45,z.dist))*(1-Math.max(0,z.fade));const w=z.W*z.scale;bb.array[k4]=(z.m.bird?.26:.34+.22*lie)*w;bb.array[k4+1]=(z.m.bird?.34:.72)*w;bb.array[k4+2]=z.hd;bb.array[k4+3]=Math.round(cl(z.sx,-.8,.8)*1000)+cl(z.sz/4+.5,.05,.95);nb++;} }
       if(z.dist<shR){shN.rows.array[shN.n++]=z.row;shF.rows.array[shF.n++]=z.row;} }
     for(const l of main0){l.g.instanceCount=l.n;l.m.visible=l.n>0;if(l.n)l.rows.needsUpdate=true;}for(const l of[shN,shF]){l.m.visible=l.n>0;if(l.n)l.rows.needsUpdate=true;}bg.instanceCount=nb;blob.visible=nb>0;if(nb)ba.needsUpdate=bb.needsUpdate=true;if(ord.length)bt.needsUpdate=true; poseMs+=(performance.now()-t0-poseMs)*.1; }
   return {group,spawn,set,update,kinds:mods.map(m=>m.n).filter(n=>n!=='goosefly'),
