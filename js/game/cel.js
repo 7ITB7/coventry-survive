@@ -12,7 +12,7 @@ void RE_Direct_Cel(const in IncidentLight dl,const in vec3 gp,const in vec3 gn,c
 `;
   const G=gun?'if(!zGun)':'';
   const CELO=`${G}{ vec3 V=normalize(vViewPosition),Ld=(viewMatrix*vec4(uSunW,0.)).xyz; float fz=1.-max(0.,dot(normal,V)),lum=dot(outgoingLight,vec3(.3,.6,.1))/max(.02,dot(diffuseColor.rgb,vec3(.3,.6,.1)));
-    ${hair?'if(zHair){ vec3 H=normalize(V+(viewMatrix*vec4(0.,.95,0.,0.)).xyz); float jag=.045*sin(zUv.x*22.+zRest.x*160.)+.03*sin(zRest.x*310.); float hb=smoothstep(.952,.962,dot(normal,H)+jag*.35)*smoothstep(.45,.2,abs(zUv.y-.22)); outgoingLight+=(diffuseColor.rgb*1.3+.035)*lum*hb*.75; }':''}
+    ${hair?'if(zHair){ vec3 H=normalize(V+(viewMatrix*vec4(0.,.95,0.,0.)).xyz); float jag=.045*sin(zUv.x*22.+zRest.x*160.)+.03*sin(zRest.x*310.); float hb=smoothstep(.944,.954,dot(normal,H)+jag*.35)*smoothstep(.45,.2,abs(zUv.y-.22)); outgoingLight+=(diffuseColor.rgb*1.35+.05)*lum*hb*.8; }':''}
     ${lea?'if(zTint.a<1.5&&zTint.a>.5&&(zFace.w==uLea.x||zFace.w==uLea.y)){ vec3 H=normalize(V+Ld); float g=pow(max(0.,dot(normal,H)),14.); outgoingLight+=vec3(.16,.165,.18)*lum*smoothstep(.50,.60,g)+vec3(.05)*lum*smoothstep(.20,.26,g); }':''}
     float rim=smoothstep(.66,.74,fz)*smoothstep(-.35,.25,dot(normal,Ld)); outgoingLight+=(diffuseColor.rgb*.75+.02)*lum*rim*(zSkin?.38:${soft?'.35':'.55'});
     outgoingLight+=diffuseColor.rgb*uSunC*(zSkin?vec3(.085,.062,.056):vec3(.044,.044,.052)); }
