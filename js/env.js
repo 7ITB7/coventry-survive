@@ -5,12 +5,12 @@ import {SunLight} from './sunlight.js';
 const {ShaderChunk:SC,UniformsLib,ShaderLib}=THREE;
 // Uniform values shared BY REFERENCE with every material: plain objects survive UniformsUtils.clone() (it only clones three.js types).
 const V=()=>({x:0,y:0,z:0,w:0});
-export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covMist:{value:V()},covHzW:{value:V()},covHead:{value:V()}};
+export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covMist:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()}}; haze.covHeadO.value.y=-.55;
 export function patchShaders(){
   SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW;\n#endif';
   SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#endif';
   SC.fog_pars_fragment=`#ifdef USE_FOG
- varying vec3 vFogW; uniform vec3 fogColor; uniform vec4 covHzA,covHzB,covHzC,covHzS,covMist,covHead;
+ varying vec3 vFogW; uniform vec3 fogColor; uniform vec4 covHzA,covHzB,covHzC,covHzS,covMist,covHead,covHeadO;
  #define vFogDepth length(vFogW)
  vec3 covHazeColor(vec3 v){ float l=length(v.xz); float s=l>1e-4?dot(v.xz/l,covHzS.xz):0.; return s>0.?mix(covHzA.rgb,covHzB.rgb,pow(s,covHzB.w)):mix(covHzA.rgb,covHzC.rgb,s*s); }
  vec3 covHaze(vec3 c){ float d=length(vFogW); vec3 v=vFogW/max(d,1e-3); float a=max(cameraPosition.y-150.,0.),q=vFogW.y*covHzS.y; float f=exp(-a*covHzS.y)*(abs(q)>1e-3?(1.-exp(-q))/q:1.);
@@ -41,7 +41,7 @@ export function patchShaders(){
   // headlights (driving) or a torch (walking) at night: one shared beam from the camera, for every lit material
   SC.lights_fragment_begin=SC.lights_fragment_begin.replace('IncidentLight directLight;',`IncidentLight directLight;
 #if defined( USE_FOG ) && defined( RE_Direct )
- if( abs(covHead.w) > .01 ){ vec3 hp=(viewMatrix*vec4(0.,-.55,0.,0.)).xyz-geometryPosition; float hd=length(hp); hp/=hd; vec3 wd=-(vec4(hp,0.)*viewMatrix).xyz; float hl=max(length(covHead.xz),1e-3); vec2 bd=covHead.xz/hl; float al=dot(wd.xz,bd), sd=dot(wd.xz,vec2(-bd.y,bd.x)), el=wd.y-covHead.y;
+ if( abs(covHead.w) > .01 ){ vec3 hp=(viewMatrix*vec4(covHeadO.xyz,0.)).xyz-geometryPosition; float hd=length(hp); hp/=hd; vec3 wd=-(vec4(hp,0.)*viewMatrix).xyz; float hl=max(length(covHead.xz),1e-3); vec2 bd=covHead.xz/hl; float al=dot(wd.xz,bd), sd=dot(wd.xz,vec2(-bd.y,bd.x)), el=wd.y-covHead.y;
   float bm=covHead.w>0.? smoothstep(.0,.35,al)*exp(-pow(sd/.42,2.))*smoothstep(.035,-.03,el)*exp(-pow(min(el+.05,0.)/.26,2.)) : smoothstep(.0,.2,al)*exp(-(sd*sd+el*el)/.055);
   if(bm>.002){ directLight.visible=true; directLight.direction=normalize(hp+(viewMatrix*vec4(0.,.32,0.,0.)).xyz); directLight.color=vec3(1.,.93,.80)*abs(covHead.w)*bm/(1.+hd*hd/260.); RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); } }
 #endif`);

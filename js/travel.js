@@ -166,13 +166,14 @@ export default function create(app) {
   function shoreDist(x, z, max = 160) { let m = max; for (const w of water) if (x > w.x0 - m && x < w.x1 + m && z > w.z0 - m && z < w.z1 + m) m = Math.min(m, edge(w.b.rings[0], x, z)); return m; }
   const docks = (app.world?.water?.docks || []).filter(d => d.pts?.length >= 4 || d.l).map(d => d.pts ? d : { ...d, pts: [d.x - Math.cos(d.a) * d.l / 2, d.z - Math.sin(d.a) * d.l / 2, d.x + Math.cos(d.a) * d.l / 2, d.z + Math.sin(d.a) * d.l / 2] });
   function onDock(x, z) { for (const d of docks) { const p = d.pts, st = p.length % 3 === 0 && d.y == null ? 3 : 2; for (let i = 0; i + st + 1 < p.length; i += st) { const dx = p[i + st] - p[i], dz = p[i + st + 1] - p[i + 1], L = dx * dx + dz * dz, t = L ? clamp(((x - p[i]) * dx + (z - p[i + 1]) * dz) / L, 0, 1) : 0; if (Math.hypot(p[i] + dx * t - x, p[i + 1] + dz * t - z) < (d.w || 2) / 2 + .2) return d.y ?? null; } } return null; }
-  const hook = { solid: null, floor: null, speed: null }; // Survive mode: walls, floors and pace of its own
+  const hook = { solid: null, floor: null, speed: null, move: null, cam: null }; // Survive mode: walls, floors and pace of its own
   const solid = (x, z) => hook.solid ? hook.solid(x, z, .35) : app.solid ? app.solid(x, z, .35) : false;
   let roadHit = null;
   function floor(x, z) { const hy = hook.floor && hook.floor(x, z); if (hy != null) return hy; let y = H(x, z); const dk = docks.length ? onDock(x, z) : null; if (dk != null) return dk; if (roadHit && Math.hypot(roadHit.x - x, roadHit.z - z) < roadHit.hw + 3) y = Math.max(y ?? -1e9, roadHit.y); return y ?? W.y; }
   function canStand(x, z) { if (solid(x, z)) return false; if (hook.inside) return true; if (wet(x, z) > 2.2 && (!docks.length || onDock(x, z) == null)) return false; return true; }
   function axes() { const k = inp.keys; let jx = inp.jx, jy = inp.jy; if (k.has('KeyD')) jx += 1; if (k.has('KeyA')) jx -= 1; if (k.has('KeyW') || k.has('ArrowUp')) jy += 1; if (k.has('KeyS') || k.has('ArrowDown')) jy -= 1; const m = Math.hypot(jx, jy); if (m > 1) { jx /= m; jy /= m; } return [jx, jy]; }
   function updateWalk(dt) {
+    if (hook.move && hook.move(dt, axes())) { if (roadHit && nav.street[roadHit.s] && roadHit.dist < roadHit.hw + 4) nav.mark(roadHit.s, roadHit.d); return; }
     const k = inp.keys; if (k.has('ArrowLeft')) W.h -= 1.7 * dt; if (k.has('ArrowRight')) W.h += 1.7 * dt;
     const [jx, jy] = axes(), run = inp.run || k.has('ShiftLeft') || k.has('ShiftRight'), sp = hook.speed ? hook.speed(run, jx, jy) : run ? 6 : 2.1, w0 = wet(W.x, W.z), sl = w0 > 0 ? .45 : 1, s = Math.sin(W.h), c = Math.cos(W.h);
     W.vx = damp(W.vx, (s * jy + c * jx) * sp * sl, 9, dt); W.vz = damp(W.vz, (-c * jy + s * jx) * sp * sl, 9, dt);
@@ -238,7 +239,7 @@ export default function create(app) {
     }
     let x = state.x, y = state.y, z = state.z, h = state.baseHeading + look.yaw, p = clamp((state.basePitch || 0) + look.pitch, -1.45, 1.3);
     if (blend) { blend.t += dt / blend.d; if (blend.t >= 1) blend = null; else { const e = ease(blend.t), b = blend; x = b.x + (x - b.x) * e; z = b.z + (z - b.z) * e; y = b.y + (y - b.y) * e; h = b.h + wrap(h - b.h) * e; p = b.p + (p - b.p) * e; const gy = H(x, z); if (gy != null) y = Math.max(y, gy + 1.2); } }
-    state.heading = wrap(h); state.pitch = p; state.moving = state.speed > .15; cam.position.set(x, y, z); cam.rotation.order = 'YXZ'; cam.rotation.set(p, -h, 0);
+    state.heading = wrap(h); state.pitch = p; state.moving = state.speed > .15; if (hook.cam && !blend && m !== 'fly') { const q = hook.cam(dt, x, y, z, h, p); if (q) { x = q.x; y = q.y; z = q.z; } } cam.position.set(x, y, z); cam.rotation.order = 'YXZ'; cam.rotation.set(p, -h, 0);
     look.zoom = damp(look.zoom, look.tz, 10, dt); const A = cam.aspect || 1, hf = 74 * D2R; let vf = 2 * Math.atan(Math.tan(hf / 2) / A) / D2R; vf = clamp(vf, 48, 68) + (reduced.matches || m === 'fly' ? 0 : clamp(state.speed - 9, 0, 18) * .28); vf = 2 * Math.atan(Math.tan(vf * D2R / 2) / look.zoom) / D2R;
     if (Math.abs(vf - fov) > .02) { fov = cam.fov = vf; cam.updateProjectionMatrix(); } cam.updateMatrixWorld?.();
     saveT += dt; if (saveT > 4) save(); for (const f of frameFns) f(dt);
@@ -281,7 +282,7 @@ export default function create(app) {
   const START = { x: 1000, z: 900, heading: 0 };
 
   const travel = {
-    nav, state, look, input: inp, hook, walker: W, drv: D, on, onFrame: f => frameFns.push(f), update, setMode, goto, go, toggle: () => go(!state.going), uturn, choose, flick, driveTo, skip, cancel, tour, explore, start, save, norm, frontage, shoreDist, wet, D,
+    nav, state, look, input: inp, hook, walker: W, floor, canStand, axes, get roadHit() { return roadHit; }, get dragging() { return drag.n; }, drv: D, on, onFrame: f => frameFns.push(f), update, setMode, goto, go, toggle: () => go(!state.going), uturn, choose, flick, driveTo, skip, cancel, tour, explore, start, save, norm, frontage, shoreDist, wet, D,
     get plan() { return plan; }, get resumed() { return !!store.pos; }, get mph() { return target / MPH; }, set mph(v) { target = clamp(v, 3, 60) * MPH; }, get altitude() { return Y.talt; }, set altitude(v) { Y.talt = clamp(v, 3, 700); },
     /** lanes ahead on the active route, for the map */
     routeLanes() { if (!plan?.lanes) return null; const i = plan.lanes.indexOf(laneNow()); return i < 0 ? plan.lanes : plan.lanes.slice(i); },

@@ -106,7 +106,7 @@ class Kit {
 class Signs {
   constructor(T, W = 2048, H = 2048) { this.T = T; this.cv = typeof OffscreenCanvas != 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); this.g = this.cv.getContext('2d'); this.W = W; this.H = H; this.x = 0; this.y = 0; this.rh = 0; this.m = new Map(); }
   add(id, s, asp = 3) { // s: {text, sub, col, bg, font, round}
-    if (this.m.has(id)) return; const h = s.px || (asp < 1.6 ? 192 : 112), w = Math.min(640, Math.round(h * asp)); if (this.x + w > this.W) { this.x = 0; this.y += this.rh + 4; this.rh = 0; } if (this.y + h > this.H) { this.m.set(id, [0, 0, 4, 4]); return; }
+    if (this.m.has(id)) return; const h = s.px || (asp < 1.6 ? 160 : 96), w = Math.min(640, Math.round(h * asp)); if (this.x + w > this.W) { this.x = 0; this.y += this.rh + 4; this.rh = 0; } if (this.y + h > this.H) { this.m.set(id, [0, 0, 4, 4]); return; }
     const g = this.g, x = this.x, y = this.y; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = s.bg || '#f1eee4'; g.fillRect(x, y, w, h); if (s.edge !== 0) { g.strokeStyle = s.edge || s.col || '#222'; g.lineWidth = h * .035; g.strokeRect(x + h * .05, y + h * .05, w - h * .1, h - h * .1); }
     const lines = String(s.text).split('\n'), sub = s.sub ? String(s.sub).split('\n') : [], n = lines.length + sub.length * .55, lh = h * .8 / Math.max(1.35, n), f = s.font == 'sans' ? 'Arial,Helvetica,sans-serif' : 'Georgia,"Times New Roman",serif'; g.fillStyle = s.col || '#222'; g.textAlign = 'center'; g.textBaseline = 'middle'; let cy = y + h / 2 - lh * (n - 1) / 2 - (sub.length ? lh * .08 : 0);
     const put = (t, z, b) => { let q = z; g.font = `${b ? 'bold ' : ''}${q}px ${f}`; const mw = g.measureText(t).width; if (mw > w * .86) { q *= w * .86 / mw; g.font = `${b ? 'bold ' : ''}${q}px ${f}`; } g.fillText(t, x + w / 2, cy); };
@@ -138,7 +138,7 @@ export default async function create(ctx) {
   };
   mat.customProgramCacheKey = () => 'lmk1';
   // ---- signs
-  const signs = new Signs(T); for (let k = 0; k < 4; k++) signs.flag('flag' + k, k); for (const m of data.models) if (m.sign) (Array.isArray(m.sign) ? m.sign : [m.sign]).forEach((s, i) => signs.add(m.id + '#' + i, s, s.asp || 3)); MODELS._signs?.(signs);
+  const signs = new Signs(T); for (let k = 0; k < 4; k++) signs.flag('flag' + k, k); { const L = [], seen = new Map(); for (const m of data.models) if (m.sign) (Array.isArray(m.sign) ? m.sign : [m.sign]).forEach((s, i) => L.push([m.id + '#' + i, s, s.asp || 3])); L.sort((a, b) => (a[2] < 1.6 ? 0 : 1) - (b[2] < 1.6 ? 0 : 1)); for (const [id, s, asp] of L) { const k = JSON.stringify([s, asp]), o = seen.get(k); if (o) signs.m.set(id, signs.m.get(o)); else { signs.add(id, s, asp); seen.set(k, id); } } } MODELS._signs?.(signs);
   const stex = signs.tex(), smat = new T.MeshLambertMaterial({ map: stex, side: T.DoubleSide }), fmat = new T.MeshLambertMaterial({ map: stex, side: T.DoubleSide });
   fmat.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aW;uniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z+=aW*.22*sin(uTime*3.1-aW*5.+position.x);transformed.y+=aW*(-.16+.06*sin(uTime*2.3-aW*4.));'); };
   fmat.customProgramCacheKey = () => 'lmkf';

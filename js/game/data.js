@@ -1,6 +1,7 @@
 // Survive mode: items, weapons, loot, recipes, build list and the story steps. Plain data, no engine code.
 export const ITEMS = {
   beans: { n: 'Canned beans', k: 'food', w: 1, food: 34 }, soup: { n: 'Canned soup', k: 'food', w: 1, food: 26, water: 10 }, bar: { n: 'Granola bar', k: 'food', w: .3, food: 14 }, jerky: { n: 'Jerky', k: 'food', w: .3, food: 18, water: -4 }, apple: { n: 'Apple', k: 'food', w: .3, food: 10, water: 8 }, squash: { n: 'Garden squash', k: 'food', w: .8, food: 24, water: 6 },
+  meat: { n: 'Raw meat', k: 'food', w: .7, food: 9, water: -3 }, steak: { n: 'Cooked meat', k: 'food', w: .6, food: 48 },
   water: { n: 'Bottled water', k: 'drink', w: .8, water: 38 }, soda: { n: 'Can of soda', k: 'drink', w: .5, water: 22, food: 5 }, rain: { n: 'Jar of rainwater', k: 'drink', w: .8, water: 30 },
   bandage: { n: 'Bandage', k: 'med', w: .2, hp: 32 }, kit: { n: 'First aid kit', k: 'med', w: 1, hp: 75 }, pills: { n: 'Painkillers', k: 'med', w: .1, hp: 14 },
   wood: { n: 'Wood', k: 'mat', w: .8 }, nails: { n: 'Nails', k: 'mat', w: .05 }, scrap: { n: 'Scrap metal', k: 'mat', w: .6 }, cloth: { n: 'Cloth', k: 'mat', w: .15 }, parts: { n: 'Machine parts', k: 'mat', w: .5 }, seeds: { n: 'Seed packet', k: 'mat', w: .05 },
@@ -38,6 +39,7 @@ export const LOOT = {
 // attic extras by building class: hunting gear turns up in houses and barns, never in schools or churches
 export const NO_GUNS = /school|church/;
 export const RECIPES = [
+  { id: 'steak', n: 'Cooked meat', need: { meat: 1 }, get: { steak: 1 }, fire: 1 },
   { id: 'bandage', n: 'Bandage', need: { cloth: 2 }, get: { bandage: 1 } }, { id: 'nails', n: 'Nails', need: { scrap: 1 }, get: { nails: 6 } }, { id: 'arrow', n: 'Arrows', need: { wood: 1, scrap: 1 }, get: { arrow: 5 } },
   { id: 'spear', n: 'Spear', need: { wood: 2, scrap: 1, cloth: 1 }, weapon: 'spear' }, { id: 'axe', n: 'Wood axe', need: { wood: 2, scrap: 4 }, weapon: 'axe', bench: 1 }, { id: 'machete', n: 'Machete', need: { scrap: 5, cloth: 1 }, weapon: 'machete', bench: 1 },
   { id: 'shells', n: 'Shotgun shells', need: { scrap: 2, parts: 1 }, get: { shells: 6 }, bench: 1 }, { id: 'ammo9', n: 'Pistol rounds', need: { scrap: 2, parts: 1 }, get: { ammo9: 12 }, bench: 1 }, { id: 'kit', n: 'First aid kit', need: { bandage: 2, pills: 1, cloth: 1 }, get: { kit: 1 } }
