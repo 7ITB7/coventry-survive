@@ -236,9 +236,11 @@ export default async function createLife(app, g, progress = () => { }) {
     const r = nearRide(); if (r) { A0.push({ t: `Ride the ${RIDES[r.k].n.toLowerCase()}, ${Math.round(r.fuel)}% gas`, f: () => mount(r), main: 1 }); if (q.bag.gas && r.fuel < 60) A0.push({ t: 'Add gas', f: () => fuelRide(r) }); if (r.hp < 45) A0.push({ t: 'Repair, 2 parts', f: () => fixRide(r) }); } return A0;
   }
   let slow = 0, tick = 0;
+  /** people and animals of the street are not drawn in the rooms */
+  function hideOut() { const I = inside().I, n = (x, z) => { const p = I.toLocal(x, z); return p[0] > -.4 && p[1] > -.4 && p[0] < I.W + .4 && p[1] < I.D + .4; }; for (const p of men) if (n(p.x, p.z)) P.set(p.id, p.x, p.y - 60, p.z, p.h, 'idle', 0); for (const b of beasts) if (n(b.x, b.z)) A.set(b.id, b.x, b.y - 60, b.z, b.h, 'idle', 0); }
   function update(dt, halt) {
     if (!G()) return; clock += halt ? 0 : dt; const cp = ctx.camera.position; if (!halt) { slow -= dt; if (slow <= 0) { slow = .3; syncRides(); syncForts(); if (F) gates(); if (tick++ % 3 === 0) { syncJob(); helpers(); if (A && !dogs.length && !inside()) addDogs(); } } spawnCivs(dt); patrols(dt); spawnWild(dt); }
-    if (!halt) { for (let i = 0; i < dogs.length; i++) stepDog(dogs[i], dt, i); if (!inside()) { for (let i = men.length - 1; i >= 0; i--) if (men[i]) stepMan(men[i], dt); for (let i = beasts.length - 1; i >= 0; i--) if (beasts[i]) stepBeast(beasts[i], dt); } stepMe(dt); }
+    if (inside()) hideOut(); if (!halt) { for (let i = 0; i < dogs.length; i++) stepDog(dogs[i], dt, i); if (!inside()) { for (let i = men.length - 1; i >= 0; i--) if (men[i]) stepMan(men[i], dt); for (let i = beasts.length - 1; i >= 0; i--) if (beasts[i]) stepBeast(beasts[i], dt); } stepMe(dt); }
     for (const f of fx) if (f.t > 0 && (f.t -= dt) <= 0) f.s.visible = false; P?.update(halt ? 0 : dt, cp); A?.update(halt ? 0 : dt, cp); Q?.update(halt ? 0 : dt, cp); F?.update(halt ? 0 : dt, cp);
   }
   function clear() { if (riding) { const r = riding; riding = null; T.hook.move = null; r.o.dispose(); } for (const o of parked.values()) o.dispose(); parked.clear(); for (const d of dogs) A.remove(d.id); dogs.length = 0; while (men.length) drop0(men[0]); while (beasts.length) gone(beasts[0]); for (const f of forts.values()) f.o.dispose(); forts.clear(); camp?.o?.dispose(); camp = null; meReset(); P?.update(0, ctx.camera.position); A?.update(0, ctx.camera.position); Q?.update(0, ctx.camera.position); F?.update(0, ctx.camera.position); }

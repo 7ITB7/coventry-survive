@@ -169,12 +169,18 @@ export default function create(app) {
   const hook = { solid: null, floor: null, speed: null, move: null, cam: null, zoom: null }; // Survive mode: walls, floors and pace of its own
   const solid = (x, z) => hook.solid ? hook.solid(x, z, .35) : app.solid ? app.solid(x, z, .35) : false;
   let roadHit = null;
-  function floor(x, z) { const hy = hook.floor && hook.floor(x, z); if (hy != null) return hy; let y = H(x, z); const dk = docks.length ? onDock(x, z) : null; if (dk != null) return dk; if (roadHit && Math.hypot(roadHit.x - x, roadHit.z - z) < roadHit.hw + 3) y = Math.max(y ?? -1e9, roadHit.y); return y ?? W.y; }
+  function floor(x, z) { const hy = hook.floor && hook.floor(x, z); if (hy != null) return hy; let y = H(x, z); const dk = docks.length ? onDock(x, z) : null; if (dk != null) return dk; if (roadHit) { const r = Math.hypot(roadHit.x - x, roadHit.z - z) - roadHit.hw; if (r < 3) { const g = y ?? -1e9, up = roadHit.y - g; if (up > 0) y = up > .8 ? roadHit.y : g + up * clamp((2.2 - r) / 2, 0, 1); } } return y ?? W.y; } // bridges carry you; beside an ordinary road you stand on the ground
   function canStand(x, z) { if (solid(x, z)) return false; if (hook.inside) return true; if (wet(x, z) > 2.2 && (!docks.length || onDock(x, z) == null)) return false; return true; }
   function axes() { const k = inp.keys; let jx = inp.jx, jy = inp.jy; if (k.has('KeyD')) jx += 1; if (k.has('KeyA')) jx -= 1; if (k.has('KeyW') || k.has('ArrowUp')) jy += 1; if (k.has('KeyS') || k.has('ArrowDown')) jy -= 1; const m = Math.hypot(jx, jy); if (m > 1) { jx /= m; jy /= m; } return [jx, jy]; }
+  let good = null; // the last place in the game where a person can stand
+  function unstick() {
+    if (!hook.solid) return; if (canStand(W.x, W.z)) { if (!good) good = {}; good.x = W.x; good.z = W.z; good.k = hook.solid; return; }
+    if (good && good.k === hook.solid && Math.hypot(good.x - W.x, good.z - W.z) < 5 && canStand(good.x, good.z)) { W.x = good.x; W.z = good.z; W.vx = W.vz = 0; return; }
+    for (let r = .3; r < 7; r += .3) for (let i = 0; i < 16; i++) { const x = W.x + Math.sin(i * .3927) * r, z = W.z + Math.cos(i * .3927) * r; if (canStand(x, z)) { W.x = x; W.z = z; W.vx = W.vz = 0; return; } }
+  }
   function updateWalk(dt) {
     if (hook.move && hook.move(dt, axes())) { if (roadHit && nav.street[roadHit.s] && roadHit.dist < roadHit.hw + 4) nav.mark(roadHit.s, roadHit.d); return; }
-    const k = inp.keys; if (k.has('ArrowLeft')) W.h -= 1.7 * dt; if (k.has('ArrowRight')) W.h += 1.7 * dt;
+    unstick(); const k = inp.keys; if (k.has('ArrowLeft')) W.h -= 1.7 * dt; if (k.has('ArrowRight')) W.h += 1.7 * dt;
     const [jx, jy] = axes(), run = inp.run || k.has('ShiftLeft') || k.has('ShiftRight'), sp = hook.speed ? hook.speed(run, jx, jy) : run ? 6 : 2.1, w0 = wet(W.x, W.z), sl = w0 > 0 ? .45 : 1, s = Math.sin(W.h), c = Math.cos(W.h);
     W.vx = damp(W.vx, (s * jy + c * jx) * sp * sl, 9, dt); W.vz = damp(W.vz, (-c * jy + s * jx) * sp * sl, 9, dt);
     let nx = W.x + W.vx * dt, nz = W.z + W.vz * dt; const mv = Math.hypot(W.vx, W.vz);

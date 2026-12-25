@@ -56,3 +56,8 @@
 @media (prefers-reduced-motion:reduce){.vit .low svg,.obj.new,.hurt.on{animation-duration:.01s}}
 
 @media (max-width:599px){.ride .acts2{left:auto;right:var(--r);bottom:calc(var(--b) + 88px)}}
+
+/* installing, and carrying a saved game over */
+#ui .apgo{top:calc(var(--mh,88px) + 164px);background:var(--green);box-shadow:var(--sh),inset 0 0 0 2px var(--green),inset 0 0 0 3.5px rgba(255,255,255,.85);font-size:14px}
+.apcard{color:#f4f3ee}.card2 h3{margin:8px 0 0;font-size:15.5px;font-weight:700;color:#a9aea6}.card2 ol{margin:0 0 4px;padding:0 0 0 22px;font-size:16px;line-height:1.45;color:#e4e6df}.card2 li{margin:0 0 6px}.card2 li b{font-weight:800;color:#fff}
+#ui .card2 textarea{width:100%;box-sizing:border-box;resize:none;padding:10px 12px;border:2px solid rgba(255,255,255,.25);border-radius:9px;background:#0f1213;color:#e8eae3;font:500 16px/1.35 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}.card2 .say{color:#f2c14e}.card2 .say:empty{display:none}
