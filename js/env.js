@@ -8,8 +8,8 @@ const {ShaderChunk:SC,UniformsLib,ShaderLib}=THREE;
 const V=()=>({x:0,y:0,z:0,w:0});
 export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covMist:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()},covB:{value:new Float32Array(48)},...lookU}; haze.covHeadO.value.y=-.55;
 export function patchShaders(){
-  SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW; uniform vec4 covB[12]; bool covGone(vec3 p){ for(int i=0;i<12;i++){ vec4 b=covB[i]; if(b.w<=0.) return false; if(distance(b.xz,p.xz)<b.w*1.7) return true; } return false; }\n#endif';
-  SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#if defined(USE_BATCHING)&&defined(COV_BREAK)\n if(covB[0].w>0.&&covGone((modelMatrix*batchingMatrix*vec4(0.,0.,0.,1.)).xyz)) gl_Position=vec4(0.,0.,-2.,1.);\n#endif\n#endif';
+  SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW; uniform vec4 covB[12];\n#endif';
+  SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#endif';
   SC.fog_pars_fragment=GLK+`#ifdef USE_FOG
  varying vec3 vFogW; uniform vec3 fogColor; uniform vec4 covHzA,covHzB,covHzC,covHzS,covMist,covHead,covHeadO;
  #define vFogDepth length(vFogW)

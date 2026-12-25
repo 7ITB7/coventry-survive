@@ -1,6 +1,6 @@
 // Buildings layer. Notes: out/NOTES_house-render.md. See houses_gen.js for the geometry generator (runs in houses_worker.js).
 import {ZGL,GLK,lookU} from './look.js'
-import {LAYERS,L,TSCALE,F_NOSNOW,F_GRIME,F_ROOF,F_LAMP,footprints} from './houses_gen.js'
+import {LAYERS,L,TSCALE,F_NOSNOW,F_GRIME,F_ROOF,F_LAMP,F_BROKEN,footprints} from './houses_gen.js'
 const mkArr=(ctx,d,S,srgb)=>{const {THREE}=ctx,t=new THREE.DataArrayTexture(d,S,S,LAYERS.length);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(ctx.quality>1?8:4,ctx.renderer.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t}
 
 function material(ctx,tA,tB){const {THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});m.name='houses';m.defines={...m.defines,COV_BREAK:1,COV_CEL:'1.3',COV_CELK:'.45'}
@@ -33,7 +33,10 @@ float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;`)
     vec2 pd=clamp(hUv-vt.xy/vt.z*.35,.03,.97); if(w>.9) room=texture(hA,vec3((cell+pd)/4.,${L.inter}.)).rgb;
     c=mix(c,room*.72*(.4+.6*hBt.a),hGlass);
     float lit=step(hh(sd+3.),.42)*smoothstep(.25,.6,uNight); vec3 warm=mix(vec3(1.,.62,.30),vec3(1.,.80,.56),hh(sd+9.));
-    hGlow=warm*lit*(.10+room*1.9)*hGlass*(.55+.9*hh(sd+5.)); }
+    hGlow=warm*lit*(.10+room*1.9)*hGlass*(.55+.9*hh(sd+5.));
+    if((fl&${F_BROKEN})!=0){ // shot out: teeth of glass round a dark room, and no shine in the hole
+      vec2 q=hUv-.5-(vec2(hh(sd+1.),hh(sd+2.))-.5)*.16; float an=atan(q.y,q.x)/6.2832+.5, e1=abs(fract(an*7.+hh(sd))*2.-1.), e2=abs(fract(an*17.+hh(sd+4.))*2.-1.), k=.33+.17*e1+.07*e2, r=length(q*vec2(1.,.94)); float open=1.-smoothstep(k-.008,k+.008,r), rim=smoothstep(.022,.0,abs(r-k-.012));
+      c=mix(c+rim*.22,c*0.+room*vec3(.13,.12,.11),open*step(.3,hGlass)); hGlow*=1.-.7*open; hGlass*=1.-open; } }
   if(vZn>.01&&covLook.y<.5&&(fl&${F_ROOF})!=0){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hh(dot(hCol.rgb,vec3(17.3,41.7,9.1)))>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*vZn); }
   if(vZn>.01&&covLook.y>.5&&hGlass<.5){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
     bool roof=(fl&${F_ROOF})!=0; float hk=hh(dot(hCol.rgb,vec3(17.3,41.7,9.1))); vec2 q=roof?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float s1=texture(hA,vec3(vec2(q.x*.42,q.y*.036),${L.stucco}.)).r, s2=texture(hA,vec3(q*.115+.2,${L.concrete}.)).r; float k=vZn;
@@ -84,22 +87,22 @@ export default async function create(ctx){
  // merged tile mesh whose buildings can be switched off individually (degenerate index ranges)
  const setVis=(L,i,on)=>{if(!L||L.vis[i]==on)return;L.vis[i]=on;const a=L.ranges[i*2],n=L.ranges[i*2+1];if(!n)return;const ix=L.mesh.geometry.index;if(on)ix.array.set(L.src.subarray(a,a+n),a);else ix.array.fill(0,a,a+n);ix.addUpdateRange(a,n);ix.needsUpdate=true;L.count+=on?n:-n;L.mesh.visible=L.count>0}
  const merged=(r,t,sh)=>{const g=geo(r);g.index.onUploadCallback=function(){this.clearUpdateRanges()};return{mesh:mesh(g,t,sh),src:r.idx.slice(),ranges:r.ranges,vis:new Uint8Array(r.ranges.length/2).fill(1),count:r.idx.length}}
- let inflight=0,clock=0,last=new THREE.Vector3(1e9,0,0)
+ let inflight=0,clock=0,last=new THREE.Vector3(1e9,0,0);const flat=new Set() // ids of buildings that came down (Survive)
  const cp=(s,on=true)=>s&&on?s.buf.slice(s.off,s.off+s.len):null
  async function addTile(tile){const S=tile.sec;if(!S.BLD||tile.user.houses)return;const t={tile,key:tile.i+'_'+tile.j,l0:new Map(),l1:null,l2:null,dead:false,busy1:false};tile.user.houses=t;tiles.set(t.key,t)
   const bld=cp(S.BLD),hgt=cp(S.HGT),spl=S.SPL?S.SPL.buf.slice(S.SPL.off,S.SPL.off+262144):null
   const r=await post({op:'tile',key:t.key,bld,hgt,spl,over},[bld,hgt,spl].filter(Boolean));if(t.dead||!r.info)return
-  t.info=r.info;t.ids=r.ids;t.foot=r.foot;for(const f of t.foot){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<f.poly.length;i+=2){a=Math.min(a,f.poly[i]);c=Math.max(c,f.poly[i]);b=Math.min(b,f.poly[i+1]);d=Math.max(d,f.poly[i+1])}f.bb=[a,b,c,d]}t.n=r.ids.length;if(!t.n)return;const m=await post({op:'lod',key:t.key,lod:2});if(t.dead||!m.pos)return;if(ctx.idle)await ctx.idle();if(t.dead)return;t.l2=merged(m,t,false);signs(t,m.anch);last.x=1e9
+  t.info=r.info;t.ids=r.ids;t.foot=flat.size?r.foot.filter(f=>!flat.has(f.id)):r.foot;t.foot0=r.foot;for(const f of r.foot){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<f.poly.length;i+=2){a=Math.min(a,f.poly[i]);c=Math.max(c,f.poly[i]);b=Math.min(b,f.poly[i+1]);d=Math.max(d,f.poly[i+1])}f.bb=[a,b,c,d]}t.n=r.ids.length;if(!t.n)return;const m=await post({op:'lod',key:t.key,lod:2});if(t.dead||!m.pos)return;if(ctx.idle)await ctx.idle();if(t.dead)return;t.l2=merged(m,t,false);signs(t,m.anch);last.x=1e9
   if(ctx.camera){const c=ctx.camera.position,d=Math.max(Math.abs(c.x-tile.cx)-256,Math.abs(c.z-tile.cz)-256);if(d<R1[q])await want1(t);await near(t,c,true)}}
  async function want1(t){if(t.l1||t.busy1)return;t.busy1=true;const m=await post({op:'lod',key:t.key,lod:1});if(!t.dead&&m.pos){t.l1=merged(m,t,true);for(let i=0;i<t.n;i++)setVis(t.l1,i,0);last.x=1e9}t.busy1=false}
  async function want0(t,i){t.l0.set(i,null);inflight++;const m=await post({op:'one',key:t.key,i});inflight--;if(t.dead||!t.l0.has(i)){return}if(!m.pos||!m.idx.length){t.l0.set(i,0);return}t.l0.set(i,mesh(geo(m),t,true));last.x=1e9}
  function dist(t,i,c){const a=t.info,dx=t.tile.cx+a[i*4]-c.x,dz=t.tile.cz+a[i*4+2]-c.z,dy=(a[i*4+1]+3-c.y);return Math.max(0,Math.sqrt(dx*dx+dz*dz+dy*dy)-a[i*4+3]*.8)}
- async function near(t,c){const W=[];for(let i=0;i<t.n;i++){const d=dist(t,i,c);if(d<R0[q]&&!t.l0.has(i))W.push([d,i])}W.sort((a,b)=>a[0]-b[0]);await Promise.all(W.slice(0,8).map(w=>want0(t,w[1])))}
+ async function near(t,c){const W=[];for(let i=0;i<t.n;i++){const d=dist(t,i,c);if(d<R0[q]&&!t.l0.has(i)&&!flat.has(t.ids[i]))W.push([d,i])}W.sort((a,b)=>a[0]-b[0]);await Promise.all(W.slice(0,8).map(w=>want0(t,w[1])))}
  function scan(c){const r0=R0[q],r1=R1[q];let best=null,bd=1e9
   for(const t of tiles.values()){if(!t.l2)continue;const dt=Math.hypot(Math.max(0,Math.abs(c.x-t.tile.cx)-256),Math.max(0,Math.abs(c.z-t.tile.cz)-256))
    if(dt<r1+60)want1(t);else if(t.l1&&dt>r1+260){drop(t.l1.mesh);t.l1=null;for(let i=0;i<t.n;i++)setVis(t.l2,i,1)}
    if(dt>r1+60&&!t.l0.size)continue
-   for(let i=0;i<t.n;i++){const d=dist(t,i,c),h=t.l0.get(i);let near=false
+   for(let i=0;i<t.n;i++){if(flat.size&&flat.has(t.ids[i])){setVis(t.l1,i,0);setVis(t.l2,i,0);const h=t.l0.get(i);if(h)drop(h);t.l0.set(i,0);continue}const d=dist(t,i,c),h=t.l0.get(i);let near=false
     if(d<r0){if(h===undefined){if(d<bd){bd=d;best=[t,i]}}}else if(h!==undefined&&d>r0*1.18+6){if(h)drop(h);t.l0.delete(i)}
     const m=t.l0.get(i);near=!!m
     const one=t.l1&&d<r1;setVis(t.l1,i,!near&&one?1:0);setVis(t.l2,i,!near&&!one?1:0)}
@@ -118,10 +121,12 @@ export default async function create(ctx){
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex}));m.castShadow=true;m.receiveShadow=true;t.signs=m;t.tile.group.add(m)}
  function solid(x,z,r=.3){for(const t of tiles.values()){const lx=x-t.tile.cx,lz=z-t.tile.cz;if(!t.foot||Math.abs(lx)>300||Math.abs(lz)>300)continue;for(const f of t.foot){const b=f.bb;if(lx<b[0]-r||lx>b[2]+r||lz<b[1]-r||lz>b[3]+r)continue;if(hit(f.poly,lx,lz,r))return true}}return false}
  if(ctx.app&&!ctx.app.solid)ctx.app.solid=solid
+ /** take building id down; hands over its close-up mesh, if there is one, for whoever wants to show the fall */
+ function level(id){flat.add(id);let o=null;for(const t of tiles.values()){const i=t.ids?t.ids.indexOf(id):-1;if(i<0)continue;const m=t.l0.get(i)||null;t.l0.set(i,0);setVis(t.l1,i,0);setVis(t.l2,i,0);t.foot=t.foot.filter(f=>f.id!==id);o={tile:t.tile,i,mesh:m,foot:t.foot0.filter(f=>f.id===id)}}last.x=1e9;return o}
  let pend=false
  return{addTile,
   removeTile(tile){const t=tile.user.houses;if(!t)return;t.dead=true;tiles.delete(t.key);for(const m of t.l0.values())if(m)drop(m);t.l0.clear();drop(t.l1&&t.l1.mesh);drop(t.l2&&t.l2.mesh);t.l1=t.l2=null;if(t.signs){t.signs.material.map.dispose();t.signs.material.dispose();drop(t.signs)}tile.user.houses=null;post({op:'drop',key:t.key})},
   update(dt,c){clock+=dt||0;const mv=Math.abs(c.x-last.x)+Math.abs(c.z-last.z)+Math.abs(c.y-last.y);if(mv<1.5&&!pend)return;if(clock<.05&&mv<1e6)return;clock=0;last.copy(c);pend=!!scan(c)},
   setQuality(v){q=v;last.x=1e9},setSeason(){},
   stats(){let a=0,b=0,d=0,n=0;for(const t of tiles.values()){for(const m of t.l0.values())if(m){a+=m.geometry.index.count/3;n++}if(t.l1)b+=t.l1.count/3;if(t.l2)d+=t.l2.count/3}return{lod0:a,near:n,lod1:b,lod2:d,tiles:tiles.size,inflight,worker:!!wk}},
-  collide,solid,material:mat,tiles,dispose(){wk&&wk.terminate();tA.dispose();tB.dispose();mat.dispose()}}}
+  collide,solid,material:mat,tiles,flat,level,async restore(tile){const t=tile.user.houses;if(!t)return;this.removeTile(tile);await addTile(tile)},dispose(){wk&&wk.terminate();tA.dispose();tB.dispose();mat.dispose()}}}

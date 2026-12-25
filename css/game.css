@@ -76,7 +76,7 @@
 @media (max-width:599px){.cap2{bottom:calc(var(--b) + 306px)}}
 @media (max-height:480px){.cap2{bottom:calc(var(--b) + 120px)}.wlist{bottom:var(--b);right:calc(var(--r) + 200px)}}
 .cine .vit,.cine .obj,.cine .fight,.cine .menu2,.cine .acts2,.cine .cross,.cine .cap2,.cine .spd{visibility:hidden}
-.card2.chat{max-height:62%;gap:7px;padding:15px 16px 14px}#ui .card2.chat .sb{min-height:46px;font-size:16px}.card2.chat p{min-height:0;font-size:16.5px}.card2.chat .who{margin:-8px 0 0;font-size:14px;color:#a9aea6}@media (orientation:landscape){.card2.scene{left:auto;right:calc(var(--r) + 4px);transform:none}.card2.chat{max-height:calc(100% - 28px)}}
+.card2.chat{max-height:62%;gap:7px;padding:15px 16px 14px}#ui .card2.chat .sb{min-height:46px;font-size:16px}.card2.chat p{min-height:0;flex:none;font-size:16.5px}.card2.chat .sb{flex:none}@media (max-height:400px){#ui .card2.chat .sb{min-height:41px}.card2.chat{padding:11px 14px 12px;gap:6px}}.card2.chat .who{margin:-8px 0 0;font-size:14px;color:#a9aea6}@media (orientation:landscape){.card2.scene{left:auto;right:calc(var(--r) + 4px);transform:none}.card2.chat{max-height:calc(100% - 28px)}}
 @media (min-height:481px) and (max-height:640px){.menu2{gap:6px}.menu2 .fb{width:48px!important;height:48px!important}}
 #ui:has(.cine) .pad{visibility:hidden}
 

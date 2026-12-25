@@ -6,12 +6,12 @@ export const L={};LAYERS.forEach((n,i)=>L[n]=i)
 // metres covered by one texture repeat (openings: 0..1 over the unit)
 const SZ={clap:[3.2,1.6],clapold:[3.2,1.6],shake:[2.032,2.032],brick:[2.032,2.032],stone:[2.4,2.4],concrete:[3,2.4],stucco:[2.4,2.4],barn:[2.6,4.8],batten:[2.44,4],ribmetal:[1.829,4],asphalt:[2.29,2.29],tab3:[2.44,2.032],seam:[1.625,4],flatroof:[4,4],deck:[1.12,4],trim:[.6,2.4],granite:[1.2,1.2]}
 const MEAN={clap:.892,clapold:.85,shake:.731,brick:[.529,.387,.332],stone:[.472,.453,.419],concrete:[.626,.621,.596],stucco:.881,barn:.708,batten:.88,ribmetal:.87,asphalt:.524,tab3:.516,seam:.793,flatroof:[.61,.605,.594],deck:[.649,.636,.612],trim:.931,granite:[.613,.606,.592],wrib:.708,store:.868,barndoor:.821,shutter:.888}
-const SU=LAYERS.map(n=>SZ[n]?1/SZ[n][0]:1),SV=LAYERS.map(n=>SZ[n]?1/SZ[n][1]:1)
+export const SU=LAYERS.map(n=>SZ[n]?1/SZ[n][0]:1),SV=LAYERS.map(n=>SZ[n]?1/SZ[n][1]:1)
 export const TSCALE=2.4           // tint byte 255 = 2.4 x the texture value (sRGB)
-export const F_NOSNOW=1,F_GRIME=2,F_ROOF=4,F_LAMP=8,F_WARMOFF=16
+export const F_NOSNOW=1,F_GRIME=2,F_ROOF=4,F_LAMP=8,F_WARMOFF=16,F_BROKEN=32 // the last one is set by the game when a pane is shot out
 const hex=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255]
 /** tint bytes so that layer `n` averages to colour h */
-function tint(n,h,k=1){const c=typeof h=='string'?hex(h):h,m=MEAN[n]??.925,o=[0,0,0];for(let i=0;i<3;i++)o[i]=Math.max(0,Math.min(255,Math.round(c[i]*k/(m[i]??m)/TSCALE*255)));return o}
+export function tint(n,h,k=1){const c=typeof h=='string'?hex(h):h,m=MEAN[n]??.925,o=[0,0,0];for(let i=0;i<3;i++)o[i]=Math.max(0,Math.min(255,Math.round(c[i]*k/(m[i]??m)/TSCALE*255)));return o}
 function rnd(seed){let a=(seed|0)^0x9e3779b9;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const pick=(r,a)=>{let s=0;for(const x of a)s+=x[1];let q=r()*s;for(const x of a){q-=x[1];if(q<=0)return x[0]}return a[a.length-1][0]}
 const clamp=(x,a,b)=>x<a?a:x>b?b:x

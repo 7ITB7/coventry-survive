@@ -102,6 +102,10 @@ export default async function create(ctx){
     const g=strip(t); if(!g) return; const mesh=new THREE.Mesh(g,matS); mesh.receiveShadow=true; mesh.castShadow=q>=3; mesh.name='wall'; tile.group.add(mesh); t.mesh=mesh; tile.user.walls=t; tiles.add(t); dirty=true; }
   function removeTile(tile){ const t=tile.user.walls; if(!t) return; tiles.delete(t); tile.group.remove(t.mesh); t.mesh.geometry.dispose(); tile.user.walls=null; dirty=true; }
 
+  /** knock a gap into every wall within r of x, z; returns how many samples fell */
+  function breach(x,z,r){ let n=0; for(const t of tiles){ if(Math.abs(x-t.cx)>258+r||Math.abs(z-t.cz)>258+r||!t.mesh) continue; const P=t.mesh.geometry.attributes.position; let hit=0;
+      for(let i=0;i<t.smp.length;i++){ const s=t.smp[i],d=Math.hypot(t.cx+s.x-x,t.cz+s.z-z); if(d>r||s.h<.2) continue; hit++; s.h=.05+.1*rnd(i*13+7); for(let k=0;k<7;k++) P.array[(i*7+k)*3+1]=s.y+(k===0||k===6?-.1:s.h*(.4+.6*rnd(i*31+k))); }
+      if(hit){ n+=hit; P.needsUpdate=true; for(const p of t.pcs) if(Math.hypot(p.x-x,p.z-z)<r+PIECE) p.data=null; dirty=true; t.tile.user.mv=null; } } return n; }
   let job=null; // chunked rebuild
   const near=[]; function start(cam){ near.length=0; const R=NEAR_Q[q],R2=(R+PIECE)*(R+PIECE); for(const t of tiles){ if(Math.abs(cam.x-t.cx)>256+R+PIECE||Math.abs(cam.z-t.cz)>256+R+PIECE) continue; for(const p of t.pcs){ const dx=p.x-cam.x,dz=p.z-cam.z,d=dx*dx+dz*dz; if(d<R2){ p.t=t;p.d2=d; near.push(p); } else if(p.data&&d>R2*4) p.data=null; } } near.sort((a,b)=>a.d2-b.d2); job={i:0}; last.copy(cam); dirty=false; }
   function step(ms){ const t0=performance.now(); while(job.i<near.length){ const p=near[job.i]; if(!p.data) p.data=stones(p.t,p); job.i++; if(performance.now()-t0>ms) return; }
@@ -109,7 +113,7 @@ export default async function create(ctx){
     inst.forEach((m,i)=>{ m.count=n[i]; m.visible=n[i]>0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0,n[i]*16); m.instanceMatrix.needsUpdate=true; m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0,n[i]*3); m.instanceColor.needsUpdate=true; });
     const R=NEAR_Q[q]; uNear.value=near.length&&near.reduce((s,p)=>s+(p.data.length/20),0)*Math.min(1,keep)>MAX_Q[q]*.98? Math.min(R,Math.sqrt(near[Math.floor(near.length*.8)].d2)):R; uCam.value.copy(last); job=null; }
 
-  return { addTile, removeTile,
+  return { addTile, removeTile, breach, async restore(tile){ if(!tile.user.walls) return; removeTile(tile); await addTile(tile); },
     update(dt,cam){ for(const t of tiles){ const dx=Math.max(0,Math.abs(cam.x-t.cx)-256),dz=Math.max(0,Math.abs(cam.z-t.cz)-256); t.mesh.visible=dx*dx+dz*dz<FAR*FAR; }
       if(job) step(2.5); else if(tiles.size&&(dirty||Math.hypot(cam.x-last.x,cam.z-last.z)>NEAR_Q[q]*.13)){ start(cam); step(2.5); } },
     setQuality(v){ if(v===q) return; q=v; inst.forEach(m=>m.castShadow=q>=2); for(const t of tiles) t.mesh.castShadow=q>=3; dirty=true; job=null; },
