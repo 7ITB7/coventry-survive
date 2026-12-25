@@ -15,7 +15,12 @@ export const FACTIONS = {
   lake: { n: 'Lakeside Watch', x: 2342, z: 1110, r: [19, 16], a: .1, style: 'timber', tint: '#2f6f9f', emblem: 0, rep: 5, guns: ['rifle', 'carbine', 'pistol'], d: 'Boat people. Strict at the gate, fair in a trade', boss: 'Harbor master' },
   farm: { n: 'Homestead Growers', x: -752, z: 1560, r: [23, 18], a: .35, style: 'sandbag', tint: '#4d7a3a', emblem: 1, rep: 20, guns: ['shotgun', 'rifle', 'revolver'], d: 'They kept planting. They feed whoever helps', boss: 'Field boss' },
   kings: { n: 'Turnpike Kings', x: -2710, z: -2250, r: [21, 17], a: 0, style: 'scrap', tint: '#b5432a', emblem: 2, rep: -45, guns: ['smg', 'sawed', 'pistol', 'shotgun', 'revolver'], d: 'They take what comes down Route 44. Keep away or go armed', boss: 'Road captain' },
-  shelter: { n: 'The School Shelter', x: 2193, z: -470, r: [25, 19], a: 0, style: 'container', tint: '#d6d2c4', emblem: 0, rep: 30, guns: [], peace: 1, d: 'Open to everyone. No fighting on the school grounds', boss: 'Shelter lead' }
+  shelter: { n: 'The School Shelter', x: 2193, z: -470, r: [25, 19], a: 0, style: 'container', tint: '#d6d2c4', emblem: 0, rep: 30, guns: [], peace: 1, d: 'Open to everyone. No fighting on the school grounds', boss: 'Shelter lead' },
+  quiet: { n: 'The Quiet', x: -340, z: -4182, r: [20, 16], a: .2, style: 'timber', tint: '#8f8a7c', emblem: 1, rep: -30, guns: ['crossbow', 'machete', 'bow', 'sabre'], d: 'They think the dead are at peace, and that you are the loud ones', boss: 'Mother Superior' },
+  scrap: { n: 'Scrapyard Union', x: 4420, z: 1880, r: [23, 17], a: -.15, style: 'scrap', tint: '#c9781f', emblem: 2, rep: -8, guns: ['shotgun', 'sawed', 'rifle', 'wrench'], d: 'Anything with bolts in it is theirs. Everything has bolts in it', boss: 'Yard boss' },
+  riders: { n: 'Rail Riders', x: 2336, z: 5014, r: [20, 16], a: .4, style: 'sandbag', tint: '#c2a21c', emblem: 0, rep: -5, guns: ['smg', 'revolver', 'pistol', 'carbine'], d: 'They race the old rail line and sleep in their boots', boss: 'Conductor' },
+  militia: { n: 'Hale\'s Militia', x: -1062, z: -3226, r: [23, 18], a: .1, style: 'timber', tint: '#5a4a86', emblem: 1, rep: 0, guns: ['rifle', 'musket', 'scoped', 'carbine'], d: 'Drums at dawn, rules for everything, and very good shots', boss: 'Colonel Ames' },
+  lantern: { n: 'Station Nine', x: -1609, z: 1784, r: [26, 22], a: 0, style: 'container', tint: '#3a4a4e', emblem: 2, rep: -100, guns: ['carbine', 'smg', 'quiet'], d: 'Where it began', boss: 'The director', hid: 1 }
 };
 export const FIRST = ['Marlow', 'Tess', 'Dale', 'Rowan', 'June', 'Cole', 'Ivy', 'Wes', 'Nora', 'Hank', 'Lena', 'Otto', 'Pearl', 'Reid', 'Sadie', 'Gus', 'Mae', 'Vern', 'Cleo', 'Boyd', 'Faye', 'Nash', 'Willa', 'Roy'];
 export const TALK = {

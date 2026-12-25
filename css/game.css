@@ -2,6 +2,7 @@
 #ui{--sd:rgba(22,25,26,.84);--sl:#f4f3ee;--red:#c8372d}
 .sv{position:absolute;inset:0;pointer-events:none;color:var(--sl)}
 .sv>*{position:absolute}
+.survive.maps .sv{visibility:hidden;opacity:0}.survive.maps .sv *{pointer-events:none!important}.survive.maps .toast{top:auto;bottom:calc(var(--b) + 150px)}
 .survive .tools .tool[data-a=search],.survive .modes,.survive .run,.survive .turn,.survive .place,.survive .hint,.survive .trip{display:none!important}
 #ui.survive .tools{top:var(--t)}
 .survive .head .blade{min-height:34px;padding:5px 12px 3px}.survive .head .blade b{font-size:16px}.survive .head .shields{display:none}.survive .head .next{display:none}
@@ -78,3 +79,18 @@
 .card2.chat{max-height:62%;gap:7px;padding:15px 16px 14px}#ui .card2.chat .sb{min-height:46px;font-size:16px}.card2.chat p{min-height:0;font-size:16.5px}.card2.chat .who{margin:-8px 0 0;font-size:14px;color:#a9aea6}@media (orientation:landscape){.card2.scene{left:auto;right:calc(var(--r) + 4px);transform:none}.card2.chat{max-height:calc(100% - 28px)}}
 @media (min-height:481px) and (max-height:640px){.menu2{gap:6px}.menu2 .fb{width:48px!important;height:48px!important}}
 #ui:has(.cine) .pad{visibility:hidden}
+
+/* third season: missions, clans, riding with a gun */
+#ui .tabs [data-tab]{white-space:nowrap}
+.drv2.rg .fight{display:block}#ui .drv2.rg .fight .wpn,#ui .drv2.rg .fight .aimb{display:none}#ui .drv2.rg .fight .rel{right:4px;bottom:106px}.drv2.rg .cross{display:block}.drv2.rg .spd{bottom:calc(var(--b) + 4px);right:calc(var(--r) + 106px)}.ride.rg .acts2{bottom:calc(var(--b) + 172px)}
+#ui .isdog .wpn{display:none}
+.ttl{left:0;right:0;top:27%;text-align:center;padding:0 16px;z-index:5}.ttl b{display:block;font-size:clamp(27px,7.4vw,44px);line-height:1.08;font-weight:800;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.55),0 4px 22px rgba(0,0,0,.6)}.ttl small{display:block;max-width:420px;margin:7px auto 0;font-size:16px;line-height:1.35;font-weight:700;color:#ffd76a;text-shadow:0 1px 3px rgba(0,0,0,.9)}.ttl.win b{color:#ffd23f}.ttl.win small{color:#fff}.ttl.on{animation:svt 3.6s both}.ttl.on.big{animation:svt1 1s both}.ttl.big b{font-size:clamp(70px,20vw,130px)}
+@keyframes svt{0%{opacity:0;transform:scale(1.25)}8%{opacity:1;transform:none}86%{opacity:1}100%{opacity:0}}@keyframes svt1{0%{opacity:0;transform:scale(1.7)}15%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:scale(.8)}}
+.mbar{left:50%;top:calc(var(--t) + 8px);transform:translateX(-50%);width:min(230px,calc(100% - 210px));padding:6px 11px 8px;border-radius:9px;background:var(--sd)}.mbar p{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font-size:14px;line-height:1.2;font-weight:700}.mbar p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mbar p b{font-variant-numeric:tabular-nums;color:#ffd23f}.mbar u{display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}.mbar u i{display:block;height:100%;background:#e2574c;border-radius:4px;transition:width .2s}.mbar.hot p b{color:#ff6b5c;animation:svb .6s infinite}
+#ui .obj.mis{border-left-color:#c77dff}.mis .arw{color:#d9a6ff}
+.clan{border-left:5px solid var(--c);padding-left:10px;margin:0 0 6px}.clan .chips{margin:2px 0 8px}.clan .chips:empty{display:none}
+.cine .ttl,.cine .mbar{visibility:hidden}
+@media (max-width:599px){.mbar{left:auto;right:var(--r);transform:none;width:148px;top:calc(var(--t) + 96px)}.ride.rg .acts2{bottom:calc(var(--b) + 172px)}}
+@media (max-height:480px){.ttl{top:20%}.mbar{top:calc(var(--t) + 6px)}}
+@media (prefers-reduced-motion:reduce){.ttl.on,.ttl.on.big,.mbar.hot p b{animation-duration:.01s}}
+.svcard .ed{margin:-5px 0 2px;font-size:17px;font-weight:700;color:#f2c14e}

@@ -95,7 +95,8 @@ export const PLACES = {
 };
 /** steps of the first version, so an old saved game finds its place */
 export const OLD = ['arm', 'base', 'wall', 'gas', 'radio', 'meds', 'gen', 'mast', 'call', 'hold', 'out', 'free'];
-// p = a fixed place, spot = a place picked for this game (G.spot), item = what to bring home
+export const OLD2 = ['arm', 'rae', 'base', 'wall', 'hood', 'gas', 'radio', 'meds', 'dose', 'danny', 'gen', 'mast', 'call', 'hold', 'out', 'free'];
+// q = a mission from quest_data.js that has to be done. p = a fixed place, spot = a place picked for this game (G.spot), item = what to bring home
 export const STEPS = [
   { id: 'arm', t: 'Find a weapon', s: 'Go into a nearby building and search it' },
   { id: 'rae', t: 'Somebody is shouting', s: 'See who it is', spot: 1 },
@@ -107,10 +108,18 @@ export const STEPS = [
   { id: 'meds', t: 'Get antibiotics', s: 'Try the pharmacy across town, at 3514 Main Street', p: 'pharmacy', item: 'antibiotics' },
   { id: 'dose', t: 'Deliver the antibiotics', s: 'Talk to whoever runs the place', spot: 1 },
   { id: 'danny', t: 'Find Danny', s: 'He is at the Kings camp', spot: 1 },
-  { id: 'gen', t: 'Get a generator', s: 'The North Coventry fire station kept a spare', p: 'north', item: 'generator' },
+  { id: 'truck', t: 'Stop the courier', s: 'Danny knows which road they use', q: 'truck', spot: 1 },
+  { id: 'relay', t: 'Crack the Lantern relay', s: 'Danny can pull the staff files out of it', q: 'relay', spot: 1 },
+  { id: 'spy', t: 'Get into the Kings\' fort', s: 'Rae is waiting nearby with a jacket', q: 'spy', spot: 1 },
+  { id: 'samples', t: 'Get 3 samples of the cure', s: 'Steal, trade or fight. The Clans tab has your options' },
+  { id: 'mask', t: 'Find the 3 scientists', s: 'Three of your neighbors are lying. The Case tab has your clues' },
+  { id: 'bite', t: 'Meet Rae on the road', s: 'She says someone has been following her', q: 'bite', spot: 1 },
+  { id: 'herd', t: 'Bring down the gate', s: 'Station Nine is in the state forest. You need an army', q: 'herd', spot: 1 },
+  { id: 'lab', t: 'Go into Station Nine', s: 'Finish this where it started', q: 'lab', spot: 1 },
+  { id: 'gen', t: 'Get a generator', s: 'You have what the world needs. Now call the boat. The North Coventry fire station kept a spare', p: 'north', item: 'generator' },
   { id: 'mast', t: 'Build the generator and the radio mast', s: 'Both go inside your walls at the base' },
   { id: 'call', t: 'Call for help', s: 'Use the radio at your base after dark' },
   { id: 'hold', t: 'Hold out until dawn', s: 'The call was loud. Everything heard it' },
   { id: 'out', t: 'Meet the boat', s: 'It lands at the Patriots Park beach', p: 'lake' },
-  { id: 'free', t: 'The town is yours', s: 'Survive as long as you like' }
+  { id: 'free', t: 'The town is yours', s: 'Side quests, clans and streets to take back' }
 ];

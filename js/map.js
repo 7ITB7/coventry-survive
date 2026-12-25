@@ -1,9 +1,11 @@
 // Town map drawn on canvas from our own vectors. create(travel, app, base) -> {el-less renderer used by ui.js}
 import { clamp } from './nav.js';
-const COL = { land: '#e9ede1', out: '#e0e2da', water: '#a9c7d6', shore: '#7ba3b6', major: '#ffffff', case: '#8d938e', minor: '#ffffff', side: '#f6f5ef', bld: '#c3beb2', ink: '#1b1d1e', green: '#0b5d47', line: '#f2b81f', foot: '#8a8f7d' };
+import { ground, vivid } from './game/mapfx.js';
+const DAY = { land: '#e9ede1', out: '#e0e2da', water: '#a9c7d6', shore: '#7ba3b6', major: '#ffffff', case: '#8d938e', minor: '#ffffff', side: '#f6f5ef', bld: '#c3beb2', ink: '#1b1d1e', green: '#0b5d47', line: '#f2b81f', foot: '#8a8f7d' }, GAME = { land: '#b9d883', out: '#b9cfca', water: '#4fb3d9', shore: '#1f7fa8', major: '#ffd15c', case: '#8a7a55', minor: '#fffaf0', side: '#fbf3df', bld: '#d9835c', ink: '#1b1d1e', green: '#0b5d47', line: '#e0322b', foot: '#7a8f4d' };
+let COL = DAY;
 const FONT = 'Overpass, "Roboto", system-ui, sans-serif';
 export default function createMap(travel, app, base) {
-  const nav = travel.nav, W = {}; let img = null, town = null, bld = null;
+  const nav = travel.nav, W = {}; let img = null, img2 = null, town = null, bld = null;
   // ---- geometry grouped in 1 km chunks per tier, as Path2D in metres
   const tier = s => nav.fl[s] & 32 ? 4 : nav.isSide(s) ? 3 : /motorway|trunk|primary|secondary/.test(nav.cls(s)) ? 0 : /tertiary/.test(nav.cls(s)) ? 1 : 2;
   // two levels of detail: full, and a simplified set for the whole-town view
@@ -57,16 +59,17 @@ export default function createMap(travel, app, base) {
 
   /** draw into ctx (css px size w,h). view {x,z,s: px per metre, r: rotation}. opt {mini, sel:street name, route:lanes, places, you} */
   function draw(ctx, w, h, dpr, view, opt = {}) {
+    COL = opt.game ? GAME : DAY; if (opt.game && !img2 && img?.width) img2 = vivid(img); const pic = opt.game ? img2 : img;
     const s = view.s, R = Math.hypot(w, h) / 2 / s, v = { x0: view.x - (view.r ? R : w / 2 / s), x1: view.x + (view.r ? R : w / 2 / s), z0: view.z - (view.r ? R : h / 2 / s), z1: view.z + (view.r ? R : h / 2 / s) };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = COL.out; ctx.fillRect(0, 0, w, h); ctx.translate(w / 2, h / 2); if (view.r) ctx.rotate(view.r); ctx.scale(s, s); ctx.translate(-view.x, -view.z); ctx.lineJoin = ctx.lineCap = 'round'; const lw = p => p / s, low = s < .2;
-    if (town && !img?.width) { ctx.fillStyle = COL.land; ctx.fill(town); } if (img?.width) { const b = W.img; ctx.imageSmoothingEnabled = true; ctx.drawImage(img, b.x0, b.z0, b.w, b.h); }
+    if (town && !img?.width) { ctx.fillStyle = COL.land; ctx.fill(town); } if (img?.width) { const b = W.img; ctx.imageSmoothingEnabled = true; ctx.drawImage(pic || img, b.x0, b.z0, b.w, b.h); }
     ctx.strokeStyle = COL.water; ctx.lineWidth = lw(clamp(s * 5, .8, 3)); if (s > .06) for (const c of streams) if (vis(c, v)) ctx.stroke(c.p); ctx.fillStyle = COL.water; ctx.strokeStyle = COL.shore; ctx.lineWidth = lw(.8); for (const c of waters) if (vis(c, v) && (c.x1 - c.x0 + c.z1 - c.z0) * s > 3) { const p = low ? c.q : c.p; ctx.fill(p, 'evenodd'); ctx.stroke(p); }
     if (bld && s > .3) { ctx.fillStyle = COL.bld; ctx.globalAlpha = clamp((s - .3) / .3, 0, 1); for (const c of bld.values()) if (vis(c, v)) ctx.fill(c.p); ctx.globalAlpha = 1; }
-    const line = (t, col, wd, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw(wd); if (dash) ctx.setLineDash(dash.map(lw)); for (const c of (low ? coarse : tiers)[t].values()) if (vis(low ? c.c : c, v)) ctx.stroke(c.p); ctx.setLineDash([]); };
+    if (opt.game?.length) ground(ctx, opt.game, lw); const line = (t, col, wd, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw(wd); if (dash) ctx.setLineDash(dash.map(lw)); for (const c of (low ? coarse : tiers)[t].values()) if (vis(low ? c.c : c, v)) ctx.stroke(c.p); ctx.setLineDash([]); };
     const mini = opt.mini, k = Math.max(0, s - .25), wM = Math.max(mini ? 4 : 2.6, s * 9.5, Math.min(5.5, s * 40)), wT = Math.max(mini ? 3.4 : 1.8, s * 7.5, Math.min(4.4, s * 28)), wR = Math.max(mini ? 3 : 1.1, s * 6.4, Math.min(3.6, s * 18));
     if (s > .35) line(4, COL.foot, 1.1, [3, 3]); if (s > (mini ? .28 : .4)) { line(3, COL.case, Math.max(1.4, s * 3.8 + .8)); line(3, COL.side, Math.max(.8, s * 3.8)); }
-    if (s > .07) { line(2, COL.case, wR + 1.3); } line(1, COL.case, wT + 1.5); line(0, '#5f6864', wM + 1.7); if (s > .07) line(2, COL.minor, wR); else line(2, '#a7aca6', .9); line(1, COL.minor, wT); line(0, COL.major, wM);
-    if (nav.seenM > 0) { ctx.strokeStyle = COL.green; ctx.lineWidth = lw(Math.max(mini ? 2 : 2.2, Math.min(wR * .62, 7))); ctx.lineCap = 'butt'; for (const c of seen().values()) if (vis(c, v)) ctx.stroke(c.p); ctx.lineCap = 'round'; }
+    if (s > .07) { line(2, COL.case, wR + 1.3); } line(1, COL.case, wT + 1.5); line(0, opt.game ? '#a8631a' : '#5f6864', wM + 1.7); if (s > .07) line(2, COL.minor, wR); else line(2, '#a7aca6', .9); line(1, COL.minor, wT); line(0, COL.major, wM);
+    if (nav.seenM > 0 && !opt.game) { ctx.strokeStyle = COL.green; ctx.lineWidth = lw(Math.max(mini ? 2 : 2.2, Math.min(wR * .62, 7))); ctx.lineCap = 'butt'; for (const c of seen().values()) if (vis(c, v)) ctx.stroke(c.p); ctx.lineCap = 'round'; }
     if (opt.sel) { if (opt.sel !== W.sel) { W.sel = opt.sel; W.selP = new Path2D(); for (let q = 0; q < nav.n; q++) if (opt.sel.has(q)) for (let i = 0; i < nav.pn[q]; i++) { const j = nav.p0[q] + i; i ? W.selP.lineTo(nav.x[j], nav.z[j]) : W.selP.moveTo(nav.x[j], nav.z[j]); } } ctx.strokeStyle = COL.ink; ctx.lineWidth = lw(wR + 4); ctx.stroke(W.selP); ctx.strokeStyle = '#fff'; ctx.lineWidth = lw(wR); ctx.stroke(W.selP); }
     if (opt.route?.length) { const p = new Path2D(); let a = true; for (const l of opt.route) { const q = l >> 1, n = nav.pn[q]; for (let i = 0; i < n; i++) { const j = l & 1 ? nav.p0[q] + n - 1 - i : nav.p0[q] + i; a ? p.moveTo(nav.x[j], nav.z[j]) : p.lineTo(nav.x[j], nav.z[j]); a = false; } } ctx.strokeStyle = COL.ink; ctx.lineWidth = lw(mini ? 5 : 7); ctx.stroke(p); ctx.strokeStyle = COL.line; ctx.lineWidth = lw(mini ? 3 : 4.4); ctx.stroke(p); }
     if (town) { ctx.strokeStyle = '#fff'; ctx.lineWidth = lw(5); ctx.globalAlpha = .7; ctx.stroke(town); ctx.globalAlpha = 1; ctx.strokeStyle = COL.ink; ctx.lineWidth = lw(1.5); ctx.setLineDash([lw(10), lw(4), lw(2), lw(4)]); ctx.stroke(town); ctx.setLineDash([]); }
@@ -75,10 +78,10 @@ export default function createMap(travel, app, base) {
     if (!mini) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       const text = (t, x, y, col = COL.ink, halo = 'rgba(255,255,255,.92)', hw = 3) => { ctx.strokeStyle = halo; ctx.lineWidth = hw; ctx.strokeText(t, x, y); ctx.fillStyle = col; ctx.fillText(t, x, y); };
-      for (const l of lakes) if (l.w * s > 90 && inV(l, v)) { ctx.font = `italic 600 ${clamp(l.w * s / 14, 11, 17)}px ${FONT}`; text(l.name, X(l.x, l.z), Z(l.x, l.z), '#275468', 'rgba(255,255,255,.55)', 2); }
+      for (const l of lakes) if (l.w * s > 90 && inV(l, v)) { ctx.font = `italic 600 ${clamp(l.w * s / 14, 11, 17)}px ${FONT}`; text(l.name, X(l.x, l.z), Z(l.x, l.z), '#0d4d6b', 'rgba(255,255,255,.55)', 2); }
       if (addr?.a && s > 2.2) { ctx.font = `600 11px ${FONT}`; for (let i = Math.floor(v.x0 / 256); i <= Math.floor(v.x1 / 256); i++) for (let j = Math.floor(v.z0 / 256); j <= Math.floor(v.z1 / 256); j++) for (const q of AG.get(i + ',' + j) || []) text(String(addr.a[q + 1]), X(addr.a[q + 2], addr.a[q + 3]), Z(addr.a[q + 2], addr.a[q + 3]), '#4d5250'); }
       for (const l of labels(s)) { if (!inV(l, v)) continue; const x = X(l.x, l.z), y = Z(l.x, l.z); if (l.ref) { ctx.font = `700 11px ${FONT}`; const b = ctx.measureText(l.ref).width + 9; ctx.fillStyle = '#fff'; ctx.strokeStyle = COL.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.roundRect(x - b / 2, y - 8.5, b, 17, l.us ? 7 : 2.5); ctx.fill(); ctx.stroke(); ctx.fillStyle = COL.ink; ctx.fillText(l.ref, x, y + 1.5); } else { ctx.save(); ctx.translate(x, y); ctx.rotate(l.a); ctx.font = `600 ${l.px}px ${FONT}`; text(l.s, 0, 1.5); ctx.restore(); } }
-      const occ = []; for (const p of opt.places || []) { if (!inV(p, v) || (!p.top && s < .2)) continue; const x = X(p.x, p.z), y = Z(p.x, p.z); ctx.fillStyle = COL.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; const e = s < .09 ? 3 : 4.5; ctx.beginPath(); ctx.rect(x - e, y - e, 2 * e, 2 * e); ctx.stroke(); ctx.fill(); if (p.top ? s < .09 : s < .45) continue; ctx.font = `700 12.5px ${FONT}`; const tw = ctx.measureText(p.name).width, bx = { x0: x + 9, x1: x + 13 + tw, y0: y - 9, y1: y + 9 }; if (occ.some(o => o.x0 < bx.x1 && o.x1 > bx.x0 && o.y0 < bx.y1 && o.y1 > bx.y0)) continue; occ.push(bx); ctx.textAlign = 'left'; text(p.name, x + 10, y + 1.5, COL.ink, 'rgba(255,255,255,.95)', 3.5); ctx.textAlign = 'center'; }
+      const occ = []; for (const p of opt.places || []) { if (!inV(p, v) || (!p.top && s < .2)) continue; const x = X(p.x, p.z), y = Z(p.x, p.z); if (opt.game && s < .3) continue; ctx.fillStyle = COL.ink; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; const e = s < .09 ? 3 : 4.5; ctx.beginPath(); ctx.rect(x - e, y - e, 2 * e, 2 * e); ctx.stroke(); ctx.fill(); if (p.top ? s < .09 : s < .45) continue; ctx.font = `700 12.5px ${FONT}`; const tw = ctx.measureText(p.name).width, bx = { x0: x + 9, x1: x + 13 + tw, y0: y - 9, y1: y + 9 }; if (occ.some(o => o.x0 < bx.x1 && o.x1 > bx.x0 && o.y0 < bx.y1 && o.y1 > bx.y0)) continue; occ.push(bx); ctx.textAlign = 'left'; text(p.name, x + 10, y + 1.5, COL.ink, 'rgba(255,255,255,.95)', 3.5); ctx.textAlign = 'center'; }
     }
     if (opt.you) arrow(ctx, X(opt.you.x, opt.you.z), Z(opt.you.x, opt.you.z), opt.you.h + (view.r || 0), 1.15);
   }
@@ -86,8 +89,8 @@ export default function createMap(travel, app, base) {
   const buf = document.createElement('canvas'), bx = buf.getContext('2d'), B = { x: 1e9, z: 0, s: 0, rev: -1, t: 0 };
   function mini(ctx, w, h, dpr, view, opt) {
     const now = performance.now(), W2 = w * 2.4, H2 = h * 2.4, off = Math.max(Math.abs(view.x - B.x), Math.abs(view.z - B.z)) * B.s;
-    if (off > w * .62 || Math.abs(Math.log(view.s / (B.s || 1e-6))) > .18 || B.w !== w || B.h !== h || (now - B.t > 1500 && (B.rev !== nav.rev || opt.route || B.route)) || B.dirty) {
-      Object.assign(B, { x: view.x, z: view.z, s: view.s, rev: nav.rev, t: now, w, h, dirty: false, route: !!opt.route }); buf.width = W2 * dpr; buf.height = H2 * dpr; draw(bx, W2, H2, dpr, { x: view.x, z: view.z, s: view.s }, { mini: true, route: opt.route });
+    if (off > w * .62 || Math.abs(Math.log(view.s / (B.s || 1e-6))) > .18 || B.w !== w || B.h !== h || (now - B.t > 1500 && (B.rev !== nav.rev || opt.route || B.route)) || B.dirty || B.g !== opt.gkey) {
+      Object.assign(B, { x: view.x, z: view.z, s: view.s, rev: nav.rev, t: now, w, h, dirty: false, route: !!opt.route, g: opt.gkey }); buf.width = W2 * dpr; buf.height = H2 * dpr; draw(bx, W2, H2, dpr, { x: view.x, z: view.z, s: view.s }, { mini: true, route: opt.route, game: opt.game });
     }
     const k = view.s / B.s; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = COL.out; ctx.fillRect(0, 0, w, h); ctx.drawImage(buf, w / 2 - (view.x - B.x) * view.s - W2 * k / 2, h / 2 - (view.z - B.z) * view.s - H2 * k / 2, W2 * k, H2 * k); arrow(ctx, w / 2, h / 2, opt.you.h, .8);
   }
@@ -95,7 +98,7 @@ export default function createMap(travel, app, base) {
   const buf2 = document.createElement('canvas'), b2 = buf2.getContext('2d'), C = { t: 0, s: 0, key: '' };
   /** returns true when another call is needed to sharpen the picture */
   function big(ctx, w, h, dpr, view, opt, fresh) {
-    const now = performance.now(), key = [w, h, dpr, opt.selKey, nav.rev, opt.route?.length || 0].join(), M = 1.24, W2 = w * M, H2 = h * M, same = C.s === view.s && C.x === view.x && C.z === view.z && C.key === key && !B.dirty2;
+    const now = performance.now(), key = [w, h, dpr, opt.gkey, opt.selKey, nav.rev, opt.route?.length || 0].join(), M = 1.24, W2 = w * M, H2 = h * M, same = C.s === view.s && C.x === view.x && C.z === view.z && C.key === key && !B.dirty2;
     if (!same && (fresh || !C.s || now - C.t > Math.max(110, C.cost * 4))) { buf2.width = Math.round(W2 * dpr); buf2.height = Math.round(H2 * dpr); draw(b2, W2, H2, dpr, view, { ...opt, you: null }); Object.assign(C, { x: view.x, z: view.z, s: view.s, key, t: now, cost: performance.now() - now }); B.dirty2 = false; }
     const k = view.s / C.s; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = COL.out; ctx.fillRect(0, 0, w, h); ctx.drawImage(buf2, w / 2 - (view.x - C.x) * view.s - W2 * k / 2, h / 2 - (view.z - C.z) * view.s - H2 * k / 2, W2 * k, H2 * k);
     if (opt.you) arrow(ctx, w / 2 + (opt.you.x - view.x) * view.s, h / 2 + (opt.you.z - view.z) * view.s, opt.you.h, 1.15); return !(C.s === view.s && C.x === view.x && C.z === view.z && C.key === key);

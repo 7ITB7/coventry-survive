@@ -43,6 +43,21 @@ export const HOOD = {
     ask: [{ k: 'bring', i: 'seeds', n: 5, t: 'Bring Lark 5 seed packets' }, { k: 'bring', i: 'wood', n: 12, t: 'Bring Lark 12 wood' }, { k: 'take', to: 'imani', t: 'Take herbs to Imani' }], sell: [[['seeds', 2], ['corn', 6]], [['wood', 5], ['squash', 3]], [['bottle', 2], ['syrup', 1]]] }
 };
 export const FAR = 'Survivor';
+/** what the lab did to the end of the story */
+export const ENDLAB = {
+  expose: 'Every radio in town knows the names now. Nobody in Coventry will ever say "we did not know" again.',
+  cure: 'The recipe for the cure is nailed to the door of the town hall, the church and the dog park. Anybody can make it. That was the idea.',
+  burn: 'There is a black circle in the state forest where Station Nine was. Nothing grows there yet. Lark says to give it a year.'
+};
+// your own character: male, and everything about him is yours to choose. The first entry of each is how he starts
+export const MYLOOKS = {
+  head: [['ken', 'Yours'], ['m1', 'Square'], ['m2', 'Round'], ['m3', 'Older']], beard: [['0', 'Clean'], ['1', 'Stubble'], ['2', 'Short beard'], ['4', 'Full beard'], ['5', 'Mustache'], ['6', 'Goatee']],
+  hair: [['ken', 'Yours'], ['short', 'Short'], ['curl', 'Curls'], ['', 'Shaved'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['helmet', 'Helmet']],
+  girth: [['-0.004', 'Slim'], ['0', 'Average'], ['0.008', 'Broad'], ['0.018', 'Heavy']], scale: [['0.97', 'Shorter'], ['1.012', 'Average'], ['1.055', 'Tall']],
+  top: [['ken', 'Yours'], ['tee', 'T-shirt'], ['flannel', 'Flannel'], ['hoodie', 'Hoodie'], ['jacket', 'Work jacket'], ['moto', 'Riding jersey']], bot: [['jeans', 'Jeans'], ['cargo', 'Cargo pants'], ['slacks', 'Slacks']], shoe: [['boot', 'Boots'], ['sneaker', 'Sneakers']],
+  extra: [['pack', 'Pack'], ['', 'Nothing'], ['vest', 'Vest'], ['ban', 'Bandana'], ['bib', 'Overalls']]
+};
+export const MATEFACE = { head: [['rae', 'Her own'], ['f1', 'Soft'], ['f2', 'Sharp']], girth: [['-0.005', 'Slim'], ['0', 'Athletic'], ['0.007', 'Strong'], ['0.014', 'Curvy']], scale: [['0.915', 'Shorter'], ['0.955', 'Average'], ['0.99', 'Tall']] };
 // scenes: [who, line] ... then choices. who: rae is your partner under the name you gave her
 export const SCENES = {
   meet: [['rae', 'Took you long enough! Grab a side and swing!']],
