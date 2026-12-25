@@ -1,6 +1,9 @@
 // Near terrain: 2 m lidar mesh per tile (4 chunks of 256 m, 5 index LODs with skirts) and the ground-cover splat material.
 import * as THREE from '../lib/three.module.js';
 import {CLS,SEASONS,srgb} from './palette.js';
+import {LK,bake} from './look.js';
+// dry late-summer ground of the new look
+const DRY={0:'#6d573c',1:'#8a7c47',2:'#a98a50',4:'#6b645a',5:'#96846a',6:'#9c7c55',9:'#8a7a48',10:'#a59a86',14:'#7f7142',15:'#6f573a'};
 const N=257,NN=N*N,CH=128,LODS=5,SK=NN; export const VERTS=NN+6*N;
 let sharedPos=null; const sharedIdx=[];
 function shared(){ if(sharedPos)return; const p=new Float32Array(VERTS*3); let q=0; const put=(x,y,s)=>{p[q++]=x*2-256;p[q++]=s;p[q++]=y*2-256;};
@@ -18,7 +21,7 @@ const num=v=>Number.isInteger(v)?v+'.0':''+v;
 export function createTerrain(ctx,env,tex){
   shared(); const {u}=ctx, uni={tAlb:{value:tex.alb},tNrm:{value:tex.nrm},tNoise:{value:tex.noise},uCls:{value:CLS.map(c=>new THREE.Vector4(c[1],1/c[2],c[3],0))},uTint:{value:CLS.map(()=>new THREE.Vector3())},uMean:{value:tex.mean.map(m=>new THREE.Vector3(...m))},
     uShD:{value:new THREE.Vector2(100,150)},uSnow:u.uSnow,uFall:u.uFall,uSunK:u.uSun,uSunC:u.uSunCol,uWint:{value:0},uDet:{value:1}};
-  const setSeason=s=>{const k=4+SEASONS.indexOf(s); CLS.forEach((c,i)=>uni.uTint.value[i].set(...srgb(c[k]))); uni.uWint.value=s==='winter'?1:0;}; setSeason(ctx.season);
+  const setSeason=s=>{const k=4+SEASONS.indexOf(s); CLS.forEach((c,i)=>uni.uTint.value[i].set(...srgb(LK.x&&s!=='winter'&&DRY[i]||c[k]))); uni.uWint.value=s==='winter'?1:0;}; setSeason(ctx.season);
   const mats=new Set();
   function material(t){ const m=new THREE.MeshLambertMaterial({side:THREE.DoubleSide}); m.defines={COV_TERRAIN:1}; m.customProgramCacheKey=()=>'covterrain'+(ctx.quality>0?1:0);
     const own={tCls:{value:t.tCls},tFar:{value:t.tFar},uOrg:{value:new THREE.Vector2(t.cx-256,t.cz-256)}}; const lq=ctx.quality>0;
@@ -63,6 +66,7 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float nz,out vec2 n){ vec4 k=uCls[c]; fl
    #endif
   }
   if(uFall>.01&&A!=4||(A==4&&uFall>.01&&road>.5)){ float cv=(A==1||A==12)?gShade*1.15+(n2.r-.5)*.8:(A==4||A==5||A==10)?gShade*.55+(n2.r-.5)*.7-.12:(A==0?.25+(n2.r-.5)*.6:-1.); vec4 lf=lay(12.,T*.39,dx*.39,dy*.39); float m=smoothstep(.0,.16,lf.a-(1.-clamp(cv*uFall,0.,1.)*.96))*step(.02,cv*uFall); near=mix(near,lf.rgb*.72,m); }
+  if(covLook.y>.5&&(A==6||A==5)&&dist<26.){ vec4 g1=textureGrad(tAlb,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93); vec3 gm=g1.rgb/uMean[5]; float gk=smoothstep(26.,8.,dist)*(1.-mixb*.5); near*=mix(vec3(1.),gm*vec3(1.02,1.,.97),gk*.8); vec2 gq=textureGrad(tNrm,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93).rg*2.-1.; gN+=gq*gk*.9; }
   near*=mix(1.,macro,road>.5?.35:.8); col=mix(near,cfar*macro,wfar); gN*=1.-wfar;
  } else col=cfar*macro*vec3(1.+hue*.12,1.,1.-hue*.1);
  // snow
@@ -75,7 +79,7 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float nz,out vec2 n){ vec4 k=uCls[c]; fl
 `).replace('#include <normal_fragment_maps>','{ vec3 wn=normalize(vWN); wn=normalize(wn+vec3(gN.x,0.,gN.y)*uDet); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }')
       .replace('#include <aomap_fragment>',`{ float d=length(vViewPosition); float k=smoothstep(uShD.x,uShD.y,d); reflectedLight.directDiffuse*=1.-k*gShade*(.86-.50*uWint); reflectedLight.indirectDiffuse*=gAO;
   // sun flecks that reach the ground through gaps in the crowns
-  float sh=gShade*(1.-uWint*.7); if(sh>.35&&d<120.){ vec2 q=vLoc+uSunK.xz*3.; float a=texture2D(tNoise,q/7.1).g*.55+texture2D(tNoise,q.yx/2.9+.2).r*.45; float fl=smoothstep(.555,.66,a+(1.-sh)*.10)*smoothstep(120.,60.,d)*(1.-k); reflectedLight.directDiffuse+=diffuseColor.rgb*.31831*uSunC*max(dot(normalize(vWN),uSunK),0.)*fl*.55; }
+  float sh=gShade*(1.-uWint*.7); if(sh>.35&&d<120.){ vec2 q=vLoc+uSunK.xz*3.; float a=texture2D(tNoise,q/7.1).g*.55+texture2D(tNoise,q.yx/2.9+.2).r*.45; float fl=smoothstep(.555,.66,a+(1.-sh)*.10)*smoothstep(120.,60.,d)*(1.-k); reflectedLight.directDiffuse+=diffuseColor.rgb*.31831*uSunC*max(dot(normalize(vWN),uSunK),0.)*fl*.55*(1.-.72*covLook.x); }
   // light scattered through grass and snow softens the terminator
   #ifdef COV_NRM
   #endif
@@ -84,6 +88,8 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float nz,out vec2 n){ vec4 k=uCls[c]; fl
   // far colour + shade texture (256x256 with mips): mean colours of the four 1 m cells, times tone
   function farTex(t,arr){ const ct=t.ct,sh=t.shade,T=uni.uTint.value,k=arr||new Uint8Array(262144); const L=CLS.map((c,i)=>[T[i].x,T[i].y,T[i].z]);
     for(let y=0,o=0;y<256;y++)for(let x=0;x<256;x++,o+=4){let r=0,g=0,b=0; for(let q=0;q<4;q++){const p=((y*2+(q>>1))*512+x*2+(q&1))*2,c=L[ct[p]&15],n=1+(ct[p+1]/255-.502)*(ct[p]===4?.9:1.15); r+=c[0]*n;g+=c[1]*n;b+=c[2]*n;} k[o]=Math.sqrt(r*.25)*255;k[o+1]=Math.sqrt(g*.25)*255;k[o+2]=Math.sqrt(b*.25)*255;k[o+3]=sh[y*256+x];} return k; }
+  /** the zone of the new look has its own ground: written into the class map, so it costs nothing while playing */
+  function dress(tile){ const t=tile.ter; if(!t||!t.ct)return; const on=LK.x>0; if(on&&!t.ct0){const a=bake(tile,i=>t.ct[i*2]);if(!a)return;t.ct0=t.ct.slice();t.ct1=a;} if(!t.ct0)return; for(let i=0;i<262144;i++){const c=on?t.ct1[i]:t.ct0[i*2];if(t.ct[i*2]!==c)t.ct[i*2]=c;t.ct[i*2+1]=on&&t.ct1[i]!==t.ct0[i*2]?128:t.ct0[i*2+1];} t.tCls.needsUpdate=true; }
   const drop=(g)=>{g.deleteAttribute('position');g.setIndex(null);g.dispose();};
   const tiles=new Set();
   return {uniforms:uni,tiles,
@@ -93,7 +99,8 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float nz,out vec2 n){ vec4 k=uCls[c]; fl
       const aH=new THREE.BufferAttribute(d.R,1),nr=new THREE.BufferAttribute(d.nor,4,true); const m=t.mat=material(t); aH.onUpload(function(){this.array=null;}); nr.onUpload(function(){this.array=null;});
       for(let c=0;c<4;c++){ const g=new THREE.BufferGeometry(); g.setAttribute('position',sharedPos);g.setAttribute('aH',aH);g.setAttribute('normal',nr); const o=c*(2+LODS),mn=d.info[o],mx=d.info[o+1]; const cx=(c&1)*256-128,cz=(c>>1)*256-128; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(cx,(mn+mx)/2,cz),Math.hypot(181.1,(mx-mn)/2+3)); g.boundingBox=new THREE.Box3(new THREE.Vector3(cx-128,mn-5,cz-128),new THREE.Vector3(cx+128,mx,cz+128));
         g.setIndex(sharedIdx[c][3]); t.lod[c]=3; const me=new THREE.Mesh(g,m); me.receiveShadow=true; me.castShadow=false; me.matrixAutoUpdate=false; me.name='terrain'; me.userData.ccx=tile.cx+cx;me.userData.ccz=tile.cz+cz;me.userData.my=(mn+mx)/2; me.renderOrder=20; t.ch.push(me); tile.group.add(me); }
-      tiles.add(tile); },
+      tiles.add(tile); if(LK.x&&!t.look){t.look=1;dress(tile);if(t.ct0){farTex(t,t.tFar.image.data);t.tFar.needsUpdate=true;}} },
+    setLook(){ setSeason(ctx.season); for(const tile of tiles){const t=tile.ter;dress(tile);farTex(t,t.tFar.image.data);t.tFar.needsUpdate=true;} },
     /** crown cover 0..1 at a world position (2 m cells), 0 where nothing is loaded */
     shadeAt(tile,x,z){ const t=tile&&tile.ter; if(!t)return 0; const a=Math.max(0,Math.min(255,(x-t.cx+256)>>1)),b=Math.max(0,Math.min(255,(z-t.cz+256)>>1)); return t.shade[b*256+a]/255; },
     remove(tile){ const t=tile.ter; if(!t)return; for(let c=0;c<4;c++){drop(t.ch[c].geometry);} mats.delete(t.mat); t.mat.dispose();t.tCls.dispose();t.tFar.dispose(); tile.ter=null; tiles.delete(tile); },

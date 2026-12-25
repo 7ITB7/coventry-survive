@@ -10,6 +10,7 @@ import {createWater} from './water.js';
 import {makeDecoder,fetchBuf,createStream} from './stream.js';
 import {LAYERS} from './palette.js';
 import {gunzip} from './decode.js';
+import {LK,setLK} from './look.js';
 const Q=new URLSearchParams(location.search),num=k=>Q.has(k)&&Q.get(k)!==''&&isFinite(+Q.get(k))?+Q.get(k):null;
 const base=new URL('../',import.meta.url).href;
 const $=i=>document.getElementById(i),canvas=$('gl'),load=$('load');
@@ -43,6 +44,7 @@ async function main(){
     /** ground cover class 0..15 at a world position, or -1 */
     cover:(x,z)=>{const t=stream&&stream.tileAt(x,z); if(!t||!t.cls)return -1; const a=Math.min(511,Math.max(0,Math.floor(x-t.cx+256))),b=Math.min(511,Math.max(0,Math.floor(z-t.cz+256))); return t.cls[(b*512+a)*2];},
     tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+url.replace(/^\.?\//,''),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t);} return t; } };
+  let look=0; try{look=num('look')??(JSON.parse(localStorage.getItem('coventry3d.v1'))||{}).set?.look??0;}catch{} look=[0,1,2].includes(+look)?+look:0; setLK(look);
   let stream=null,far=null,terrain=null,water=null,sky=null; const modules=[],failed={};
   const env=createEnv(ctx); env.season=season; env.time=num('t')??(season==='winter'?14:15.6); env.weather=WEATHER[Q.get('weather')]?Q.get('weather'):'clear';
   const app={ctx,env,base,THREE,on,emit,world:{},roads:null,travel:null,ui:null,start:START,weathers:Object.keys(WEATHER),hours:env.time,season,weather:env.weather,modules,layers:{},params:Q,
@@ -52,6 +54,8 @@ async function main(){
     setWeather(w){ if(!WEATHER[w])return; if(w==='snow'&&ctx.season!=='winter')app.setSeason('winter'); env.weather=app.weather=w;env.dirty=true;env.wantEnv=true;emit('weather',w);wake(); },
     setQuality(q){ qMode=q==='auto'||q==null?'auto':Math.max(0,Math.min(3,+q|0)); applyQ(qMode==='auto'?autoQ:qMode); emit('quality',ctx.quality);wake(); },
     get quality(){return qMode;},
+    /** 0 Classic, 1 New, 2 New Light */
+    get look(){return look;}, setLook(n){ n=+n|0; if(n===look||n<0||n>2)return; look=n; setLK(n); env.dirty=true; env.wantEnv=true; terrain?.setLook(); far?.setSeason(ctx.season); for(const o of modules)try{o.api?.setLook?.(n);}catch(e){console.error(o.name,e);} emit('look',n); wake(); },
     /** resolves when the full tiles around (x,z) are built (or after maxMs) */
     ready(x,z,r=260,maxMs=20000){const t0=performance.now(),p={x,z};return new Promise(y=>{const f=()=>{if(!stream||stream.progress(p,r)>=1||performance.now()-t0>maxMs)y();else setTimeout(f,60);};f();});},
     isReady(){return !stream||stream.progress(camera.position,260)>=1;},

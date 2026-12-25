@@ -1,18 +1,21 @@
 // Buildings layer. Notes: out/NOTES_house-render.md. See houses_gen.js for the geometry generator (runs in houses_worker.js).
+import {ZGL,GLK,lookU} from './look.js'
 import {LAYERS,L,TSCALE,F_NOSNOW,F_GRIME,F_ROOF,F_LAMP,footprints} from './houses_gen.js'
 const mkArr=(ctx,d,S,srgb)=>{const {THREE}=ctx,t=new THREE.DataArrayTexture(d,S,S,LAYERS.length);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(ctx.quality>1?8:4,ctx.renderer.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t}
 
 function material(ctx,tA,tB){const {THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});m.name='houses';m.defines={...m.defines,COV_BREAK:1,COV_CEL:'1.3',COV_CELK:'.45'}
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{hA:{value:tA},hB:{value:tB},uSnow:u.uSnow,uNight:u.uNight,uSkyCol:u.uSkyCol,uGroundCol:u.uGroundCol,uSun:u.uSun,uSunCol:u.uSunCol})
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
+${ZGL}varying float vZn;
 attribute float aLift; attribute vec4 aCol; attribute vec4 aExt;
 varying vec2 hUv; varying vec4 hCol; flat varying vec4 hExt; varying vec3 hT; varying vec3 hWN; varying vec3 hWP;`)
   .replace('#include <begin_vertex>',`#include <begin_vertex>
 { vec3 wp0=(modelMatrix*vec4(position,1.)).xyz; float d2=dot(wp0-cameraPosition,wp0-cameraPosition); transformed+=normal*aLift*min(d2*1.5e-6,.12);
   vec3 wn=normalize(normal); hWN=wn; vec3 T=vec3(wn.z,0.,-wn.x); float tl=dot(T,T); T=tl<.0004?vec3(1.,0.,0.):T/sqrt(tl); hT=normalize((viewMatrix*vec4(T,0.)).xyz);
-  hUv=uv; hCol=vec4(pow(aCol.rgb*${TSCALE.toFixed(2)},vec3(2.2)),aCol.a); hExt=aExt; hWP=wp0; }`)
+  hUv=uv; hCol=vec4(pow(aCol.rgb*${TSCALE.toFixed(2)},vec3(2.2)),aCol.a); hExt=aExt; hWP=wp0; vZn=covZone(wp0.xz); }`)
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 precision highp sampler2DArray;
+${GLK}varying float vZn;
 uniform sampler2DArray hA,hB; uniform float uSnow,uNight; uniform vec3 uSkyCol,uGroundCol,uSun,uSunCol;
 varying vec2 hUv; varying vec4 hCol; flat varying vec4 hExt; varying vec3 hT; varying vec3 hWN; varying vec3 hWP;
 float hh(float n){return fract(sin(n*12.9898)*43758.547);}
@@ -31,13 +34,19 @@ float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;`)
     c=mix(c,room*.72*(.4+.6*hBt.a),hGlass);
     float lit=step(hh(sd+3.),.42)*smoothstep(.25,.6,uNight); vec3 warm=mix(vec3(1.,.62,.30),vec3(1.,.80,.56),hh(sd+9.));
     hGlow=warm*lit*(.10+room*1.9)*hGlass*(.55+.9*hh(sd+5.)); }
+  if(vZn>.01&&hGlass<.5){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
+    bool roof=(fl&${F_ROOF})!=0; float hk=hh(dot(hCol.rgb,vec3(17.3,41.7,9.1))); vec2 q=roof?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float s1=texture(hA,vec3(vec2(q.x*.42,q.y*.036),${L.stucco}.)).r, s2=texture(hA,vec3(q*.115+.2,${L.concrete}.)).r; float k=vZn;
+    if(roof){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hk>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*k); c*=1.+k*(clamp((s2-.34)*2.2,-.30,.24)+(s1-.75)*.8); }
+    else if((fl&${F_GRIME})!=0){ float dirt=clamp((.80-s1)*2.6+(.36-s2)*1.8,0.,1.); c=mix(c,c*vec3(.70,.62,.50),dirt*.62*k); c*=1.+.05*k; }
+    hRough=mix(hRough,min(1.,hRough*1.1),k); }
+  if(vZn>.01&&lay>=${L.w66}.&&lay<=${L.wrib}.){ float dt=1.-hUv.y; c*=mix(1.,mix(.42,1.,smoothstep(.015,.17,dt))*mix(.72,1.,smoothstep(.0,.10,min(hUv.x,1.-hUv.x))),hGlass*vZn); }
   if((fl&${F_LAMP})!=0) hGlow=vec3(1.,.70,.38)*2.2*smoothstep(.25,.6,uNight);
   float up=hWN.y; hSnow=(fl&${F_NOSNOW})!=0?0.:uSnow*smoothstep(.30,.62,up+(a.r-.5)*.25)*(1.-hGlass);
   if(lay==${L.seam}.||lay==${L.ribmetal}.) hSnow*=smoothstep(.55,.8,up);
   c=mix(c,vec3(.83,.86,.90)*(.93+.14*a.r),hSnow*(.90+.10*smoothstep(.2,.7,a.g))); diffuseColor.rgb=c; }`)
   .replace('#include <roughnessmap_fragment>',`float roughnessFactor=mix(hRough,.92,hSnow);`)
   .replace('#include <normal_fragment_maps>',`
-{ vec2 n2=(hBt.rg*255./127.5-1.)*(1.-.85*hSnow); if(hGlass>.5){ float s=hExt.z; n2+=(vec2(hh(s),hh(s+1.))-.5)*.022+vec2(sin(hUv.y*9.+s),cos(hUv.x*8.+s))*.004; }
+{ vec2 n2=(hBt.rg*255./127.5-1.)*(1.-.85*hSnow)*(1.+.75*vZn); if(hGlass>.5){ float s=hExt.z; n2+=(vec2(hh(s),hh(s+1.))-.5)*.022+vec2(sin(hUv.y*9.+s),cos(hUv.x*8.+s))*.004; }
   vec3 b=cross(normal,hT); normal=normalize(hT*n2.x+b*n2.y+normal*sqrt(max(.05,1.-dot(n2,n2)))); }`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 if(hGlass>.004){ vec3 V=normalize(vViewPosition); float nv=clamp(dot(normal,V),0.,1.); vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix); float F=.13+.87*pow(1.-nv,5.);
@@ -46,7 +55,7 @@ if(hGlass>.004){ vec3 V=normalize(vViewPosition); float nv=clamp(dot(normal,V),0
   totalEmissiveRadiance+=mix(low,sky,k)*F*hGlass*(1.-hSnow); }
 totalEmissiveRadiance+=hGlow;`)
   .replace('#include <aomap_fragment>',`reflectedLight.indirectDiffuse*=hCol.a; reflectedLight.directDiffuse*=mix(1.,hCol.a,.35); reflectedLight.indirectSpecular*=hCol.a*(1.-hGlass);`)}
- m.customProgramCacheKey=()=>'houses-v2';return m}
+ m.customProgramCacheKey=()=>'houses-v3';return m}
 
 const R0=[45,75,105,140],R1=[220,400,620,900]
 export {footprints}

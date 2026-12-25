@@ -1,5 +1,7 @@
 // grass.js - near-camera ground vegetation (lawn, meadow, wetland, forest floor, fallen leaves). Placement follows SPL cover classes, deterministic. See out/NOTES_tree-render.md
 import { CLS, SEASONS, srgb } from './palette.js';
+import { LK, GLK, bake, zone, vn } from './look.js';
+const DRYT = { 0: [.190, .158, .058], 1: [.330, .235, .092], 2: [.230, .180, .068], 4: [.150, .125, .040], 5: [.105, .098, .030], 6: [.130, .110, .040] };
 const REC = 12, CS = 8;                                 // instance floats, cell size (m)
 //             lawn R, tall R, litter R, density
 const QUAL = [[11, 24, 9, .4], [15, 34, 13, .65], [19, 46, 18, 1], [27, 58, 24, 1.25]];
@@ -13,7 +15,7 @@ const VP = /* glsl */`
 attribute vec4 iA, iB, iC; uniform vec3 uCamG, uTintG[8]; uniform float uTimeG, uSnowG, uWinG; uniform vec2 uWindG; uniform vec3 uRG;
 varying vec4 vG; varying vec3 vCol, vNg; varying vec2 vFl;
 void main() {
-  float cell=iB.z, rnd=iB.w, flat_=step(6.5,cell); int ti=int(iC.z+.5);
+  float tl_=step(7.6,iB.z), cell=iB.z-8.*tl_, rnd=iB.w, flat_=step(6.5,cell); int ti=int(iC.z+.5);
   float R=iC.w<.5?uRG.x:iC.w<1.5?uRG.y:uRG.z; vec3 base=iA.xyz; float d=distance(base.xz,uCamG.xz);
   float e=R*(.5+.5*fract(rnd*17.3)); float s=1.-smoothstep(e*.82,e,d);
   float c=cos(iA.w), sn=sin(iA.w); vec3 p=position; vec3 transformed; float v=uv.y;
@@ -27,10 +29,10 @@ void main() {
     vNg=normalize(vec3(iC.x,1.,iC.y)+(normal.x*vec3(c,0.,-sn)+normal.z*vec3(sn,0.,c))*(cell<1.5?.07:.22));
   }
   vec2 cuv=vec2(mod(cell,4.),floor(cell/4.)); float u=fract(rnd*9.7)>.5?uv.x:1.-uv.x;
-  vG=vec4((cuv.x+mix(.004,.996,u))*.25, 1.-(cuv.y+1.-mix(.004,.996,v))*.5, v, flat_); vFl=vec2(rnd,iC.w>2.5?8.:cell);
+  vG=vec4((cuv.x+mix(.004,.996,u))*.25, 1.-(cuv.y+1.-mix(.004,.996,v))*.5, v, flat_); vFl=vec2(rnd,iC.w>2.5?8.:tl_>.5?2.:cell);
   vec3 t=uTintG[ti]; { float lw=cell<1.5?.35:1.; vCol=t*mix(vec3(1.),(.86+.28*fract(rnd*5.3))*mix(vec3(.93,1.,1.05),vec3(1.10,1.0,.85),fract(rnd*3.1)),lw); }
 `;
-const FP = /* glsl */`
+const FP = GLK + /* glsl */`
 uniform sampler2D uGr; uniform float uFallG, uSnowG, uWinG, uA2CG; varying vec4 vG; varying vec3 vCol, vNg; varying vec2 vFl; float gLeaf;
 `;
 const RE = /* glsl */`
@@ -52,7 +54,7 @@ export default async function create(ctx) {
     uCamG: { value: new THREE.Vector3() }, uTintG: { value: [...Array(8)].map(() => new THREE.Vector3()) }, uTimeG: ctx.u.uTime, uSnowG: ctx.u.uSnow, uFallG: ctx.u.uFall, uWindG: ctx.u.uWind, uWinG: { value: 0 },
     uRG: { value: new THREE.Vector3() }, uA2CG: { value: a2c ? 1 : 0 }, uGr: { value: ctx.tex('tex/trees_grass.webp', { srgb: false, aniso: 4 }) }
   };
-  function applySeason(s) { season = s; const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
+  function applySeason(s) { season = s; const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s !== 'winter' && DRYT[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
   applySeason(season);
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); mat.alphaToCoverage = a2c;
   mat.onBeforeCompile = s => {
@@ -71,7 +73,7 @@ export default async function create(ctx) {
     float fresh=uFallG*step(.35,fract(vFl.x*7.9)); if(vFl.y>7.5) fresh=uFallG; col=mix(sm,mix(sm,fa,.85),fresh)*(.25+.8*d); gLeaf=.4;
   } else {
     vec3 dry=mix(vec3(.190,.150,.082),vec3(.235,.180,.100),max(uFallG,uWinG)); float dr=clamp(max(smoothstep(.25,.9,t.b),uWinG*.8)+uFallG*.25*step(1.5,vFl.y),0.,1.);
-    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?.66+.20*d:.16+.66*d);
+    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?.66+.20*d:mix(.16,.34,covLook.x)+mix(.66,.92,covLook.x)*d);
     col*=mix(vFl.y<1.5?.84:.42,vFl.y<1.5?1.04:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
     col=mix(col,vec3(.74,.77,.82),uSnowG*.35*smoothstep(.4,.9,t.g)*step(1.5,vFl.y));
   }
@@ -109,7 +111,8 @@ export default async function create(ctx) {
 
   const tiles = new Map(), cells = new Map(); let dirty = true;
   const key = (i, j) => i + '_' + j;
-  function clsAt(x, z) { const i = Math.floor((x + 7680) / 512), j = Math.floor((z + 7168) / 512), T = tiles.get(key(i, j)); if (!T) return 255; return T.c[Math.min(511, Math.floor(z + 7168 - j * 512)) * 512 + Math.min(511, Math.floor(x + 7680 - i * 512))]; }
+  const zc = new Map(); // the zone's own ground cover, per tile
+  function clsAt(x, z) { const i = Math.floor((x + 7680) / 512), j = Math.floor((z + 7168) / 512), T = tiles.get(key(i, j)); if (!T) return 255; return (LK.x && T.z || T.c)[Math.min(511, Math.floor(z + 7168 - j * 512)) * 512 + Math.min(511, Math.floor(x + 7680 - i * 512))]; }
   const HARD = c => c === 4 || c === 10 || c === 13 || c === 8 || c === 5;
   const tmp = new Float32Array(REC * 4096);
   /** plants of one 8 m cell: Float32 records, uprights first. x,z relative to the cell corner */
@@ -129,6 +132,11 @@ export default async function create(ctx) {
       const verge = (c === 1 || c === 0 || c === 2 || c === 14) && (clsAt(wx + 1.7, wz) === 4 || clsAt(wx - 1.7, wz) === 4 || clsAt(wx, wz + 1.7) === 4 || clsAt(wx, wz - 1.7) === 4);
       const nz = vnoise(wx * .13, wz * .13, 11), n2 = vnoise(wx * .45, wz * .45, 12);
       if (c === 1 || c === 12) { const golf = c === 12; add(x, z, .5 + .22 * r4, (golf ? .035 : verge ? .10 + .09 * r3 : .055 + .045 * r3 + .035 * n2), r3 * 7.7 % 1 < .22 + .3 * (n2 > .6) && !golf ? 1 : 0, r4, golf ? 3 : 0, 0); if (r3 < .13 && !golf) add(x, z, .8, 0, 7, r2, 7, 3, true); }
+      else if (c === 2 && LK.x && zone(wx, wz) > .5) { // tall dry grass in clumps, with bare patches between
+        const full = LK.y > .5, cl = vn(wx * .55, wz * .55), hh = .30 + .42 * nz + .22 * cl, k1 = full ? .60 : .34; if (cl < .16) { if (r3 < .2) add(x, z, .5, .12 + .1 * r4, 0, r4, 0, 1); }
+        else if (r3 < k1) add(x, z, .62 + .34 * r4, hh * (.72 + .5 * r4), r4 < .22 ? 9 : 8, r4, r2 < .72 ? 1 : 0, 1);
+        else if (r3 < k1 + (full ? .16 : .09)) add(x, z, .62 + .3 * r4, hh * (1.15 + .55 * r4), nz > .5 && r4 < .4 ? 3 : 2, r4, 1, 1);
+        else if (r3 < k1 + .24) add(x, z, .55, .14 + .12 * r4, 0, r4, 0, 0); }
       else if (c === 2) { if (r3 < .34) add(x, z, .75 + .3 * r4, (verge ? .35 : .5) + .45 * nz + .22 * r4, nz > .55 && r4 < .35 ? 3 : 2, r4, 1, 1); else add(x, z, .55, .16 + .2 * r4, 0, r4, 1, 0); }
       else if (c === 3) { if (r3 < .3) add(x, z, .5, .12 + .12 * r4, 0, r4, 1, 0); }
       else if (c === 9) { if (r3 < .46) add(x, z, .8 + .3 * r4, nz > .5 ? 1.15 + .6 * r4 : .6 + .5 * r4, nz > .5 ? 6 : 2, r4, 2, 1); else if (r3 < .75) add(x, z, .6, .3 + .3 * r4, 0, r4, 2, 0); }
@@ -171,12 +179,13 @@ export default async function create(ctx) {
     stats.up = up.n; stats.lawn = lawn.n; stats.flat = flat.n; stats.tris = up.n * up.tri + lawn.n * lawn.tri + flat.n * flat.tri;
   }
   return {
-    addTile(t) { const s = t.sec && t.sec.SPL; if (!s || s.len < 262144) return; tiles.set(key(t.i, t.j), { c: new Uint8Array(s.buf, s.off, 262144) }); drop(t.i, t.j, 1); dirty = true; },
+    addTile(t) { const s = t.sec && t.sec.SPL; if (!s || s.len < 262144) return; const c = new Uint8Array(s.buf, s.off, 262144), T = { c, get z() { return this._z === undefined ? this._z = bake(t, i => c[i] & 15) : this._z; } }; tiles.set(key(t.i, t.j), T); drop(t.i, t.j, 1); dirty = true; },
     removeTile(t) { tiles.delete(key(t.i, t.j)); drop(t.i, t.j, 1); dirty = true; },
     update, stats, material: mat,
     setQuality(v) { q = Math.max(0, Math.min(3, v | 0)); const dn = QUAL[q][3] !== Q[3]; Q = QUAL[q]; if (dn) cells.clear(); dirty = true; },
     setSeason(s) { applySeason(s); dirty = true; },
     invalidate() { cells.clear(); dirty = true; },
+    setLook() { applySeason(season); cells.clear(); dirty = true; },
     dispose() { ctx.scene.remove(root); for (const P of [up, lawn, flat]) P.g.dispose(); mat.dispose(); cells.clear(); tiles.clear(); }
   };
   function drop(i, j, m) { const a = (-7680 + 512 * i) / CS - m, b = (-7168 + 512 * j) / CS - m, n = 512 / CS + 2 * m; for (const k of [...cells.keys()]) { const cj = ((k % 65536) + 65536 + 32768) % 65536 - 32768, ci = (k - cj) / 65536; if (ci >= a && ci < a + n && cj >= b && cj < b + n) cells.delete(k); } }

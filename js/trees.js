@@ -1,5 +1,6 @@
 // trees.js - woods, street and yard trees of Coventry (section TRE). See out/NOTES_tree-render.md
 // near + mid: instanced real geometry (bark tubes + leaf boughs); far: lit camera-facing impostors; own shadow proxies.
+import { lookU, GLK } from './look.js';
 const NV = 16, REC = 12;
 const KIND_VARS = [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9], [10], [11, 12], [13], [14]];
 //            near  mid  shadow  budget(tris, main view)  far(m)
@@ -12,11 +13,14 @@ export const COMMON = /* glsl */`
 uniform vec4 uVar[${NV}]; // H, R, crown base, kind
 uniform vec3 uCam; uniform float uBare, uTimeT, uFallT, uSnowT, uShadeFar; uniform vec2 uWindT;
 float h11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
+uniform vec4 covLook;
 vec3 leafSummer(int k, float a){
   vec3 c = k==0?vec3(.054,.088,.026): k==1?vec3(.058,.098,.028): k==2?vec3(.082,.124,.036): k==3?vec3(.050,.080,.040):
            k==4?vec3(.036,.060,.027): k==5?vec3(.052,.074,.034): k==6?vec3(.066,.104,.032): vec3(.070,.108,.036);
   float b=h11(a*91.7+3.1), g=h11(a*37.3+7.7);
-  c *= .80+.42*b; return c*mix(vec3(.90,1.0,1.06), vec3(1.16,1.02,.82), g);
+  c *= .80+.42*b; c*=mix(vec3(.90,1.0,1.06), vec3(1.16,1.02,.82), g);
+  if(covLook.x>.5){ float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.74)*vec3(1.34,1.04,.74); float dr=h11(a*63.1+2.9); if(k<3||k>5) c=mix(c,l*vec3(2.5,1.42,.42),smoothstep(.70,.98,dr)*.72); }
+  return c;
 }
 // two colours per tree: most leaves / the leaves that turn differently
 void leafFall(int k, float a, out vec3 c1, out vec3 c2){
@@ -105,7 +109,7 @@ void treeVertex(){
   vX.z=bark>.5?(kind==8?2.:0.):rnd; vX.w=dcam; vX.x=occ; vX.y=fd;
 }
 `;
-const FPARS = /* glsl */`
+const FPARS = GLK + /* glsl */`
 uniform sampler2D uLeaf, uBarkT, uBarkN; uniform float uBare, uSnowT, uFallT, uShadeFar, uA2C; uniform vec3 uSunC;
 varying vec4 vT; varying vec3 vNw, vL1, vL2, vWd; varying vec4 vX;
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
@@ -119,8 +123,8 @@ float leafAlpha(vec2 uv, float a){ vec2 p=uv*2048.; vec2 dx=dFdx(p), dy=dFdy(p);
 const RE = /* glsl */`
 #include <lights_lambert_pars_fragment>
 void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
-  float nl=dot(geometryNormal,directLight.direction);
-  float q0=saturate((nl+.42)/1.42), w=mix(mix(saturate(nl),smoothstep(.02,.22,nl)*.9,.6), .26*smoothstep(.10,.30,q0)+.62*smoothstep(.40,.56,q0)+.16*smoothstep(.72,.86,q0), gLeaf);
+  float nl=dot(geometryNormal,directLight.direction), gl=gLeaf*(1.-.9*covLook.x);
+  float q0=saturate((nl+.42)/1.42), w=mix(mix(saturate(nl),smoothstep(.02,.22,nl)*.9,.6), .26*smoothstep(.10,.30,q0)+.62*smoothstep(.40,.56,q0)+.16*smoothstep(.72,.86,q0), gl); w=mix(w,q0*q0*1.04,gLeaf*covLook.x);
   float back=saturate(dot(-geometryViewDir,directLight.direction));
   vec3 tr=material.diffuseColor*vec3(1.35,1.42,.62)*(.30*saturate(.35-nl)+.95*back*back*back)*gLeaf*(1.-uSnowT*.6);
   float ao=mix(.42,1.,gAO);
@@ -158,7 +162,7 @@ export default async function create(ctx) {
   const attrs = ctx.renderer.getContext().getContextAttributes(), a2c = !!(ctx.msaa || (ctx.msaa === undefined && attrs && attrs.antialias));
   const u = {
     uVar: { value: M.map(m => new THREE.Vector4(m.H, m.R, m.bc, m.kind)) }, uCam: { value: new THREE.Vector3() }, uCamT: { value: new THREE.Vector3() },
-    uTimeT: ctx.u.uTime, uFallT: ctx.u.uFall, uSnowT: ctx.u.uSnow, uWindT: ctx.u.uWind, uBare: { value: 0 }, uShadeFar: { value: 100 }, uA2C: { value: a2c ? 1 : 0 }, uSunC: ctx.u.uSunCol,
+    uTimeT: ctx.u.uTime, uFallT: ctx.u.uFall, uSnowT: ctx.u.uSnow, uWindT: ctx.u.uWind, uBare: { value: 0 }, uShadeFar: { value: 100 }, uA2C: { value: a2c ? 1 : 0 }, uSunC: ctx.u.uSunCol, ...lookU,
     uLeaf: { value: tex('trees_leaf.webp', { srgb: false, aniso: 4 }) }, uBarkT: { value: tex('trees_bark.webp', { srgb: true, repeat: true, aniso: 4 }) }, uBarkN: { value: tex('trees_barkn.webp', { srgb: false, repeat: true, aniso: 2 }) },
     uFarA: { value: null }, uFarN: { value: null }, uMid: { value: 140 }, uFarEnd: { value: 1500 },
     uLo: { value: F.v.map(f => new THREE.Vector4(f.lo[0] / F.w, f.lo[1] / F.h, f.lo[2] / F.w, f.lo[3] / F.h)) }, uHi: { value: F.v.map(f => new THREE.Vector4(f.hi[0] / F.w, f.hi[1] / F.h, f.hi[2] / F.w, f.hi[3] / F.h)) },
@@ -191,8 +195,8 @@ export default async function create(ctx) {
     else if(uA2C>.5){ a=clamp((a-.45)/max(fwidth(a),.06)+.5,0.,1.); if(a<.03) discard; diffuseColor.a=a; } else if(a<.45) discard;
     float d=t.r*t.r*4.; gLeaf=1.-t.b; gVar=t.g;
     vec3 lf=mix(vL1,vL2,smoothstep(.45,.95,t.g))*mix(vec3(.90,.97,1.05),vec3(1.12,1.04,.86),t.g);
-    d=mix(d,.34+.34*smoothstep(.20,.34,d)+.42*smoothstep(.52,.70,d),.72);
-    col=mix(lf*vec3(1.16,1.26,.98)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
+    d=mix(d,.34+.34*smoothstep(.20,.34,d)+.42*smoothstep(.52,.70,d),.72*(1.-covLook.x));
+    col=mix(lf*mix(vec3(1.16,1.26,.98),vec3(1.18,1.10,.86),covLook.x)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
     if(twig) col=vWd*.72*(.45+.7*d);
     col=twig?mix(col,vec3(.74,.77,.82),uSnowT*.16*smoothstep(.2,.8,nwP.y)):snowMix(col,nwP,1.,fract(t.g*3.+d));
   }
@@ -207,7 +211,7 @@ export default async function create(ctx) {
   matDepth.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = patchVertex(s.vertexShader);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS)
-      .replace('#include <map_fragment>', 'if(vT.z<.5){ float a=texture2D(uLeaf,vT.xy).a; if(vT.z>.15?twigOut(vT.xy,a*.8):leafAlpha(vT.xy,a)<.40) discard; }');
+      .replace('#include <map_fragment>', 'if(vT.z<.5){ float a=texture2D(uLeaf,vT.xy).a; if(vT.z>.15?twigOut(vT.xy,a*.8):leafAlpha(vT.xy,a)<mix(.40,.66,covLook.x)) discard; }');
   };
   matDepth.customProgramCacheKey = () => 'treesDepth';
   // ---------------------------------------------------------------- far impostors
