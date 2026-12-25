@@ -48,7 +48,7 @@ export function patchShaders(){
   SC.tonemapping_pars_fragment=SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
   const mat3 I=mat3(vec3(0.856627153315983,0.137318972929847,0.11189821299995),vec3(0.0951212405381588,0.761241990602591,0.0767994186031903),vec3(0.0482516061458583,0.101439036467562,0.811302368396859));
   const mat3 O=mat3(vec3(1.1271005818144368,-0.1413297634984383,-0.14132976349843826),vec3(-0.11060664309660323,1.157823702216272,-0.11060664309660294),vec3(-0.016493938717834573,-0.016493938717834257,1.2519364065950405));
-  color*=toneMappingExposure*(1.+.42*covLook.x); color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
+  color*=toneMappingExposure*(1.+.42*covLook.x*(1.-.75*covLook.w)); color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
   color=agxDefaultContrastApprox(color); float l=dot(color,vec3(.2126,.7152,.0722)); color=pow(max(color,0.),vec3(1.09))*1.03; l=dot(color,vec3(.2126,.7152,.0722)); color=l+(color-l)*1.13;
   color=O*color; color=pow(max(vec3(0.),color),vec3(2.2)); color=clamp(LINEAR_REC2020_TO_LINEAR_SRGB*color,0.,1.);
   if(covLook.x>.5){ // film: olive greens, teal in the shade, amber in the light, a soft shoulder
@@ -93,7 +93,7 @@ export function createEnv(ctx){
   const curve=l=>{ if(l<=B[0][0])return B[0][1]; for(let i=1;i<B.length;i++) if(l<=B[i][0]){const a=B[i-1],b=B[i],f=(l-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;} return 1; };
   E.compute=()=>{ E.dirty=false; const W=WEATHER[E.weather]||WEATHER.clear,day=DAY[E.season],dst=E.season!=='winter',snow=E.season==='winter';
     sunDir(day,E.time,dst,E.sunDir); sunDir((day+182)%365,E.time+12.6,dst,E.moonDir); if(LK.x&&E.sunDir.y>0){const v=E.sunDir,a=Math.asin(Math.min(1,v.y))*LK.z,h=Math.hypot(v.x,v.z)||1,c=Math.cos(a)/h;v.set(v.x*c,Math.sin(a),v.z*c);} const mus=E.sunDir.y,mum=E.moonDir.y;
-    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
+    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
     const sunVis=Math.min(1,Math.max(0,(mus+.018)/.03)); atm.trans(.2,Math.max(mus,.004),t); const Es=t.map((v,c)=>v*sunVis*(LK.x?[1.22,1.06,.84][c]:1));
     const mE=[.75e-6*.72,.75e-6*.86,.75e-6*1.2]; atm.trans(.2,Math.max(mum,.004),t); const mv=Math.min(1,Math.max(0,(mum+.02)/.06)); const Em=t.map((v,c)=>v*mE[c]*mv);
     // sky table for unit solar irradiance (sun + faint moon + night glow)
