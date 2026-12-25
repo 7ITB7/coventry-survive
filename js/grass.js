@@ -73,7 +73,7 @@ export default async function create(ctx) {
     float fresh=uFallG*step(.35,fract(vFl.x*7.9)); if(vFl.y>7.5) fresh=uFallG; col=mix(sm,mix(sm,fa,.85),fresh)*(.25+.8*d); gLeaf=.4;
   } else {
     vec3 dry=mix(vec3(.190,.150,.082),vec3(.235,.180,.100),max(uFallG,uWinG)); float dr=clamp(max(smoothstep(.25,.9,t.b),uWinG*.8)+uFallG*.25*step(1.5,vFl.y),0.,1.);
-    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?.66+.20*d:mix(.16,.34,covLook.x)+mix(.66,.92,covLook.x)*d);
+    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?.66+.20*d:mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d);
     col*=mix(vFl.y<1.5?.84:.42,vFl.y<1.5?1.04:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
     col=mix(col,vec3(.74,.77,.82),uSnowG*.35*smoothstep(.4,.9,t.g)*step(1.5,vFl.y));
   }

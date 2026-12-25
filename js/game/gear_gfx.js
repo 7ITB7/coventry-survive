@@ -2,6 +2,8 @@
 // Meshes and textures are our own, baked by gw/bake (see out/game/NOTES_gear.md). Everything shares one patched MeshStandardMaterial.
 import * as THREE from '../../lib/three.module.js';
 import {haze} from '../env.js';
+import {LK} from '../look.js';
+import {detail,flannel} from './rifle_gfx.js';
 const HERE=new URL('../../tex/game/',import.meta.url).href;
 // ---------- shared assets
 const NL=16; let shared=null;
@@ -156,9 +158,9 @@ void main(){ if(vA<=.001)discard; vec4 o; if(vI<.5){ float r=length(v),a=atan(v.
   // the flash lights the street through the engine's own torch beam, so no light is added and no shader is rebuilt
   let flash=0; const hd=haze.covHead.value,keep={x:0,y:0,z:0,w:0},pb=scene.onBeforeRender,pa=scene.onAfterRender; let lit=false; scene.onBeforeRender=function(r,s,cam,t){pb.call(this,r,s,cam,t);lit=false;if(flash>.03&&group.visible){keep.x=hd.x;keep.y=hd.y;keep.z=hd.z;keep.w=hd.w;const e=cam.matrixWorld.elements;hd.x=-e[8];hd.y=-e[9];hd.z=-e[10];hd.w=-(Math.abs(hd.w)+flash*(ctx.u?.uNight.value>.2?9:3));lit=true;}}; scene.onAfterRender=function(r,s,cam,t){if(lit){hd.x=keep.x;hd.y=keep.y;hd.z=keep.z;hd.w=keep.w;lit=false;}pa.call(this,r,s,cam,t);};
   // --- one merged geometry per weapon: weapon + both hands + sleeves
-  const cache=new Map(); function assemble(id){ let c=cache.get(id); if(c)return c; const S=A.view,w=S['w_'+id],d=D[id],meta=w.meta,I=M4(); const list=[]; if(w.n)list.push([w,I,-1]); const RM=meta.RM?M4().fromArray(meta.RM):M4(),hr=S['h_'+meta.hand]; const wrT=h=>M4().makeTranslation(h.meta.wr[0],h.meta.wr[1],h.meta.wr[2]-.012);
+  const cache=new Map(); function assemble(id){ let c=cache.get(id); if(c)return c; const S=A.view,w=S['w_'+id]||BARS,d=D[id]||{},meta=w.meta,I=M4(); const list=[]; if(w.n)list.push([w,I,-1]); const RM=meta.RM?M4().fromArray(meta.RM):M4(),hr=S['h_'+meta.hand]; const wrT=h=>M4().makeTranslation(h.meta.wr[0],h.meta.wr[1],h.meta.wr[2]-.012);
     list.push([hr,RM,0],[S.sleeve,M4().multiplyMatrices(RM,wrT(hr)),0]); const bind=(M,h)=>{const o=V3(...h.meta.wr).applyMatrix4(M),x=V3(1,0,0).transformDirection(M),z=V3(0,0,1).transformDirection(M);const F=M4().makeBasis(x,V3().crossVectors(z,x),z).setPosition(o);return{o,x,inv:F.invert()};}; const R=bind(RM,hr); let L=null; let lm=null;
-    if(id==='bandage'||id==='food'){ lm=M4().makeScale(-1,1,1); const h=S.h_fist; list.push([h,lm,2],[S.sleeve,M4().multiplyMatrices(lm,wrT(h)),2]); if(id==='bandage')list.push([S.wrapband,M4().multiplyMatrices(lm,wrT(h)),2]); L=bind(lm,h);} else if(meta.LM){ lm=M4().fromArray(meta.LM); const h=S['h_'+meta.left.hand]; list.push([h,lm,2],[S.sleeve,M4().multiplyMatrices(lm,wrT(h)),2]); L=bind(lm,h); }
+    if(id==='bandage'||id==='food'||id==='_bars'){ lm=M4().makeScale(-1,1,1); const h=id==='_bars'?S.h_grip:S.h_fist; list.push([h,lm,2],[S.sleeve,M4().multiplyMatrices(lm,wrT(h)),2]); if(id==='bandage')list.push([S.wrapband,M4().multiplyMatrices(lm,wrT(h)),2]); L=bind(lm,h);} else if(meta.LM){ lm=M4().fromArray(meta.LM); const h=S['h_'+meta.left.hand]; list.push([h,lm,2],[S.sleeve,M4().multiplyMatrices(lm,wrT(h)),2]); L=bind(lm,h); }
     if(S.casing&&CASE[d.fam])list.push([S.casing,M4().makeScale(...CASE[d.fam]),9]);
     let nv=0,ni=0;for(const [m] of list){nv+=m.n;ni+=m.rng[0][1];} const P=new Float32Array(nv*3),N=new Int8Array(nv*4),UV=new Float32Array(nv*2),C=new Uint8Array(nv*4),Mm=new Uint8Array(nv*4),B=new Uint8Array(nv*4),X=new Uint16Array(ni); let o=0,q=0; const nm=new THREE.Matrix3();
     for(const [m,T,bo] of list){ const g=m.g,p=g.attributes.position.array,n=g.attributes.normal.array,b=g.attributes.aB.array,ix=g.index.array,mir=T.determinant()<0; nm.getNormalMatrix(T); for(let i=0;i<m.n;i++){ _a.fromArray(p,i*3).applyMatrix4(T).toArray(P,(o+i)*3); _a.set(n[i*4],n[i*4+1],n[i*4+2]).applyMatrix3(nm).normalize(); N[(o+i)*4]=_a.x*127;N[(o+i)*4+1]=_a.y*127;N[(o+i)*4+2]=_a.z*127; const j=(o+i)*4; if(bo<0){B[j]=b[i*4];B[j+1]=b[i*4+1];}else if(bo===9){B[j]=B[j+1]=11;}else{B[j]=b[i*4]+bo;B[j+1]=(b[i*4+1]||b[i*4])+bo;} B[j+2]=b[i*4+2];B[j+3]=b[i*4+3]; }
@@ -175,9 +177,15 @@ void main(){ if(vA<=.001)discard; vec4 o; if(vI<.5){ float r=length(v),a=atan(v.
   /** forearm bone: wrist fixed to the hand, elbow found by two-bone reach towards the shoulder */
   function forearm(out,hand,bind,left,lift=0){ wri.copy(bind.o).applyMatrix4(hand); const S=left?SL:SR; fd.subVectors(S,wri); const d=fd.length(),u=.29,l=.27; fd.divideScalar(d||1); const dd=cl(d,.06,u+l-.005); const a=(l*l-u*u+dd*dd)/(2*dd),h=Math.sqrt(Math.max(0,l*l-a*a)); pole.set(left?-.55:.55,-.85+lift,.15); pole.addScaledVector(fd,-pole.dot(fd)).normalize(); el.copy(wri).addScaledVector(fd,a).addScaledVector(pole,h); _z.subVectors(el,wri).normalize(); _x.copy(bind.x).transformDirection(hand); _x.addScaledVector(_z,-_x.dot(_z)).normalize(); _y.crossVectors(_z,_x); out.makeBasis(_x,_y,_z).setPosition(wri).multiply(bind.inv); }
   const start=(name,dur,data={})=>{act={name,dur,...data};actT=0;return dur;};
-  function apply(nid){ id=nid;fam=D[nid]?.fam; if(!nid||!A.view||!A.view['w_'+nid]){cur=null;mesh.visible=false;return;} cur=assemble(nid); mesh.geometry=cur.G; mesh.visible=true; for(let i=0;i<NB;i++)B[i].identity(); act=null;loaded=true;draw=0;ej.t=9;sinceShot=9; }
+  function apply(nid){ id=nid;fam=D[nid]?.fam; if(!nid||!A.view||!A.view['w_'+nid]&&nid!=='_bars'){cur=null;mesh.visible=false;return;} cur=assemble(nid); mesh.geometry=cur.G; mesh.visible=true; for(let i=0;i<NB;i++)B[i].identity(); act=null;loaded=true;draw=0;ej.t=9;sinceShot=9; }
   const swingKeys=(kind)=>{ const d=cur.d; if(id==='fists'){ if(kind==='heavy')return KNEE.hook; return KNEE.jab; } if(d.gun)return BUTT; if(id==='spear'||d.sp)return SP[kind==='heavy'?'heavy':'thrust']; const T=d.two?S2:S1; if(kind==='heavy')return T.heavy;if(kind==='thrust')return T.thrust; return (alt++&1)?T.b:T.a; };
-  const api={ group,ready:Promise.all([A.pt,A.pv]).then(()=>true,()=>false),get id(){return want;},get visible(){return group.visible;},set visible(v){group.visible=v;},ids:Object.keys(D),timings:D,
+  // hands on handlebars or a steering wheel: both grips are given in the world, the arms follow
+  const BARS={n:0,rng:[[0,0]],meta:{hand:'grip'}}; let bars=null; const hm=M4(),ci=M4();
+  function hold(out,p,ax,drop,left){ _c.copy(p).applyMatrix4(ci); _y.copy(ax).transformDirection(ci); _z.set(left?-.10:.10,-drop,1); _z.addScaledVector(_y,-_z.dot(_y)).normalize(); _x.crossVectors(_y,_z); out.makeBasis(_x,_y,_z).setPosition(_c); }
+  function stepBars(cam){ if(id!=='_bars'){apply('_bars');swapT=0;} if(!cur)return; cam.updateMatrixWorld(); ci.copy(cam.matrixWorld).invert(); U.uVP.value.copy(cam.projectionMatrix); for(let i=0;i<NB;i++)B[i].identity(); hold(B[1],bars.R,bars.aR,bars.drop,false); forearm(B[2],B[1],cur.R,false); hold(B[3],bars.L,bars.aL,bars.drop,true); forearm(B[4],B[3],cur.L,true); fx.visible=false; }
+  // the new look brings its own rifle and sleeves; the old set stays untouched beside it
+  let look=-1; function wear(){ if(!A.view)return; const n=LK.x?1:0; if(n===look)return; look=n; A.view0||=A.view; if(n&&!A.view1){try{A.view1={...A.view0,sleeve:flannel(THREE,A.view0.sleeve),w_scoped:detail(THREE,A.view0.w_scoped)};}catch(e){console.error('rifle',e);A.view1=A.view0;}} A.view=n?A.view1:A.view0; cache.clear(); if(id)apply(id); }
+  const api={ group,bars(o){ bars=o; if(!o&&id==='_bars'){apply(want);raise=0;swapT=2;} },setLook:wear,ready:Promise.all([A.pt,A.pv]).then(()=>{wear();return true;},()=>false),get id(){return want;},get visible(){return group.visible;},set visible(v){group.visible=v;},ids:Object.keys(D),timings:D,
     /** weapon id or null; lowers the old one, raises the new one (about 0.4 s); {instant:true} skips that */
     set(n,o={}){ if(n in ALIAS)n=ALIAS[n]; if(n&&!D[n]){console.warn('unknown gear',n);n='fists';} if(n===want&&!o.instant)return .0; want=n; if(o.instant){swapT=0;raise=1;apply(n);pend=!A.view;return 0;} swapT=.001;pend=false; return .42; },
     /** kind: 'light' | 'heavy' | 'thrust' -> {dur,hit}; also usable as a number (dur) */
@@ -198,7 +206,7 @@ void main(){ if(vA<=.001)discard; vec4 o; if(vI<.5){ float r=length(v),a=atan(v.
     /** world position of the muzzle (or arrow tip) as seen on screen; dir (optional) gets the view direction */
     muzzle(out=V3(),dir){ const c=ctx.camera; out.copy(mz); const k=U.uVP.value.elements,pr=c.projectionMatrix.elements; out.x*=k[0]/pr[0];out.y*=k[5]/pr[5]; out.applyMatrix4(c.matrixWorld); if(dir)c.getWorldDirection(dir); return out; },
     stats:()=>({verts:cur?.verts||0,tris:cur?.tris||0,calls:(mesh.visible?1:0)+(fx.visible?1:0)}),
-    update(dt,s={}){ dt=Math.min(.05,dt||0); time+=dt; const cam=ctx.camera; if(pend&&A.view){pend=false;apply(want);}
+    update(dt,s={}){ dt=Math.min(.05,dt||0); time+=dt; const cam=ctx.camera; if(bars&&A.view){stepBars(cam);return;} if(pend&&A.view){pend=false;apply(want);}
       // projection: own field of view, wider on a narrow screen
       const asp=cam.aspect; portrait=cl((.95-asp)/.45); const tv=Math.tan((55+portrait*15)*Math.PI/360),nr=.02,fr=12,e=U.uVP.value.elements; e.fill(0);e[0]=1/(tv*asp);e[5]=1/tv;e[10]=-(fr+nr)/(fr-nr);e[11]=-1;e[14]=-2*fr*nr/(fr-nr);
       // change of weapon

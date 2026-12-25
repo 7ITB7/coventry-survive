@@ -251,7 +251,7 @@ export default function create(app) {
     if (m !== 'drive' && !hook.inside && !inLine(W.x, W.z, .9)) { const q = pullIn(W.x, W.z, 1); W.x = state.x = q.x; W.z = state.z = q.z; W.vx *= .4; W.vz *= .4; hook.edge?.(); }
     state.heading = wrap(h); state.pitch = p; state.moving = state.speed > .15; if (hook.cam && !blend && m !== 'fly') { const q = hook.cam(dt, x, y, z, h, p); if (q) { x = q.x; y = q.y; z = q.z; } } cam.position.set(x, y, z); cam.rotation.order = 'YXZ'; cam.rotation.set(p, -h, 0);
     if (hook.zoom) look.tz = hook.zoom(); else if (look.tz > 1 && state.moving && !drag.n) { if ((look.zt = (look.zt || 0) + dt) > 2.5) look.tz = 1; } else look.zt = 0; // a zoom never outstays its use
-    look.zoom = damp(look.zoom, look.tz, 10, dt); const A = cam.aspect || 1, hf = 74 * D2R; let vf = 2 * Math.atan(Math.tan(hf / 2) / A) / D2R; vf = clamp(vf, 48, 68) + (reduced.matches || m === 'fly' ? 0 : clamp(state.speed - 9, 0, 18) * .28); vf = 2 * Math.atan(Math.tan(vf * D2R / 2) / look.zoom) / D2R;
+    look.zoom = damp(look.zoom, look.tz, 10, dt); const A = cam.aspect || 1, wide = hook.wide ? hook.wide() : 0, hf = (74 + wide) * D2R; let vf = 2 * Math.atan(Math.tan(hf / 2) / A) / D2R; vf = clamp(vf, 48, 68 + wide * .4) + (reduced.matches || m === 'fly' ? 0 : clamp(state.speed - 9, 0, 18) * .28); vf = 2 * Math.atan(Math.tan(vf * D2R / 2) / look.zoom) / D2R;
     if (Math.abs(vf - fov) > .02 || Math.abs(vf - cam.fov) > .02) { fov = cam.fov = vf; cam.updateProjectionMatrix(); } cam.updateMatrixWorld?.();
     saveT += dt; if (saveT > 4) save(); for (const f of frameFns) f(dt);
   }

@@ -4,6 +4,7 @@ import { paint, hit } from './game/mapfx.js';
 import createAudio from './audio.js';
 import { readStore, writeStore } from './travel.js';
 import { clamp } from './nav.js';
+import { LOOKS } from './look.js';
 
 const I = {
   search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -20,7 +21,7 @@ export default function create(app) {
   const T = app.travel, S = T.state, nav = T.nav, root = document.getElementById('ui'), base = app.base ?? app.ctx?.base ?? '';
   if (new URLSearchParams(location.search).get('noui')) { root.hidden = true; return { update() { } }; }
   fetch(base + 'css/overpass.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new FontFace('Overpass', b, { weight: '100 900' }).load()).then(f => { document.fonts.add(f); map?.chainsReady(); }).catch(() => { });
-  const set = Object.assign({ hours: app.hours ?? app.time ?? 10, season: app.season ?? app.ctx?.season ?? 'summer', weather: app.weather ?? 'clear', quality: 'auto', side: false }, readStore().set);
+  const set = Object.assign({ hours: app.hours ?? app.time ?? 10, season: app.season ?? app.ctx?.season ?? 'summer', weather: app.weather ?? 'clear', quality: 'auto', look: app.look || 0, side: false }, readStore().set);
 
   root.innerHTML = `
   <div class="hud">
@@ -165,13 +166,14 @@ export default function create(app) {
       ${sights.length ? '<button class="row" data-m="tour"><div>Tour the landmarks<small>Drives from one to the next and stops at each</small></div></button>' : ''}
       <div class="set"><p>Time of day <span class="clk">${clock(set.hours)}</span></p><input type="range" min="5" max="22" step="0.25" value="${set.hours}" aria-label="Time of day"></div>
       <div class="set"><p>Season</p>${seg('season', seasons)}</div><div class="set"><p>Weather</p>${seg('weather', sk)}</div>
+      <div class="set"><p>Look</p>${seg('look', LOOKS)}<small style="color:var(--steel)">New is film-like. Light is the same with less grass and detail, for older phones.</small></div>
       <div class="set"><p>Picture quality</p>${seg('quality', quals)}</div>
       ${sw('sound', 'Sound', 'Wind, birds, tires and footsteps', audio.enabled)}${sw('side', 'Driveways and parking lots', 'Offer them as turns while driving', T.sideRoads)}
       <button class="row" data-m="photo"><div>Hide the controls<small>Just the picture</small></div></button>${document.fullscreenEnabled || root.requestFullscreen ? '<button class="row" data-m="full"><div>Full screen</div></button>' : ''}
       <button class="row" data-m="about"><div>About this model<small>What is real, what is made up, and credits</small></div></button>
       <button class="row" data-m="reset"><div>Clear the streets I have driven</div></button>`; const r = $('input[type=range]', E.menu); r.style.setProperty('--p', (set.hours - 5) / 17 * 100 + '%');
   }
-  const apply = { hours: v => app.setTime?.(v), season: v => app.setSeason?.(v), weather: v => app.setWeather?.(v), quality: v => app.setQuality?.(v) }, store = () => writeStore({ set });
+  const apply = { hours: v => app.setTime?.(v), season: v => app.setSeason?.(v), weather: v => app.setWeather?.(v), quality: v => app.setQuality?.(v), look: v => app.setLook?.(+v) }, store = () => writeStore({ set });
   E.menu.addEventListener('input', e => { if (e.target.type !== 'range') return; const v = +e.target.value; set.hours = v; audio.env.hours = v; e.target.style.setProperty('--p', (v - 5) / 17 * 100 + '%'); $('.clk', E.menu).textContent = clock(v); apply.hours(v); });
   E.menu.addEventListener('change', store);
   E.menu.addEventListener('click', e => {
@@ -196,6 +198,7 @@ export default function create(app) {
   const view = { x: 0, z: 0, s: .06 }, mc = E.big.getContext('2d'), mm = E.mini.getContext('2d'); let mapOpen = false, dirty = true, sel = null, follow = false, picked = null; map.onReady(() => dirty = true);
   const fitScale = () => { const t = map.town, w = E.big.clientWidth || innerWidth, h = E.big.clientHeight || innerHeight; let x0 = -7170, x1 = 7150, z0 = -6780, z1 = 6590; if (t) { x0 = z0 = 1e9; x1 = z1 = -1e9; for (let i = 0; i < t.length; i += 2) { x0 = Math.min(x0, t[i]); x1 = Math.max(x1, t[i]); z0 = Math.min(z0, t[i + 1]); z1 = Math.max(z1, t[i + 1]); } } return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, s: Math.min(w / (x1 - x0), h / (z1 - z0)) * .95 }; };
   let beat = 0; const gm = () => { const a = app.game?.active && app.game.areas(); return a ? { game: a, gkey: 'g' + a.map(q => q.c + (q.r / 40 | 0)).join() } : {}; };
+  { const L = () => { root.classList.toggle('newlook', app.look > 0); root.classList.toggle('lightlook', app.look === 2); if (set.look !== app.look) { set.look = app.look; } }; app.on?.('look', L); L(); }
   let anim = null; const fly = (to, d = .35) => { anim = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { f: { ...view }, to, t: 0, d }; if (!anim) Object.assign(view, to); dirty = true; };
   function openMap() { mapOpen = true; root.classList.add('maps'); closePanels(); E.map.classList.remove('off'); Object.assign(view, { x: S.x, z: S.z, s: Math.max(.16, fitScale().s * 2.6) }); pick(null); anim = null; dirty = true; const f = share() > .0005 ? share() : 0; if (app.game?.active) { const q = app.game.note(); $('.stat p').textContent = q[0]; $('.stat small').textContent = q[1]; return; } $('.stat p').textContent = f ? `${pct(f)} of streets driven` : 'No streets driven yet'; $('.stat small').textContent = f ? `${(nav.seenM / 1609.34).toFixed(1)} of ${Math.round(nav.total / 1609.34)} miles, shown in green` : 'Tap any street to go there'; }
   function marks(c, w, h, dpr, v, small) { const L = app.game?.marks?.(); if (!L) return; if (!small) { paint(c, w, h, dpr, v, performance.now() / 1000, L, picked?.mark && L.find(m => m.t === picked.mark.t && Math.hypot(m.x - picked.mark.x, m.z - picked.mark.z) < 60)); return; } c.setTransform(dpr, 0, 0, dpr, 0, 0); for (const m of L) { let x = w / 2 + (m.x - v.x) * v.s, y = h / 2 + (m.z - v.z) * v.s; if (m.cone) { const q = m.cone; c.beginPath(); c.moveTo(x, y); c.arc(x, y, q.r * v.s, q.a - q.w - 1.5708, q.a + q.w - 1.5708); c.closePath(); c.globalAlpha = .4; c.fillStyle = m.c; c.fill(); c.globalAlpha = 1; } const p = small ? 7 : 16; if (m.small && (x < 0 || y < 0 || x > w || y > h) || small && m.far && (x < p || y < p || x > w - p || y > h - p)) continue; x = clamp(x, p, w - p); y = clamp(y, p, h - p); const r = small ? 5 : 9; c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fillStyle = m.c; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); if (!small) { c.font = '700 14px Overpass,Roboto,sans-serif'; c.textAlign = x > w - 120 ? 'right' : 'left'; c.textBaseline = 'middle'; const tx = x + (x > w - 120 ? -14 : 14); c.lineWidth = 4; c.lineJoin = 'round'; c.strokeText(m.t, tx, y + 1); c.fillStyle = '#1b1d1e'; c.fillText(m.t, tx, y + 1); } } }

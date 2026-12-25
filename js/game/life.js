@@ -45,7 +45,7 @@ export default async function createLife(app, g, progress = () => { }) {
 
   // ------------------------------------------------------------------ the player, seen from behind
   let me = -1, meA = '', meH = 0, held = null, camD = 4.3, camS = .3, camU = .5, tight = false; const cam = { x: 0, y: 0, z: 0 };
-  const fp = () => !P || !!inside() || !!G()?.fp || g.scoping; // rooms are too small for a camera behind you
+  const fp = () => !P || !!inside() || !!G()?.fp && !(riding && AIR[riding.r.k]) && !quests?.dog && !g.act3 || g.scoping; // rooms are too small for a camera behind you
   const myLook = () => { const l = G()?.me; if (!l) return null; const o = { ...l }; for (const k of ['girth', 'scale', 'beard']) if (o[k] != null) o[k] = +o[k]; if (o.hair === '') o.hair = null; if (o.extra === '') o.extra = null; return o; };
   function addMe() { if (P && me < 0) { me = P.spawn({ seed: 7, role: 'you', look: myLook() }); held = undefined; } }
   function meReset() { if (me >= 0) { P.remove(me); me = -1; } }
@@ -62,12 +62,15 @@ export default async function createLife(app, g, progress = () => { }) {
   const PO = { t: 0, aim: 0 }; let rgT = 0; let shotT = 0; function shot(id) { rgT = 1.6; shotT = WEAPONS[id].auto ? .2 : .5; if (me >= 0 && P) { P.kick?.(me); if (id !== 'bow' && id !== 'crossbow') { P.muzzle(me, V, V2); flash(V, .24); } } }
   /** camera over the shoulder, pulled in by walls and the ground */
   function camera(dt, x, y, z, h, p) {
-    if (!G()) return null; let D, U, X; if (S.mode === 'drive') { D = 7.2; U = 1.5; X = 0; } else if (fp()) return null; else if (quests.dog) { D = 2.9; U = .5; X = 0; } else if (riding && AIR[riding.r.k]) { D = riding.r.k === 'heli' ? 11 : 13; U = riding.r.k === 'heli' ? 2.2 : 3.4; X = 0; } else if (riding) { D = 4.5 + Math.abs(riding.v) * .05; U = .75; X = 0; } else if (g.aim) { D = 2.3; U = .3; X = .52; } else if (moves?.dive) { D = moves.state === 'glide' ? 6.6 : 5.6; U = 1; X = 0; } else { D = 4.3; U = .5; X = .3; }
+    if (!G()) return null; let D, U, X; if (S.mode === 'drive' && fp()) return g.cabEye(cam); else if (riding && fp()) { const s = Math.sin(riding.h), c = -Math.cos(riding.h), b = riding.r.k === 'dirt' ? .16 : .26; cam.x = W.x - s * b; cam.z = W.z - c * b; cam.y = riding.y + (riding.r.k === 'dirt' ? 1.52 : 1.50) + riding.pit * -.15; return cam; } if (S.mode === 'drive') { D = 7.2; U = 1.5; X = 0; } else if (fp()) return null; else if (quests.dog) { D = 2.9; U = .5; X = 0; } else if (riding && AIR[riding.r.k]) { D = riding.r.k === 'heli' ? 11 : 13; U = riding.r.k === 'heli' ? 2.2 : 3.4; X = 0; } else if (riding) { D = 4.5 + Math.abs(riding.v) * .05; U = .75; X = 0; } else if (g.aim) { D = 2.3; U = .3; X = .52; } else if (moves?.dive) { D = moves.state === 'glide' ? 6.6 : 5.6; U = 1; X = 0; } else { D = 4.3; U = .5; X = .3; }
     if (g.dead) D = 4; camS = damp(camS, X, 9, dt); camU = damp(camU, U, 8, dt); const c = Math.cos(p), fx = Math.sin(h) * c, fy = Math.sin(p), fz = -Math.cos(h) * c, sx = Math.cos(h) * camS, sz = Math.sin(h) * camS; let lim = D; const by = y + camU;
     for (let d = .3; d <= D; d += .3) { const qx = x + sx - fx * d, qz = z + sz - fz * d, gy = ctx.height(qx, qz); if ((moves?.hi && !riding ? moves.hits(qx, qz, .2, by - fy * d - .3) : block(qx, qz, .24)) || gy != null && by - fy * d < gy + .28) { lim = Math.max(.25, d - .3); break; } }
     camD = lim < camD ? damp(camD, lim, 26, dt) : damp(camD, lim, 5, dt); cam.x = x + sx - fx * camD; cam.y = by - fy * camD; cam.z = z + sz - fz * camD; return cam;
   }
 
+  /** first person on a quad or bike: where the hands hold the bars. null when a gun is out */
+  const GR = { L: new THREE.Vector3(), R: new THREE.Vector3(), aL: new THREE.Vector3(), aR: new THREE.Vector3(), drop: .30 };
+  function grips() { if (!riding || AIR[riding.r.k] || rgT > 0) return null; const a = riding.o.anchors(); GR.L.copy(a.gripL); GR.R.copy(a.gripR); GR.aL.subVectors(a.gripR, a.gripL).normalize(); GR.aR.copy(GR.aL).negate(); return GR; }
   // ------------------------------------------------------------------ quads and dirt bikes
   let riding = null; const parked = new Map(); // G.rides[i] -> object
   function looseRides() { // some houses have one out back; the same ones every game
@@ -274,7 +277,7 @@ export default async function createLife(app, g, progress = () => { }) {
   function feedAll(n) { for (const d of dogs) { d.s.hp = Math.min(d.c.hp, d.s.hp + n); if (d.st === 'down') dogUp(d, .5); } }
   return {
     folk, quests, war, brk, air, bosses, moves, airHit: (...a) => air.hitAt(...a), ring, FACTIONS, dressMe, relookMe() { const o = fp(); meReset(); if (!o) addMe(); }, feedAll, story: folk, giver: folk.giver, rescue: () => !quests.dog && folk.rescue(), dressCam: folk.dressCam, hoodDay: folk.day, late, actions, update, clear, camera, beast, marks, shot, mount, dismount, scare, block, trunk, fortSolid, peace, rep, addRep, person, FACTIONS, DOGS, RIDES, forts, men, beasts, dogs, parked, talk, jobKill, hostile, fp, meReset, nearRide,
-    get riding() { return riding; }, get me() { return me; }, gfx: { get P() { return P; }, get A() { return A; }, get Q() { return Q; }, get F() { return F; } },
+    get riding() { return riding; }, grips, get me() { return me; }, gfx: { get P() { return P; }, get A() { return A; }, get Q() { return Q; }, get F() { return F; } },
     /** things you can hit besides zombies */
     targets() { return inside() ? [] : [...men, ...beasts, ...quests.things]; }, hostiles() { return men.filter(p => p.st !== 'dead' && hostile(p)); },
     hit(q, n, by) { if (q.man) { if (peace(q.x, q.z) && !(q.qf > 0)) return; hurtMan(q, n, by); } else hurtBeast(q, n, by); }, head(q, v) { if (q.thing) { v.set(q.x, q.y + .85, q.z); return; } (q.man ? P : A).headPos(q.id, v); }, hurtDog: dogHurt,
