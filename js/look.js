@@ -10,6 +10,10 @@ export function setLK(n) { LK.x = n ? 1 : 0; LK.y = n === 1 ? 1 : 0; LK.z = n ? 
 export const ROAD = [3045.6, -823.5, 3054.9, -828, 3066.8, -835.1, 3075.5, -843.3, 3081, -852.9, 3084.8, -867, 3085.4, -877, 3083.8, -891.3, 3081.2, -907.5, 3081.3, -918.5, 3085.4, -933.5, 3092.7, -946.8, 3101.4, -956.5, 3115.2, -970.2, 3131.2, -986.4, 3148.5, -1004, 3155.6, -1012.6];
 const HW = 3.1, R0 = 78, R1 = 104;
 const PATHS = [[3103, -960, 3101, -972, 3103, -985, 3107, -993], [3068, -834, 3078, -829, 3089, -820], [3090, -819, 3098, -832, 3107, -847], [3034, -911, 3050, -930, 3070, -944, 3091, -949], [3146, -1000, 3148, -986, 3152, -971]]; // worn by feet, made up
+/** the walled yard the game starts in (see game/home.js): kept mown, with a few trodden lines */
+export const YARD = [3062.5, -810.5, 3088, -836, 3119, -805, 3104.5, -790.5, 3096.5, -798.5, 3085.5, -787.5];
+export const inYard = (x, z) => { if (x < 3062 || x > 3119.5 || z < -836.5 || z > -787) return false; let c = false; for (let i = 0, n = YARD.length, j = n - 2; i < n; j = i, i += 2) if ((YARD[i + 1] > z) !== (YARD[j + 1] > z) && x < (YARD[j] - YARD[i]) * (z - YARD[i + 1]) / (YARD[j + 1] - YARD[i + 1]) + YARD[i]) c = !c; return c; };
+const TROD = [[3083, -823, 3078, -817, 3074.7, -814.6, 3071, -812], [3075, -814, 3076.5, -810.5, 3079, -811.5], [3087, -825, 3095, -825, 3099, -820, 3098, -812, 3093, -802]];
 const seg = (P, x, z) => { let m = 1e12; for (let i = 0; i + 3 < P.length; i += 2) { const ax = P[i], az = P[i + 1], dx = P[i + 2] - ax, dz = P[i + 3] - az; let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = ax + dx * t - x, ez = az + dz * t - z, d = ex * ex + ez * ez; if (d < m) m = d; } return Math.sqrt(m); };
 /** metres from the middle of the street */
 export const road = (x, z) => x < 2930 || x > 3270 || z < -1130 || z > -705 ? 1e3 : seg(ROAD, x, z);
@@ -20,7 +24,7 @@ export const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u 
 /** the ground cover class the new look puts at a spot in the zone. c = the measured class (see palette.js) */
 export function ground(c, x, z) {
   if (!(c === 0 || c === 1 || c === 2 || c === 11 || c === 14 || c === 15 || c === 12)) return c; const d = road(x, z); if (d > R1) return c; if (d > R0 && hash(x | 0, z | 0) < (d - R0) / (R1 - R0)) return c;
-  const n = vn(x * .21, z * .21), m = vn(x * .055 + 9, z * .055), e = d - HW; for (const P of PATHS) if (seg(P, x, z) < .62 + n * .5) return 6;
+  const n = vn(x * .21, z * .21), m = vn(x * .055 + 9, z * .055), e = d - HW; if (inYard(x, z)) { for (const P of TROD) if (seg(P, x, z) < .5 + n * .7) return 6; return c === 2 ? 1 : c; } for (const P of PATHS) if (seg(P, x, z) < .62 + n * .5) return 6;
   if (e < .55 + n * 1.5) return n > .72 ? 5 : 6; // the worn shoulder
   if (c === 0 || c === 11 || c === 14) return e < 4 + m * 9 || m > .74 ? 2 : c; // rough grass creeps in under the trees beside the street
   if (n > .80 && m > .42) return 6; return m < .20 ? 1 : 2; }
