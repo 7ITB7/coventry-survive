@@ -28,13 +28,13 @@ export default function createBreak(L) {
   /** something went off at this point. pow 1 = pipe bomb, 1.6 = rocket */
   function boom(x, y, z, pow = 1) {
     const q = list(), wall = solidB(x, z, 1.5), fort = L.fortNear?.(x, z, 2); let r = 1.25 * pow, old = q.find(b => hyp(b[0] - x, b[1] - y, b[2] - z) < 1.6), hit = 0; const trees = treesNear(x, z, r * 1.7).filter(t => !gone(t.x, t.z)).slice(0, 5), CC = carsNear(x, z, 2.4 + pow * 1.4);
-    if (wall || fort || trees.length || CC.length) hit = 1; if (!hit) return 0; if (fort && fort !== 'lantern' && L.addRep) L.addRep(fort, -8); const n = wall && inward(x, z); scatter(x, y, z, wall ? 9 : fort ? 8 : 4, wall ? brick : dark, wall ? 1.2 : 1, n);
+    if (wall || fort || trees.length || CC.length) hit = 1; if (!hit) return 0; if (fort) hits++; if (fort && fort !== 'lantern' && L.addRep) L.addRep(fort, -8); const n = wall && inward(x, z); scatter(x, y, z, wall ? 9 : fort ? 8 : 4, wall ? brick : dark, wall ? 1.2 : 1, n);
     if (wall || fort || trees.length) { if (old && (wall || fort)) { undress(old); old[3] = Math.min(3.6, old[3] + .45 * pow); old[4] = G().day; } else q.push([+x.toFixed(1), +y.toFixed(1), +z.toFixed(1), +r.toFixed(2), G().day]); }
     for (const t of trees) fell(t, x, z); for (const c of CC) killCar(c); while (q.length > KEEP) { undress(q[0]); q.shift(); } if (wall) { ruin(x, z); if (pow > 1.3) L.g.burn2?.(x, y, z); } upload(); return 1;
   }
   /** four good hits and the roof comes in */
   function ruin(x, z) { const n = list().filter(b => hyp(b[0] - x, b[2] - z) < 9).length, k = `${Math.round(x / 14)},${Math.round(z / 14)}`, F = G().ruin ||= {}; if (n < 4 || F[k]) return; F[k] = G().day; if (Object.keys(F).length > 24) delete F[Object.keys(F)[0]]; const d = inward(x, z) || [0, 0], X = x + d[0] * 4.5, Z = z + d[1] * 4.5, y = (T.floor(X, Z) ?? 0) + 5.4; list().push([+X.toFixed(1), +y.toFixed(1), +Z.toFixed(1), 3.6, G().day]); scatter(X, y, Z, 16, brick, 1.6); g.snd.play('explosion', { dist: 14, rate: .6 }); g.shake(1.2); g.hud.toast('The roof came in.'); g.burn2?.(X, y - 3, Z); }
-  function killCar(c) { if (c.dead) return; c.dead = 1; g.later(.15 + R() * .5, () => { if (!g.active2()) return; list().push([+c.x.toFixed(1), +(c.y + .6).toFixed(1), +c.z.toFixed(1), 1.15, G().day]); while (list().length > KEEP) { undress(list()[0]); list().shift(); } upload(); scatter(c.x, c.y + .6, c.z, 7, dark, 1); g.boom(c.x, c.y, c.z, 5.5, 190); g.burn2?.(c.x, c.y + .2, c.z); }); }
+  let cars2 = 0, hits = 0; function killCar(c) { if (c.dead) return; c.dead = 1; cars2++; g.later(.15 + R() * .5, () => { if (!g.active2()) return; list().push([+c.x.toFixed(1), +(c.y + .6).toFixed(1), +c.z.toFixed(1), 1.15, G().day]); while (list().length > KEEP) { undress(list()[0]); list().shift(); } upload(); scatter(c.x, c.y + .6, c.z, 7, dark, 1); g.boom(c.x, c.y, c.z, 5.5, 190); g.burn2?.(c.x, c.y + .2, c.z); }); }
   /** a bullet along this line: does it hit a parked car? */
   function shootCar(o, f, range, dmg) { for (let t = 2; t < Math.min(range, 90); t += 6) for (const c of carsNear(o.x + f.x * t, o.z + f.z * t, 6)) { const dx = c.x - o.x, dz = c.z - o.z, k = dx * f.x + dz * f.z, h = hyp(f.x, f.z) || 1, d = k / h; if (d < 1 || d > range) continue; if (hyp(o.x + f.x / h * d - c.x, o.z + f.z / h * d - c.z) > 1.5) continue; const y = o.y + f.y / h * d; if (y < c.y - .2 || y > c.y + 1.7) continue; if (app.solid?.(o.x + f.x / h * d * .5, o.z + f.z / h * d * .5, .1)) continue; const hp = (cars.get(c) ?? 340) - dmg; cars.set(c, hp); g.snd.play('hit_metal', { vol: .5, dist: d }); if (hp <= 120 && hp + dmg > 120) g.burn2?.(c.x, c.y + .7, c.z); if (hp <= 0) killCar(c); return true; } return false; }
   function undress(b) { for (const o of shown.get(b) || []) o.dispose(); shown.delete(b); }
@@ -47,5 +47,5 @@ export default function createBreak(L) {
   function clear() { for (const b of [...shown.keys()]) undress(b); for (const j of junk) j.o.removeFromParent(); for (const f of falls) f.m.removeFromParent(); junk.length = falls.length = 0; B.fill(0); }
   /** clans patch their walls after three days, and grown over places are forgotten */
   function day() { const q = list(), d = G().day; for (let i = q.length - 1; i >= 0; i--) if (L.fortNear?.(q[i][0], q[i][2], 3) && d - q[i][4] >= 3) { undress(q[i]); q.splice(i, 1); } }
-  return { boom, gone, holeAt, step, clear, day, shootCar, carsNear, list };
+  return { boom, gone, holeAt, step, clear, day, shootCar, carsNear, list, get cars() { return cars2; }, get hits() { return hits; } };
 }
