@@ -4,10 +4,11 @@ const P = s => new Path2D(s), TAU = 6.2832, clamp = (v, a, b) => v < a ? a : v >
 const GLYPH = {
   fort: P('M4 21V8h3v3h3V8h4v3h3V8h3v13h-6v-5h-4v5zM11 7V2l6 2-5 2v1z'), flag: P('M6 3h2v18H6zM9 4h10l-3 4 3 4H9z'), star: P('M12 2.500l2.900 6.200 6.600.8-4.900 4.600 1.300 6.700L12 17.500l-5.900 3.300 1.300-6.700L2.500 9.500l6.600-.8z'),
   ride: P('M5.500 12a4 4 0 1 0 .01 0zM18.500 12a4 4 0 1 0 .01 0zM8 7h4l2 3h3l1.500 2H12l-3-2-3 2zM14 5h4v2h-3z'), home: P('M12 3 2.500 11H5v9h5v-6h4v6h5v-9h2.500z'), man: P('M12 3a4 4 0 1 0 .01 0zM5 21c0-6 3-9 7-9s7 3 7 9z'), paw: P('M12 12c-3 0-6 3.500-5.500 6.500.4 2 3 2 5.500 2s5.100 0 5.500-2C18 15.500 15 12 12 12zM6 8a2 2.600 0 1 0 .01 0zM18 8a2 2.600 0 1 0 .01 0zM9.500 4a2 2.600 0 1 0 .01 0zM14.500 4a2 2.600 0 1 0 .01 0z'),
+  boat: P('M11 2v11H4L11 2zM13 5v8h6L13 5zM2.500 15h19l-3 5.500h-13z'), fish: P('M2 12c3-4.500 7-6 11-5l3-2.500v3.700c1.400.9 2.600 2 3.500 3.800-.9 1.800-2.100 2.900-3.500 3.800v3.700L13 17c-4 1-8-.5-11-5zM7 10.500a1 1 0 1 0 .01 0z'),
   goal: P('M12 2 22 12 12 22 2 12zM12 7.500 7.500 12l4.500 4.500 4.500-4.500z'), balloon: P('M12 2a7.500 7.500 0 0 0-3.500 14.200L9.500 19h5l1-2.800A7.500 7.500 0 0 0 12 2zM9.500 20h5v2.500h-5z'), heli: P('M3 4h18v2h-8v2c4 0 7 3 7 7h-8c-3 0-5-2-6-5l-4-1V6l2 1.500h6V6H3zM8 17h12v2H8z'), skull: P('M12 3c-5 0-8 3-8 7 0 3 1.500 4.500 3 5.500V20h10v-4.500c1.500-1 3-2.500 3-5.500 0-4-3-7-8-7zM8.500 9a1.800 1.800 0 1 1-.01 0zM15.500 9a1.800 1.800 0 1 1-.01 0z')
 };
-const ICON = { goal: 'goal', way: 'goal', fort: 'fort', site: 'flag', star: 'star', ride: 'ride', home: 'home', man: 'man', paw: 'paw', balloon: 'balloon', heli: 'heli', shade: 'skull' };
-const ORDER = { paw: 0, ride: 1, man: 2, balloon: 3, heli: 3, site: 4, star: 5, fort: 6, home: 7, shade: 8, way: 9, goal: 10 };
+const ICON = { goal: 'goal', way: 'goal', fort: 'fort', site: 'flag', star: 'star', ride: 'ride', home: 'home', man: 'man', paw: 'paw', balloon: 'balloon', heli: 'heli', shade: 'skull', boat: 'boat', fish: 'fish' };
+const ORDER = { paw: 0, ride: 1, boat: 1, fish: 2, man: 2, balloon: 3, heli: 3, site: 4, star: 5, fort: 6, home: 7, shade: 8, way: 9, goal: 10 };
 let hits = [];
 /** clan ground, drawn under the roads in map metres. lw(px) gives a line width */
 export function ground(c, areas, lw) {
@@ -18,7 +19,7 @@ export function ground(c, areas, lw) {
 export function paint(c, w, h, dpr, v, t, L, sel) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.lineJoin = 'round'; c.lineCap = 'round'; hits = []; const s = v.s, X = x => w / 2 + (x - v.x) * s, Y = z => h / 2 + (z - v.z) * s, far = s < .16, text = [];
   for (const m of [...L].sort((a, b) => (ORDER[a.k] || 0) - (ORDER[b.k] || 0))) {
-    let x = X(m.x), y = Y(m.z); const top = m.k === 'goal' || m.k === 'way' || m.k === 'home', pad = 22, off = x < -20 || y < -20 || x > w + 20 || y > h + 20; if (off && !top) continue; if (far && (m.k === 'paw' || m.k === 'ride')) continue; if (off) { x = clamp(x, pad, w - pad); y = clamp(y, pad, h - pad); }
+    let x = X(m.x), y = Y(m.z); const top = m.k === 'goal' || m.k === 'way' || m.k === 'home', pad = 22, off = x < -20 || y < -20 || x > w + 20 || y > h + 20; if (off && !top) continue; if (far && (m.k === 'paw' || m.k === 'ride' || m.k === 'boat')) continue; if (off) { x = clamp(x, pad, w - pad); y = clamp(y, pad, h - pad); }
     const on = sel === m, r = (m.k === 'fort' || m.k === 'goal' ? 14 : m.k === 'paw' ? 8 : 11.5) * (far ? .86 : 1) * (on ? 1.2 : 1), air = m.k === 'balloon' || m.k === 'heli', bob = air ? Math.sin(t * 1.6 + m.x) * 2.5 : 0;
     if (m.k === 'goal' || m.hot) { const q = (t * .8) % 1; c.beginPath(); c.arc(x, y, r + q * 20, 0, TAU); c.strokeStyle = m.hot ? '#d1261c' : m.c; c.globalAlpha = 1 - q; c.lineWidth = 3.5; c.stroke(); c.globalAlpha = 1; } else if (m.k === 'star') { const q = (t * .45 + m.x * .001 % 1 + 1) % 1; c.beginPath(); c.arc(x, y, r + q * 9, 0, TAU); c.strokeStyle = m.c; c.globalAlpha = .7 * (1 - q); c.lineWidth = 2; c.stroke(); c.globalAlpha = 1; }
     c.fillStyle = 'rgba(20,30,20,.28)'; c.beginPath(); c.ellipse(x + 1.5, y + r * .75 + 3, r * (air ? .7 : .95), r * .45, 0, 0, TAU); c.fill(); y += bob - (air ? 5 : 0);

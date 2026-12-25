@@ -55,7 +55,10 @@ void main(){ vec3 V=normalize(vFogW); float d=length(vFogW); vec2 p=vW.xz; float
  F=mix(F,.05+.62*smoothstep(.10,.34,F),.6); gl=mix(gl,1.9*smoothstep(.35,.9,gl),.75); vec3 c=mix(body,refl,F)+uSunE*gl*(FH+.03)*(1.-block*.9);
  #ifndef STREAM
  { // drawn ripples: short bright strokes that slide with the wind, and a soft line where the water meets the shore
-  float w1=texture2D(tNoise,vec2(p.x/7.4+p.y/31.,p.y/1.9)+uTime*vec2(.012,.045)).r, w2=texture2D(tNoise,p/27.-uTime*vec2(.004,.007)).g; float sk=smoothstep(.655,.70,w1*.78+w2*.30)*(1.-smoothstep(16.,85.,d))*smoothstep(.05,.5,dep); c+=(uAmb*.55+uSunE*.35)*.31831*sk*.30*vec3(.86,1.,1.05);
+  vec2 wq=p+(textureLod(tNoise,p/97.+uTime*.0013,3.).rg-.5)*15.; float wl=max(1.6,log2(1.+d/14.)), w3=textureLod(tNoise,p/131.+uTime*.0011,1.).b;
+  vec2 q1=vec2(wq.x*.83+wq.y*.55,wq.y*.83-wq.x*.55)/vec2(33.,6.1)+uTime*vec2(.003,.012), q2=vec2(wq.x*.97+wq.y*.24,wq.y*.97-wq.x*.24)/vec2(51.,8.3)-uTime*vec2(.002,.009);
+  float w1=textureLod(tNoise,q1,wl).r-textureLod(tNoise,q1,5.).r, w2=textureLod(tNoise,q2,wl).g-textureLod(tNoise,q2,5.).g, wv=max(w1,w2)+.10*(w3-.5);
+  float sk=smoothstep(.078,.105,wv)*(1.-smoothstep(26.,120.,d))*smoothstep(.05,.5,dep); c*=1.+.16*(w3-.5)+.35*clamp(wv,-.12,.10)*(1.-smoothstep(10.,60.,d)); c+=(uAmb*.55+uSunE*.35)*.31831*sk*.22*vec3(.86,1.,1.05);
   float sh=smoothstep(.16,.10,dep+.10*sin(uTime*.7+n3.r*14.)*n3.g)*smoothstep(.02,.05,dep); c=mix(c,(uAmb+uSunE*.6)*.31831*.8,sh*.55); }
  #endif
  float a=smoothstep(.0,.16,dep); a=mix(a,1.,F*a*.5); a*=mix(.62,1.,k); 
