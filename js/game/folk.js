@@ -2,7 +2,7 @@
 // createFolk(L) -> folk. L = what life.js shares: graphics, people, solids, the game link g.
 import { ITEMS, WEAPONS } from './data.js';
 import { FACTIONS, REWARD, RIDES } from './people_data.js';
-import { MATE, RAE, RAE_OLD, MATE_TALK, BARKS, HOOD, SCENES } from './story.js';
+import { MATE, RAE, RAE_OLD, LOOKS, MATE_TALK, BARKS, HOOD, SCENES } from './story.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; }, hyp = Math.hypot, R = Math.random, pick = a => a[R() * a.length | 0];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (h, to, m) => h + clamp(wrap(to - h), -m, m), to = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z)), dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const HANDS = new Set(['fists']);
@@ -14,7 +14,9 @@ export default function createFolk(L) {
   // ------------------------------------------------------------------ the partner
   const D = () => G()?.mate, name = () => D()?.name || MATE.name, named = s => s.replaceAll('{name}', name());
   const fresh = o => ({ in: 0, st: 'wait', name: MATE.name, look: { ...RAE }, gun: 'revolver', melee: 'bat', bike: 'black', hp: MATE.hp, bond: 0, mode: 'follow', ...o });
-  const lookOf = d => ({ fem: true, ...d.look, head: !d.look.head || d.look.head === 'rae' ? 'rae2' : d.look.head, scale: +(d.look.scale || .955), girth: +(d.look.girth || 0), extra: d.look.extra || null });
+  // at the lake she can change into a bikini: d.lake 1 = whenever you are by the water, 0 = never, not set = nobody asked her yet. d.wet = she has it on now
+  const SUIT = d => { const c = d.look.swim || LOOKS.swim[0]; return { top: 'bikini_rae', bot: 'bikini_rae', shoe: 'bare', extra: '', topColor: c, botColor: c }; };
+  const lookOf = d => ({ fem: true, ...d.look, ...(d.wet ? SUIT(d) : 0), head: !d.look.head || d.look.head === 'rae' ? 'rae2' : d.look.head, scale: +(d.look.scale || .955), girth: +(d.look.girth || 0), extra: !d.wet && d.look.extra || null });
   const near = (r = 14) => !!m && m.st !== 'down' && !D()?.sick && !!D()?.in && m.inn === !!inside() && hyp(m.x - S.x, m.z - S.z) < r;
   const level = () => { const b = D()?.bond || 0; return b >= 60 ? 2 : b >= 25 ? 1 : 0; };
   function bond(n) { const d = D(); if (!d?.in) return; const a = level(); d.bond = clamp((d.bond || 0) + n, 0, 100); if (level() > a) g.hud.toast(level() === 1 ? `You and ${name()} are friends now. She hits harder next to you.` : `${name()} would walk into fire for you. Once a day she will drag you back from the edge.`); }
@@ -23,6 +25,16 @@ export default function createFolk(L) {
   function hold(k) { if (m && m.held !== k) { m.held = k; P().hold(m.id, k || null); } }
   function gone() { if (m) { P()?.remove(m.id); m = null; } unbike(); }
   function relook() { if (!m) return; const p = P(); p.remove(m.id); m.id = p.spawn({ seed: 5, role: 'partner', look: lookOf(D()) }); m.held = undefined; hold(D().gun); }
+  let lakeT = 0, lakeN = 0;
+  const byLake = () => !!m && !m.inn && ctx.season !== 'winter' && !!L.boats?.byLake(m.x, m.z, 32);
+  const seen = () => { const c = ctx.camera, e = c.matrixWorld.elements, x = m.x - c.position.x, z = m.z - c.position.z, d = hyp(x, z) || 1; return d < 60 && -(e[8] * x + e[10] * z) / (hyp(e[8], e[10]) || 1) / d > .5; };
+  /** v 1 = bikini at the lake from now on, 0 = her own clothes there too. quiet = picked in her tab, so nobody says a word */
+  function lakeFit(v, quiet) { const d = D(); if (!d) return; d.lake = v ? 1 : 0; const on = v && (quiet || byLake()) ? 1 : 0; if (!!d.wet !== !!on) { d.wet = on; relook(); } lakeN = 0; if (!quiet) { barkT = 0; bark(v ? 'suit' : 'dress', 1); g.hud.refresh(); } g.save(true); }
+  function lakeLook(dt, d) { // she changes when you look away, or after a while
+    if ((lakeT -= dt) > 0) return; lakeT = .5; const by = d.in && d.mode !== 'home' && byLake(); if (by && d.lake == null && !d.lakeAsk && d.look.top !== 'bikini_rae' && !m.foe && near(10)) { d.lakeAsk = 1; barkT = 0; bark('lake', 1); }
+    const want = by && d.lake === 1; if (!!d.wet === !!want || m.foe) { lakeN = 0; return; } lakeN += .5; if (seen() && lakeN < (want ? 4 : 9)) return; d.wet = want ? 1 : 0; lakeN = 0; relook(); if (want && R() < .5) bark('suit');
+  }
+  const lakeActs = () => { const d = D(); return d?.in && d.lake == null && d.look.top !== 'bikini_rae' && !m?.foe && m?.st !== 'down' && near(9) && byLake() ? [{ t: `${name()}: bikini on`, f: () => lakeFit(1) }] : []; };
   function hurtMate(n, by) { const d = D(); if (!m || m.st === 'down' || !d) return; d.hp -= n * .8; m.hit = .25; P().hitFlash(m.id); if (by && by !== 'me') m.foe = by; if (bike?.on && by === 'me') getOff(); if (d.hp <= 0) { d.hp = 0; m.st = 'down'; m.t = 60; m.foe = null; g.say(m, 'hurt'); if (d.in) { g.hud.toast(`${name()} is down. Get to her.`); bark('down', 1); } } else if (R() < .3) g.say(m, 'hurt', .7); }
   function raise(k) { const d = D(); d.hp = MATE.hp * k; m.st = d.in ? 'follow' : 'wait'; relook(); bark('up', 1); }
   /** she goes down and stays down until somebody brings the cure */
@@ -55,6 +67,8 @@ export default function createFolk(L) {
     // in and out of buildings with you
     if (!!inside() !== m.inn) { if (inside() && d.in && !home && !stay) { getOff(); const e = inside().I.entry; m.inn = true; m.x = e.x; m.z = e.z; m.y = inside().I.floor(e.x, e.z); m.foe = null; if (R() < .3) bark('in'); } else if (inside()) { P().set(m.id, m.x, m.y - 60, m.z, m.h, 'idle', 0); return; } else { m.inn = false; const q = spotNear(S.x, S.z, 1.2, 2.6) || [S.x, S.z]; m.x = q[0]; m.z = q[1]; m.y = T.floor(m.x, m.z); m.foe = null; } }
     d.hp = Math.min(MATE.hp, d.hp + dt * (base && !inside() && hyp(base.x - m.x, base.z - m.z) < 25 ? 2.4 : .9)); const follow = d.in && !home && !stay;
+    lakeLook(dt, d);
+    if (me?.boat && follow && !m.inn) return L.boats.mate(m, dt, d);
     if (me && follow && !m.inn) { if (ride(dt, me)) return; } else if (bike?.on) getOff();
     if (follow && !m.inn && L.moves?.mate(m, dt, pd, () => hold(d.gun))) return;
     if (follow && !m.inn && pd > 42) { const q = spotNear(S.x, S.z, 9, 14); if (q) { m.x = q[0]; m.z = q[1]; m.y = T.floor(m.x, m.z); m.foe = null; m.stuck = 0; } }
@@ -72,6 +86,7 @@ export default function createFolk(L) {
     else if (!f || pd > 13) { const mv = hyp(W.vx, W.vz), h = mv > .5 ? Math.atan2(W.vx, -W.vz) : m.lh ?? S.heading; m.lh = h; const s = Math.sin(h), c = -Math.cos(h), [a, b] = m.inn ? [-.7, .9] : g.aim ? [-1.5, .1] : [-1.35, .5]; tx = S.x - s * b - c * a; tz = S.z - c * b + s * a; const e = hyp(tx - m.x, tz - m.z); stop = m.still > .4 ? 1.7 : .45; sp = clamp(e * 1.25 + S.speed * .85, .9, m.inn ? 3 : 7); if (e < 2 && S.speed < 1) sp = 1.4; if (pd > 13) face = null; }
     if (tx != null) { const dx = tx - m.x, dz = tz - m.z, e = hyp(dx, dz); if (e > stop) { m.still = 0; if (m.bt > 0 && (m.bt -= dt) <= 0) m.bend = 0; const a = Math.atan2(dx, -dz) + m.bend, s = Math.sin(a), c = -Math.cos(a), k = Math.min(sp, e * 3) * dt; if (sol(m.x + s * .55, m.z + c * .55, .24)) { let ok = false; for (const q of [.6, -.6, 1.2, -1.2, 1.9, -1.9]) { const hh = Math.atan2(dx, -dz) + q; if (!sol(m.x + Math.sin(hh) * .55, m.z - Math.cos(hh) * .55, .24)) { m.bend = q; m.bt = .45 + R() * .4; ok = true; break; } } m.stuck += dt * (ok ? 1 : 4); } else { m.x += s * k; m.z += c * k; m.stuck = Math.max(0, m.stuck - dt * .5); if (face == null) m.h = turn(m.h, a, 9 * dt); if (an === 'idle' || an === 'aim') { const v = k / Math.max(dt, .001); if (an === 'idle') { an = v > 5.2 ? 'sprint' : v > 2.5 ? 'run' : 'walk'; rate = v; } } } if (follow && m.stuck > 3.5 && pd > 3) { m.stuck = 0; const q = m.inn ? [inside().I.entry.x, inside().I.entry.z] : spotNear(S.x, S.z, 3, 7); if (q) { m.x = q[0]; m.z = q[1]; } } } else { m.still += dt; if (!f && pd < 6 && face == null) face = to(m, S); } }
     if (face != null) m.h = turn(m.h, face, 9 * dt); if (m.hit > 0 && an !== 'shoot' && an !== 'melee') an = 'hit'; if (!f && m.held !== d.gun && !(m.melee > 0)) hold(d.gun); if (m.talkT > clock && an === 'idle') an = 'talk';
+    const wl = m.inn ? null : L.moves.lake?.(m.x, m.z, 2.4); if (wl != null) { const go = an === 'walk' || an === 'run' || an === 'sprint'; m.y = damp(m.y, wl - (go ? 1.2 : 1.36) + Math.sin(clock * 1.8) * .03, 6, dt); P().set(m.id, m.x, m.y, m.z, m.h, go ? 'swim' : 'tread', go ? clamp(rate, .8, 3) : 1); return; } // on her front while she moves, head out while she waits
     const y = m.inn ? inside().I.floor(m.x, m.z) : T.floor(m.x, m.z); if (y != null) m.y = Math.abs(y - m.y) > 1.6 ? y : damp(m.y, y, 12, dt); P().set(m.id, m.x, m.y, m.z, m.h, an, rate, o);
     if (d.in && G().hp < 30 && near()) bark('low');
   }
@@ -81,7 +96,7 @@ export default function createFolk(L) {
   function talkMate() {
     const d = D(), q = G(), O = []; m.talkT = clock + 5; if (!d.in) return meet(); const L0 = MATE_TALK[level()], i = (d.li = ((d.li ?? -1) + 1) % L0.length); const gift = GIFTS.find(k => q.bag[k] > 0);
     if (gift && d.gave !== q.day) O.push({ t: `Give her ${ITEMS[gift].n.toLowerCase()}`, f: () => { g.take({ [gift]: 1 }); d.gave = q.day; bond(8); line(pick(['For me? You are going soft on me.', 'You remembered. Come here, you.', 'Now I have to find you something. Annoying.'])); } });
-    O.push({ t: 'Change her look and weapon', f: () => g.hud.open('mate') }); if (q.base) O.push(d.mode === 'home' ? { t: 'Ride with me', f: () => { mode('follow'); } } : { t: 'Guard the base', f: () => mode('home') }); O.push(d.mode === 'stay' ? { t: 'Come with me', f: () => mode('follow') } : { t: 'Wait here', f: () => mode('stay') }); O.push(d.calm ? { t: 'Shoot when you like', f: () => { d.calm = 0; } } : { t: 'Stay quiet, hold your fire', f: () => { d.calm = 1; } });
+    if (byLake() && (d.wet || d.look.top !== 'bikini_rae')) O.push(d.wet ? { t: 'Get dressed again', f: () => lakeFit(0) } : { t: 'Put your bikini on', f: () => lakeFit(1) }); O.push({ t: 'Change her look and weapon', f: () => g.hud.open('mate') }); if (q.base) O.push(d.mode === 'home' ? { t: 'Ride with me', f: () => { mode('follow'); } } : { t: 'Guard the base', f: () => mode('home') }); O.push(d.mode === 'stay' ? { t: 'Come with me', f: () => mode('follow') } : { t: 'Wait here', f: () => mode('stay') }); O.push(d.calm ? { t: 'Shoot when you like', f: () => { d.calm = 0; } } : { t: 'Stay quiet, hold your fire', f: () => { d.calm = 1; } });
     g.hud.talk({ name: name(), sub: ['You just met', 'Friend', 'Family'][level()], text: L0[i], opts: O });
   }
   const line = t => g.hud.talk({ name: name(), sub: 'Your partner', text: t, opts: [] });
@@ -166,12 +181,12 @@ export default function createFolk(L) {
   let slow = 0; const calm = () => !g.moving && !g.dead && !g.zs.some(z => z.st === 'chase' && !!z.inn === !!inside() && hyp(z.x - S.x, z.z - S.z) < 14);
   function update(dt) { clock += dt; dress = null; if ((slow -= dt) <= 0) { slow = .5; syncWait(); syncHood(); syncCamp(); if (g.stepId() === 'dose' && !G().spot && clock > asked && !queue.length) choose(); if (queue.length && calm() && !g.hud.isOpen) queue.shift()(); } step(dt); }
   function actions() {
-    const A = []; if (m && !L.riding() && m.inn === !!inside()) { const e = hyp(m.x - S.x, m.z - S.z), d = D(); if (d.sick) return A; if (e < 2.6 && m.st === 'down') A.push({ t: d.in ? `Help ${name()} up` : 'Help her up', f: () => { const b = G().bag.bandage; if (b) g.take({ bandage: 1 }); raise(b ? .8 : .45); bond(5); g.snd.play('bandage'); g.hud.refresh(); }, main: 1 }); else if (e < (d.in ? 1.9 : 3) && !m.foe && S.speed < 1.5) { if (!d.in) { if (!g.zs.some(z => z.st !== 'dead' && hyp(z.x - m.x, z.z - m.z) < 12)) A.push({ t: 'Talk to her', f: talkMate, main: 1 }); } else if (S.speed < .3 && Math.abs(wrap(to(S, m) - S.heading)) < .7) A.push({ t: `Talk to ${name()}`, f: talkMate }); } } return A;
+    const A = []; if (m && !L.riding() && m.inn === !!inside()) { const e = hyp(m.x - S.x, m.z - S.z), d = D(); if (d.sick) return A; if (e < 2.6 && m.st === 'down') A.push({ t: d.in ? `Help ${name()} up` : 'Help her up', f: () => { const b = G().bag.bandage; if (b) g.take({ bandage: 1 }); raise(b ? .8 : .45); bond(5); g.snd.play('bandage'); g.hud.refresh(); }, main: 1 }); else if (e < (d.in ? 1.9 : 3) && !m.foe && S.speed < 1.5) { if (!d.in) { if (!g.zs.some(z => z.st !== 'dead' && hyp(z.x - m.x, z.z - m.z) < 12)) A.push({ t: 'Talk to her', f: talkMate, main: 1 }); } else if (S.speed < .3 && Math.abs(wrap(to(S, m) - S.heading)) < .7) A.push({ t: `Talk to ${name()}`, f: talkMate }); } } if (!L.riding()) A.push(...lakeActs()); return A;
   }
   function clear() { gone(); camp?.o?.dispose(); camp = null; queue.length = 0; dress = null; asked = 0; }
   function marks() { const q = G(), O = [], d = D(); if (d && !d.in) O.push({ x: d.x, z: d.z, t: 'Someone shouting', c: '#d1261c', k: 'man', hot: 1 }); else if (d && d.mode !== 'follow') O.push({ x: d.mode === 'home' && q.base ? q.base.x : d.x, z: d.mode === 'home' && q.base ? q.base.z : d.z, t: name(), c: '#c2447c', k: 'man' }); for (const [k, h] of nbs()) if (h.met) O.push({ x: h.x, z: h.z, t: HOOD[k].n, c: h.m <= -45 ? '#d1261c' : '#3f9142', k: 'man' }); return O; }
   function giveGun(id) { const d = D(), q = G(), w = q.wp.find(w => w.id === id); if (!w || !d) return; const gun = WEAPONS[id].t === 'gun', k = gun ? 'gun' : 'melee', old = d[k]; q.wp.splice(q.wp.indexOf(w), 1); if (q.gun === id) q.gun = q.wp.find(w => WEAPONS[w.id].t === 'gun')?.id || null; if (q.melee === id) q.melee = q.wp.find(w => WEAPONS[w.id].t === 'melee')?.id || null; if (g.eq === id) g.equip((gun ? q.gun : q.melee) || q.melee || q.gun); if (old && old !== id && !q.wp.some(w => w.id === old)) { q.wp.push({ id: old, dur: WEAPONS[old].dur || 0 }); q.mag[old] ??= 0; if (WEAPONS[old].t === 'gun') q.gun ||= old; else q.melee ||= old; } d[k] = id; if (m) { m.mag = Math.min(30, WEAPONS[d.gun].mag); hold(d.gun); } g.snd.play('pickup_weapon'); }
   /** nobody left on the street to meet */
   const empty = () => !!hood() && !nbs().length;
-  return { empty, update, step, actions, clear, marks, hostile, hoodHurt, talkHood, talkMate, talkDanny, bossOpts, hurtMate, rescue, fall, heal, dressCam, dressStep, sceneCam, relook, giveGun, mode, near, bond, level, feel, like, mood, nbs, day, on, boat, HOOD, settle, syncHood, campSpot, get mate() { return m; }, get name() { return name(); }, hoodHelp: () => nbs().filter(([, h]) => h.help).map(([k]) => k), giver: j => j.nb ? { n: HOOD[j.nb].n, x: hood()?.[j.nb]?.x ?? j.x, z: hood()?.[j.nb]?.z ?? j.z } : FACTIONS[j.fac] };
+  return { empty, update, step, actions, clear, marks, hostile, hoodHurt, talkHood, talkMate, talkDanny, bossOpts, hurtMate, rescue, fall, heal, dressCam, dressStep, sceneCam, relook, lakeFit, lakeActs, giveGun, mode, near, bond, level, feel, like, mood, nbs, day, on, boat, HOOD, settle, syncHood, campSpot, get mate() { return m; }, get name() { return name(); }, hoodHelp: () => nbs().filter(([, h]) => h.help).map(([k]) => k), giver: j => j.nb ? { n: HOOD[j.nb].n, x: hood()?.[j.nb]?.x ?? j.x, z: hood()?.[j.nb]?.z ?? j.z } : FACTIONS[j.fac] };
 }

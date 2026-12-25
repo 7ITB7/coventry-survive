@@ -2,6 +2,7 @@
 export const RIDES = {
   quad: { n: 'Quad', road: 20, off: 14, acc: 7.5, L: 1.32, steer: .6, grip: 7.6, r: .72, sips: 210 },
   dirt: { n: 'Dirt bike', road: 27, off: 17, acc: 10, L: 1.42, steer: .66, grip: 8.6, r: .5, sips: 170 },
+  row: { n: 'Rowboat', water: 1 }, motor: { n: 'Motorboat', water: 1 }, jet: { n: 'Jet ski', water: 1 }, swan: { n: 'Swan boat', water: 1 }, // the numbers are in boats.js
   heli: { n: 'Helicopter', road: 46, off: 46, acc: 9, L: 3, steer: .6, grip: 8, r: 1.6, sips: 520 }, balloon: { n: 'Hot air balloon', road: 9, off: 9, acc: 2, L: 3, steer: .4, grip: 4, r: 1, sips: 900 }
 };
 export const LIVERY = ['red', 'green', 'blue', 'orange', 'yellow', 'black', 'white', 'tan'];
