@@ -206,71 +206,98 @@ export default async function create(ctx) {
 
   function parse(tile) { if (tile.user.prp) return tile.user.prp; const s = tile.sec?.PRP; if (!s) return null; try { return tile.user.prp = JSON.parse(new TextDecoder().decode(new Uint8Array(s.buf, s.off, s.len))) } catch (e) { console.warn('PRP', tile.i, tile.j, e.message); return null } }
 
+  const blank = (m, r) => { if (!m || !r || r[1] <= r[0]) return; const ix = m.geometry.index; if (!ix.cb) { ix.cb = 1; ix.onUploadCallback = function () { this.clearUpdateRanges() } } ix.array.fill(0, r[0], r[1]); ix.addUpdateRange(r[0], r[1] - r[0]); ix.needsUpdate = true }
+
   const api = {
     batch: bm, items,
     async addTile(tile) {
-      const D = parse(tile); if (!D) return; const { cx, cz } = tile, list = [], o = { list, meshes: [], far: [] }; live.set(tile, o)
-      const lin = new B(), sf = new Signs(atlas), w = new Wires(), glow = []; const hgt = (x, z, y) => (ctx.exact && !ctx.exact(x + cx, z + cz) ? null : ctx.height?.(x + cx, z + cz)) ?? y
+      const D = parse(tile); if (!D) { live.set(tile, { list: [], meshes: [], far: [], br: [], wr: [], ok: true }); return } const { cx, cz } = tile, list = [], o = { list, meshes: [], far: [], br: [], wr: [], ok: false }; live.set(tile, o)
+      const lin = new B(), sf = new Signs(atlas), w = new Wires(), glow = []
+      // everything that can be broken, with the slices of the merged meshes that belong to it
+      const at0 = () => [lin.i.length, sf.i.length, w.i.length], thing = (k, x, z, y, a, h, m, it, e) => { const b = { k, x: x + cx, z: z + cz, y, a, h, it: (it || []).filter(Boolean), ...e }; if (m) { b.l = [m[0], lin.i.length]; b.s = [m[1], sf.i.length]; b.w = [m[2], w.i.length] } o.br.push(b); return b }
+      const seg = (k, h) => (i0, p, q) => thing(k, (p[0] + q[0]) / 2, (p[2] + q[2]) / 2, (p[1] + q[1]) / 2, Math.atan2(q[0] - p[0], -(q[2] - p[2])), h, [i0, sf.i.length, w.i.length], null, { x0: p[0] + cx, z0: p[2] + cz, x1: q[0] + cx, z1: q[2] + cz })
+       const hgt = (x, z, y) => (ctx.exact && !ctx.exact(x + cx, z + cz) ? null : ctx.height?.(x + cx, z + cz)) ?? y
       // poles
-      const ph = [], conn = new Map(), key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2)
-      for (const q of D.wires || []) if (q[6] === 0) for (const [x, z, X, Z] of [[q[0], q[1], q[3], q[4]], [q[3], q[4], q[0], q[1]]]) { const k = key(x, z), l = Math.hypot(X - x, Z - z) || 1, c = conn.get(k) || [0, 0, 0]; c[0] += (X - x) / l; c[1] += (Z - z) / l; c[2]++; conn.set(k, c) }
+      let hyds = null; const ph = [], conn = new Map(), key = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2)
+      for (const q of D.wires || []) if (q[6] === 0) for (const [x, z, X, Z] of [[q[0], q[1], q[3], q[4]], [q[3], q[4], q[0], q[1]]]) { const k = key(x, z), l = Math.hypot(X - x, Z - z) || 1, c = conn.get(k) || [0, 0, 0, (X - x) / l, (Z - z) / l]; c[0] += (X - x) / l; c[1] += (Z - z) / l; c[2]++; conn.set(k, c) }
       const is3 = (x, z) => { const r = nearRank(x + cx, z + cz); return r ? MAJ.has(r.cls) && r.cls !== 'tertiary' || r.cls === 'tertiary' && h1(ctx.roads.name[r.h.seg] * 31 + 7) < .5 : false }
       for (const q of D.poles || []) {
         const [x, z, y, h, ty, a] = q, r = h1(Math.round(x * 7) ^ Math.round(z * 13) << 8 ^ tile.i << 16)
-        if (ty === 1) { put(list, 'tower', x + cx, y - .3, z + cz, a, { sy: h / 30, sx: Math.min(1.15, h / 28), sz: Math.min(1.15, h / 28) }); continue }
-        if (ty === 2) { put(list, 'hframe', x + cx, y - .3, z + cz, a, { sy: h / 20 }); continue }
+        if (ty === 1) { thing('tower', x, z, y - .3, a, h, null, [put(list, 'tower', x + cx, y - .3, z + cz, a, { sy: h / 30, sx: Math.min(1.15, h / 28), sz: Math.min(1.15, h / 28) })], { key: key(x, z) }); continue }
+        if (ty === 2) { thing('hframe', x, z, y - .3, a, h, null, [put(list, 'hframe', x + cx, y - .3, z + cz, a, { sy: h / 20 })], { key: key(x, z) }); continue }
         const p3 = is3(x, z) ? 1 : 0, tr = r < .2 ? 1 : 0; const c = conn.get(key(x, z)), pull = c ? Math.hypot(c[0], c[1]) : 0, lean = .006 + .010 * h1(r * 1e6 | 0)
-        put(list, 'pole' + p3 + tr, x + cx, y + h, z + cz, a, { tx: (r - .5) * 2 * lean, tz: (h1(r * 7e5 | 0) - .5) * 2 * lean })
+        const m0 = at0(), pit = put(list, 'pole' + p3 + tr, x + cx, y + h, z + cz, a, { tx: (r - .5) * 2 * lean, tz: (h1(r * 7e5 | 0) - .5) * 2 * lean })
         if (c && pull > .45 && pull < 1.8 && c[2] < 4) { // guy wire opposite to the pull of the conductors
           const dx = -c[0] / pull, dz = -c[1] / pull, k = h * .42, X = x + dx * k, Z = z + dz * k, rd = nearRank(X + cx, Z + cz, 12)
           if (!rd || rd.h.d > Math.max(rd.h.hwL, rd.h.hwR) + .8) { const Y = hgt(X, Z, y); w.span(x, y + h - .9, z, X, Y, Z, 0, .006, 1); lin.at(0, 0, 0); const f = 2.1 / Math.hypot(k, y + h - .9 - Y); lin.tube([X, Y, Z], [X + (x - X) * f, Y + (y + h - .9 - Y) * f, Z + (z - Z) * f], .028, .028, 5, C.ylw, T.paint) }
         }
+        thing('pole', x, z, y, a, h, m0, [pit], { key: key(x, z), tr })
+        // the village has hydrants beside some of the Main Street poles
+        if (c && x + cx > 2450 && x + cx < 3480 && z + cz > 660 && z + cz < 1200 && h1(r * 9e5 | 0) < .42 && MAJ.has(nearRank(x + cx, z + cz)?.cls)) { const X = x + c[3] * 1.9, Z = z + c[4] * 1.9; if (Math.abs(hgt(X + 1, Z, y) - hgt(X - 1, Z, y)) + Math.abs(hgt(X, Z + 1, y) - hgt(X, Z - 1, y)) < .55) (hyds ||= []).push([X, Z, hgt(X, Z, y)]) }
       }
       // wires
       for (const [x1, z1, y1, x2, z2, y2, k] of D.wires || []) {
-        const L = Math.hypot(x2 - x1, z2 - z1); if (L < 1) continue; const sag = k === 4 ? L * L / 5200 : k === 5 ? L * L / 7000 : k === 3 ? L * .025 : k === 2 ? L * L / 2100 + .1 : L * L / 2700
+        const L = Math.hypot(x2 - x1, z2 - z1); if (L < 1) continue; const wi = w.i.length; const sag = k === 4 ? L * L / 5200 : k === 5 ? L * L / 7000 : k === 3 ? L * .025 : k === 2 ? L * L / 2100 + .1 : L * L / 2700
         const nx = -(z2 - z1) / L, nz = (x2 - x1) / L
         if (k === 0) { const a = is3(x1, z1), b = is3(x2, z2); if (a || b) { for (const s of [-1.08, .34, 1.08]) { const A = a ? s : 0, B_ = b ? s : 0; w.span(x1 + nx * A, y1 + (a ? .03 : .55), z1 + nz * A, x2 + nx * B_, y2 + (b ? .03 : .55), z2 + nz * B_, sag, .0065) } } else w.span(x1, y1 + .55, z1, x2, y2 + .55, z2, sag, .0065) }
         else if (k === 2) { const s = .17; w.span(x1, y1, z1, x2, y2, z2, sag, .024); w.span(x1, y1 - .32, z1, x2, y2 - .32, z2, sag * 1.12, .017) }
         else w.span(x1, y1, z1, x2, y2, z2, sag, k === 4 ? .016 : k === 5 ? .007 : k === 3 ? .013 : .009)
+        o.wr.push([key(x1, z1), key(x2, z2), wi, w.i.length])
       }
       if (ctx.idle) await ctx.idle(); if (!live.has(tile)) return
       // signs
-      for (const s of D.signs || []) sign(s, lin, sf, list, cx, cz, hgt, w)
+      for (const s of D.signs || []) { const m = at0(), n0 = list.length; sign(s, lin, sf, list, cx, cz, hgt, w); if (lin.i.length > m[0] || list.length > n0) thing(s.t === 'signal' ? 'signal' : 'sign', s.x, s.z, hgt(s.x, s.z, s.y), s.a, s.t === 'signal' ? 6 : 2.9, m, list.slice(n0)) }
       // mailboxes
       const offBulb = (q) => { for (const b of ctx.roads?.bulbs || []) { if (b.pave) continue; const dx = q[0] + cx - b.x, dz = q[1] + cz - b.z, d = Math.hypot(dx, dz) || 1; if (d < b.r + .7) { q = q.slice(); q[0] = b.x + dx / d * (b.r + .8) - cx; q[1] = b.z + dz / d * (b.r + .8) - cz; q[2] = hgt(q[0], q[1], q[2]); q[3] = Math.atan2(-dx, dz); return q } } return q }
       ;(D.mail || []).map(offBulb).forEach(([x, z, y, a, num]) => {
         const r = h1(Math.round(x * 50) ^ Math.round(z * 50) << 10), v = r < .34 ? 0 : r < .5 ? 1 : r < .62 ? 2 : r < .74 ? 3 : r < .82 ? 4 : r < .86 ? 5 : 6, da = (h1(r * 1e7 | 0) - .5) * .16
-        put(list, 'mail' + v, x + cx, y, z + cz, a + da, { tz: (h1(r * 3e7 | 0) - .5) * .06 }); if (!num) return
+        const m0 = at0(), mit = put(list, 'mail' + v, x + cx, y, z + cz, a + da, { tz: (h1(r * 3e7 | 0) - .5) * .06 }), done = () => { thing('mail', x, z, y, a + da, 1.35, m0, [mit]) }; if (!num) return done()
         const n = String(num).toUpperCase().replace(/[^0-9A-HJ-]/g, '').slice(0, 5), dark = v === 2 || v === 3, W = .036 * n.length, bw = v === 5 ? .12 + .088 : .088
         for (const sd of [-1, 1]) for (let i = 0; i < n.length; i++) { const f = -.10 + sd * (i - (n.length - 1) / 2) * .037; sf.face('g' + n[i], x, y + 1.05 + .075, z, a + da, sd * bw, f, a + da + sd * Math.PI / 2, dark ? SG.blk : [.8, .8, .78], dark ? [.62, .62, .6] : [.018, .018, .02], .036, .058) }
+        done()
       })
-      for (const [x, z, y] of D.hyd || []) put(list, 'hyd', x + cx, y, z + cz, 0)
-      for (const [x, z, y, a, k] of D.lamps || []) { if (k) put(list, 'post', x + cx, y, z + cz, a); else put(list, 'arm', x + cx, y + 7.9, z + cz, a); const d = k ? .3 : 2.4; glow.push(x + Math.sin(a) * d, y, z - Math.cos(a) * d, k ? 6 : 11) }
+      for (const [x, z, y] of [...D.hyd || [], ...hyds || []]) thing('hyd', x, z, y, 0, .8, null, [put(list, 'hyd', x + cx, y, z + cz, 0)])
+      for (const [x, z, y, a, k] of D.lamps || []) { thing(k ? 'lamp' : 'arm', x, z, y, a, k ? 4.3 : 8.4, null, [k ? put(list, 'post', x + cx, y, z + cz, a) : put(list, 'arm', x + cx, y + 7.9, z + cz, a)], { glow: glow.length / 4 }); const d = k ? .3 : 2.4; glow.push(x + Math.sin(a) * d, y, z - Math.cos(a) * d, k ? 6 : 11) }
       for (const c of D.cars || []) {
         const [x, z, y, a, L] = c, r = h1(Math.round(x * 20) ^ Math.round(z * 20) << 12 ^ tile.j << 5), r2 = h1(r * 1e8 | 0); const k = c[5] && CAR[c[5]] ? c[5] : L > 5.35 ? 'pickup' : L > 4.9 ? (r < .45 ? 'pickup' : r < .8 ? 'suv' : 'sedan') : L > 4.4 ? (r < .55 ? 'suv' : 'sedan') : r < .5 ? 'hatch' : 'suv'
-        let s = r2 * 100, pc = PAINT[0]; for (const p of PAINT) { if ((s -= p[3]) < 0) { pc = p; break } } const ca = Math.cos(a), sa = Math.sin(a), hf = (f, r) => hgt(x + sa * f + ca * r, z - ca * f + sa * r, y), tl = (t) => Math.atan(Math.max(-.2, Math.min(.2, t || 0))), cy = (hf(1.4, 0) + hf(-1.4, 0)) / 2 + .015, sc = Math.min(1.06, Math.max(.92, (L || CAR[k].L) / CAR[k].L)); (tile.user.cars ||= []).push({ x: x + cx, y: cy, z: z + cz, a, k }); put(list, 'car_' + k, x + cx, cy, z + cz, a, { tx: tl((hf(1.4, 0) - hf(-1.4, 0)) / 2.8), tz: tl((hf(0, .8) - hf(0, -.8)) / 1.6), sz: sc, sx: .5 + sc * .5, sy: .6 + sc * .4, col: pc.slice(0, 3) })
+        let s = r2 * 100, pc = PAINT[0]; for (const p of PAINT) { if ((s -= p[3]) < 0) { pc = p; break } } const ca = Math.cos(a), sa = Math.sin(a), hf = (f, r) => hgt(x + sa * f + ca * r, z - ca * f + sa * r, y), tl = (t) => Math.atan(Math.max(-.2, Math.min(.2, t || 0))), cy = (hf(1.4, 0) + hf(-1.4, 0)) / 2 + .015, sc = Math.min(1.06, Math.max(.92, (L || CAR[k].L) / CAR[k].L)); const cit = put(list, 'car_' + k, x + cx, cy, z + cz, a, { tx: tl((hf(1.4, 0) - hf(-1.4, 0)) / 2.8), tz: tl((hf(0, .8) - hf(0, -.8)) / 1.6), sz: sc, sx: .5 + sc * .5, sy: .6 + sc * .4, col: pc.slice(0, 3) }); (tile.user.cars ||= []).push({ x: x + cx, y: cy, z: z + cz, a, k, it: cit, col: pc })
       }
       tile.user.barr = { rail: D.rail || [], fence: D.fence || [] } // moves.js vaults these
-      for (const r of D.rail || []) rail(lin, r, tile, hgt)
-      for (const f of D.fence || []) fence(lin, f, hgt)
-      for (const [x, z, y, a, W] of D.gate || []) { lin.at(x, y, z, a); const h = W / 2 + .3; for (const s of [-1, 1]) lin.tube([s * h, -.2, 0], [s * h, 1.25, 0], .07, .07, 7, C.grn, T.paint, 2); for (const Y of [.5, 1.05]) lin.tube([-h, Y, 0], [h, Y, 0], .035, .035, 6, C.ylw, T.paint) }
-      for (const [x, z, y, a] of D.bench || []) { lin.at(x, y, z, a); for (const k of [-.14, 0, .14]) lin.box(0, .45, k, 1.6, .035, .11, C.wood2, T.wood); for (const k of [.62, .8]) lin.box(0, k, .24, 1.6, .11, .03, C.wood2, T.wood); for (const s of [-.65, .65]) { lin.box(s, .22, 0, .06, .44, .38, C.blk, T.paint); lin.box(s, .62, .26, .06, .5, .03, C.blk, T.paint) } }
+      for (const r of D.rail || []) rail(lin, r, tile, hgt, seg('rail', .8))
+      for (const f of D.fence || []) fence(lin, f, hgt, seg('fence', 1.5))
+      for (const [x, z, y, a, W] of D.gate || []) { const m0 = at0(); lin.at(x, y, z, a); const h = W / 2 + .3; for (const s of [-1, 1]) lin.tube([s * h, -.2, 0], [s * h, 1.25, 0], .07, .07, 7, C.grn, T.paint, 2); for (const Y of [.5, 1.05]) lin.tube([-h, Y, 0], [h, Y, 0], .035, .035, 6, C.ylw, T.paint); const gx = Math.cos(a) * h, gz = Math.sin(a) * h; thing('gate', x, z, y, a + Math.PI / 2, 1.2, m0, null, { x0: x + cx - gx, z0: z + cz - gz, x1: x + cx + gx, z1: z + cz + gz }) }
+      for (const [x, z, y, a] of D.bench || []) { const m0 = at0(); lin.at(x, y, z, a); for (const k of [-.14, 0, .14]) lin.box(0, .45, k, 1.6, .035, .11, C.wood2, T.wood); for (const k of [.62, .8]) lin.box(0, k, .24, 1.6, .11, .03, C.wood2, T.wood); for (const s of [-.65, .65]) { lin.box(s, .22, 0, .06, .44, .38, C.blk, T.paint); lin.box(s, .62, .26, .06, .5, .03, C.blk, T.paint) } thing('bench', x, z, y, a, .9, m0) }
       lin.m = null
       if (ctx.idle) await ctx.idle(); if (!live.has(tile)) return
       const add = (geo, m, range, sh) => { geo.computeBoundingSphere(); const k = new THREE.Mesh(geo, m); k.matrixAutoUpdate = false; k.castShadow = !!sh; k.receiveShadow = !!sh; tile.group.add(k); o.meshes.push(k); const b = geo.boundingSphere; o.far.push({ k, x: cx + b.center.x, z: cz + b.center.z, r: b.radius, range }); return k }
-      if (lin.nv) add(lin.arrays(THREE), mat, 520, 1).name = 'roadside'
-      if (sf.n) { const k = add(sf.done(THREE), smat, 420, 0); k.receiveShadow = true; k.name = 'signs' }
-      if (w.n) { const k = add(w.done(THREE), wmat, 900, 0); k.renderOrder = 4; k.name = 'wires' }
+      if (lin.nv) { o.lin = add(lin.arrays(THREE), mat, 520, 1); o.lin.name = 'roadside' }
+      if (sf.n) { const k = add(sf.done(THREE), smat, 420, 0); k.receiveShadow = true; k.name = 'signs'; o.sf = k }
+      if (w.n) { const k = add(w.done(THREE), wmat, 900, 0); k.renderOrder = 4; k.name = 'wires'; o.wm = k }
       if (glow.length) { const k = add(glowGeo(THREE, glow, hgt), gmat, 700, 0); k.renderOrder = -5; k.name = 'lamplight'; o.glow = k }
-      dirty = true
+      dirty = true; o.ok = true
     },
-    removeTile(tile) { const o = live.get(tile); if (!o) return; live.delete(tile); for (const it of o.list) { bm.deleteInstance(it.id); items.delete(it) } for (const m of o.meshes) { m.removeFromParent(); m.geometry.dispose() } },
+    removeTile(tile) { const o = live.get(tile); if (!o) return; live.delete(tile); for (const it of o.list) { bm.deleteInstance(it.id); items.delete(it) } for (const m of o.meshes) { m.removeFromParent(); m.geometry.dispose() } tile.user.cars = tile.user.barr = null },
+    // ---- for Survive: single objects out of the crowd. things(tile) lists them once the tile is complete
+    things: tile => { const o = live.get(tile); return o?.ok ? o.br : null },
+    /** leave out the parts of b that sit in merged meshes; items too unless keep is set */
+    hide(tile, b, keep) { const o = live.get(tile); if (!o) return; blank(o.lin, b.l); blank(o.sf, b.s); blank(o.wm, b.w); if (!keep) for (const it of b.it) api.drop(it) },
+    drop(it) { if (it.dead) return; it.dead = 1; bm.setVisibleAt(it.id, false) },
+    /** the merged parts of b as loose meshes that share the tile's buffers */
+    piece(tile, b) { const o = live.get(tile), L = []; if (!o) return L; for (const [m, r] of [[o.lin, b.l], [o.sf, b.s]]) if (m && r && r[1] > r[0]) { const G = new THREE.BufferGeometry(); for (const k in m.geometry.attributes) G.setAttribute(k, m.geometry.attributes[k]); G.setIndex(new THREE.BufferAttribute(m.geometry.index.array.slice(r[0], r[1]), 1)); const k = new THREE.Mesh(G, m.material); k.frustumCulled = false; k.matrixAutoUpdate = false; k.castShadow = m === o.lin; k.receiveShadow = true; k.free = () => { k.removeFromParent(); G.attributes = {}; G.dispose() }; L.push(k) } return L },
+    /** cut every wire that hangs on the pole at key */
+    /** a burnt-out shell of the same car: a color no paint has tells the shader */
+    char(it) { bm.setColorAt(it.id, col.setRGB(2, 0, 0)) },
+    cutWires(tile, key) { const o = live.get(tile); let n = 0; if (o) for (const r of o.wr) if ((r[0] === key || r[1] === key) && !r[4]) { r[4] = 1; n++; blank(o.wm, [r[2], r[3]]) } return n },
+    lampOff(tile, i) { const o = live.get(tile); if (o?.glow) blank(o.glow, [i * 216, i * 216 + 216]) },
+    matrix: (it, m) => bm.getMatrixAt(it.id, m), pose: (it, m) => { if (it.id != null) bm.setMatrixAt(it.id, m) },
+    dark(it) { if (it.sig != null) { it.sig = null; it.d = def.sig3; it.l = -2; it.sgl = -1; dirty = true } },
+    async restore(tile) { if (!live.has(tile)) return; api.removeTile(tile); await api.addTile(tile) },
     update(dt, cam) {
       clock += dt; const ph = clock % 44, sg = ph < 18 ? 2 : ph < 21.5 ? 1 : 0, sg2 = ph < 22 ? 0 : ph < 40 ? 2 : ph < 43 ? 1 : 0; const bl = clock % 1.1 < .55 ? 1 : 3; if (sg !== last.sg || sg2 !== last.sg2 || bl !== last.bl && api.blink) { last.bl = bl; last.sg = sg; last.sg2 = sg2; dirty = true }
       if (!dirty && clock - last.t < .2) return; if (!dirty && Math.abs(cam.x - last.x) + Math.abs(cam.z - last.z) < 2.5) return
       last.x = cam.x; last.z = cam.z; last.t = clock; dirty = false
       for (const it of items) {
+        if (it.dead) continue
         const d = Math.hypot(it.x - cam.x, it.z - cam.z), D = it.d.dist, n = D.length; let l = -1
         for (let k = 0; k < n; k++) if (d < D[k] * qs * it.far * (it.l === k ? 1.08 : 1)) { l = k; break }
         const sgi = it.sig == null ? -1 : it.sig === 2 ? bl : it.sig ? sg2 : sg
@@ -311,27 +338,28 @@ export default async function create(ctx) {
 
 // ------------------------------------------------------------------ guard rail (W-beam on steel posts) and fences
 const WB = [[0, .155], [.045, .13], [.075, .075], [.03, .02], [.02, 0], [.03, -.02], [.075, -.075], [.045, -.13], [0, -.155]]
-function rail(b, r, tile, hgt) {
-  b.m = null; const n = r.length / 3; if (n < 2) return
+const cutUp = (P, m) => { const O = [P[0]]; for (let i = 1; i < P.length; i++) { const a = P[i - 1], c = P[i], k = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[2] - a[2]) / m)); for (let j = 1; j <= k; j++) O.push([a[0] + (c[0] - a[0]) * j / k, a[1] + (c[1] - a[1]) * j / k, a[2] + (c[2] - a[2]) * j / k]) } return O }
+function rail(b, r, tile, hgt, done) {
+  b.m = null; let n = r.length / 3; if (n < 2) return
   // side facing the road: decided from the road graph is costly here, so the beam is modelled on both faces of the post line
-  const P = []; for (let i = 0; i < n; i++) { const x = r[i * 3], z = r[i * 3 + 1]; P.push([x, hgt(x, z, r[i * 3 + 2]), z]) }
+  let P = []; for (let i = 0; i < n; i++) { const x = r[i * 3], z = r[i * 3 + 1]; P.push([x, hgt(x, z, r[i * 3 + 2]), z]) } P = cutUp(P, 7.6); n = P.length
   let side = 1; { const m = n >> 1, g = rail.g; if (g) { const h = g.nearest(P[m][0] + tile.cx, P[m][2] + tile.cz, 14, { public: true }, {}); if (h) { const d = sub(P[Math.min(m + 1, n - 1)], P[Math.max(m - 1, 0)]); side = (-d[2] * (h.x - tile.cx - P[m][0]) + d[0] * (h.z - tile.cz - P[m][2])) > 0 ? 1 : -1 } } }
   const N = P.map((p, i) => { const d = nrm(sub(P[Math.min(i + 1, n - 1)], P[Math.max(i - 1, 0)])), l = Math.hypot(d[0], d[2]) || 1; return [-d[2] / l * side, d[0] / l * side] }); let acc = 0, kp = 0
   for (let i = 0; i < n; i++) {
     const p = P[i], o = N[i], k = b.nv, end = i === 0 || i === n - 1, dr = end ? -.22 : 0, fl = end ? -.25 : 0
     for (let j = 0; j < WB.length; j++) { const a = WB[Math.max(0, j - 1)], c = WB[Math.min(WB.length - 1, j + 1)]; let dy = c[1] - a[1], dx = c[0] - a[0]; const l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l; b.v(p[0] + o[0] * (WB[j][0] + .13 + fl), p[1] + .58 + dr + WB[j][1], p[2] + o[1] * (WB[j][0] + .13 + fl), o[0] * nx, ny, o[1] * nx, acc, WB[j][1] * 2, C.gal2, T.galv) }
-    if (i) { for (let j = 0; j + 1 < WB.length; j++) { const A = kp + j, Bq = k + j; side > 0 ? b.i.push(A, A + 1, Bq, Bq, A + 1, Bq + 1) : b.i.push(A, Bq, A + 1, Bq, Bq + 1, A + 1) }
+    if (i) { const i0 = b.i.length; for (let j = 0; j + 1 < WB.length; j++) { const A = kp + j, Bq = k + j; side > 0 ? b.i.push(A, A + 1, Bq, Bq, A + 1, Bq + 1) : b.i.push(A, Bq, A + 1, Bq, Bq + 1, A + 1) }
       const q = P[i - 1], L = Math.hypot(p[0] - q[0], p[2] - q[2]), m = Math.max(1, Math.round(L / 1.9)); acc += L
       // plain back of the beam
       const f = (s, oo, y) => [s[0] + oo[0] * .125, s[1] + y, s[2] + oo[1] * .125]; const e0 = i === 1 ? -.22 : 0, e1 = i === n - 1 ? -.22 : 0, o0 = N[i - 1]; const Q = [f(q, o0, .43 + e0), f(p, o, .43 + e1), f(p, o, .73 + e1), f(q, o0, .73 + e0)]; side < 0 ? b.q(Q[1], Q[0], Q[3], Q[2], C.galv, T.galv) : b.q(Q[0], Q[1], Q[2], Q[3], C.galv, T.galv)
-      for (let c = 0; c < m; c++) { const t = (c + .5) / m, x = q[0] + (p[0] - q[0]) * t, y = q[1] + (p[1] - q[1]) * t, z = q[2] + (p[2] - q[2]) * t, h = Math.atan2(p[0] - q[0], -(p[2] - q[2])); b.at(x, y, z, h); b.box(0, .28, 0, .10, .96, .14, C.wood2, T.wood, 'd'); b.m = null } }
+      for (let c = 0; c < m; c++) { const t = (c + .5) / m, x = q[0] + (p[0] - q[0]) * t, y = q[1] + (p[1] - q[1]) * t, z = q[2] + (p[2] - q[2]) * t, h = Math.atan2(p[0] - q[0], -(p[2] - q[2])); b.at(x, y, z, h); b.box(0, .28, 0, .10, .96, .14, C.wood2, T.wood, 'd'); b.m = null } done?.(i0, P[i - 1], p) }
     kp = k
   }
 }
-function fence(b, f, hgt) { // chain link
-  const n = f.length / 3, P = []; for (let i = 0; i < n; i++) P.push([f[i * 3], hgt(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]), f[i * 3 + 1]]); b.m = null
-  for (let i = 0; i + 1 < n; i++) { const a = P[i], c = P[i + 1], L = Math.hypot(c[0] - a[0], c[2] - a[2]), m = Math.max(1, Math.round(L / 2.8)); for (const y of [.08, 1.5]) b.tube([a[0], a[1] + y, a[2]], [c[0], c[1] + y, c[2]], .02, .02, 4, C.galv, T.galv); for (let k = 0; k < m; k++) { const t = k / m, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t, z = a[2] + (c[2] - a[2]) * t; b.tube([x, y - .1, z], [x, y + 1.55, z], .028, .028, 5, C.galv, T.galv) }
-    const q = [[a[0], a[1] + .08, a[2]], [c[0], c[1] + .08, c[2]], [c[0], c[1] + 1.5, c[2]], [a[0], a[1] + 1.5, a[2]]]; b.q(q[0], q[1], q[2], q[3], C.galv, 12); b.q(q[1], q[0], q[3], q[2], C.galv, 12) }
+function fence(b, f, hgt, done) { // chain link
+  let n = f.length / 3, P = []; for (let i = 0; i < n; i++) P.push([f[i * 3], hgt(f[i * 3], f[i * 3 + 1], f[i * 3 + 2]), f[i * 3 + 1]]); b.m = null; P = cutUp(P, 5.6); n = P.length
+  for (let i = 0; i + 1 < n; i++) { const i0 = b.i.length, a = P[i], c = P[i + 1], L = Math.hypot(c[0] - a[0], c[2] - a[2]), m = Math.max(1, Math.round(L / 2.8)); for (const y of [.08, 1.5]) b.tube([a[0], a[1] + y, a[2]], [c[0], c[1] + y, c[2]], .02, .02, 4, C.galv, T.galv); for (let k = 0; k < m; k++) { const t = k / m, x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t, z = a[2] + (c[2] - a[2]) * t; b.tube([x, y - .1, z], [x, y + 1.55, z], .028, .028, 5, C.galv, T.galv) }
+    const q = [[a[0], a[1] + .08, a[2]], [c[0], c[1] + .08, c[2]], [c[0], c[1] + 1.5, c[2]], [a[0], a[1] + 1.5, a[2]]]; b.q(q[0], q[1], q[2], q[3], C.galv, 12); b.q(q[1], q[0], q[3], q[2], C.galv, 12); done?.(i0, a, c) }
 }
 
 // ------------------------------------------------------------------ sign faces
@@ -411,7 +439,7 @@ function propMaterial(ctx, tex) {
       #ifdef USE_BATCHING_COLOR
         vI=getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
       #endif`)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT; varying vec2 vP; varying vec3 vI; varying float vH; uniform sampler2D tD; uniform float uNight,uSnow; uniform vec3 uSkyC,uGndC; uniform float uEnv; float pR=.7,pF=0.; vec3 pE=vec3(0.);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT; varying vec2 vP; varying vec3 vI; varying float vH; uniform sampler2D tD; uniform float uNight,uSnow; uniform vec3 uSkyC,uGndC; uniform float uEnv; float pR=.7,pF=0.,pS=1.; vec3 pE=vec3(0.);')
       .replace('#include <color_fragment>', `
       { float t=floor(vT+.5); vec3 c=vColor.rgb; bool hl=t>20.; if(hl) t-=20.;
         if(t<.5){ float g=texture2D(tD,vP*.9).g; c*=.78+.44*g; pR=.55; }
@@ -427,12 +455,15 @@ function propMaterial(ctx, tex) {
         else if(t<10.5){ pR=.35; pF=.5; }
         else if(t<11.5){ c*=.4; pR=.95; }
         else { vec2 q=vec2(vP.x+vP.y,vP.x-vP.y)*14.; vec2 e=abs(fract(q)-.5); float w=max(fwidth(q.x),fwidth(q.y)); float k=max(smoothstep(.44-w,.47,e.x),smoothstep(.44-w,.47,e.y)); if(w<.45){ if(k<.5) discard; } else if(fract(dot(floor(gl_FragCoord.xy),vec2(.5,.25)))>.22) discard; pR=.5; }
+        if(vI.r>1.5){ pS=.12; float n1=texture2D(tD,vP*.55).g, n2=texture2D(tD,vP*2.3+.3).g; pF=0.; pE=vec3(0.); pR=.96;
+          if(t>2.5&&t<3.5) c=vec3(.007); else c=mix(vec3(.020,.018,.017),vec3(.17,.072,.031),.8*smoothstep(.42,.74,n1+.3*(n2-.5)))*(.5+1.*n2)*(t>3.5&&t<4.5?.5:1.); }
         diffuseColor.rgb=c; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pR;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 upV=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float up=dot(normal,upV); float sn=uSnow*smoothstep(.45,.75,up+.25*(texture2D(tD,vP*2.).g-.5)); if(vT<5.5||vT>7.5) { diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.83,.88),sn); pF*=1.-sn; roughnessFactor=mix(roughnessFactor,.8,sn); } }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=pE;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.directSpecular*=pS; reflectedLight.indirectSpecular*=pS;
       if(pF*uEnv>.001){ vec3 V=normalize(vViewPosition); float f=pow(1.-saturate(dot(normal,V)),5.); vec3 R=reflect(-V,normal); float ry=dot(R,(viewMatrix*vec4(0.,1.,0.,0.)).xyz); vec3 env=mix(uGndC*.25,uSkyC,smoothstep(-.12,.10,ry))*mix(1.,.62,smoothstep(.1,.9,ry)); reflectedLight.indirectSpecular+=env*(.045+.75*f)*pF*uEnv; }`)
   }
   return m

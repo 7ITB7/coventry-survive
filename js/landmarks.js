@@ -127,7 +127,7 @@ export default async function create(ctx) {
   for (let i = 0; i < N; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.drawImage(img, (i % 4) * S0, Math.floor(i / 4) * S0, S0, S0, 0, 0, S, S); buf.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }
   const arr = new T.DataArrayTexture(buf, S, S, N); arr.format = T.RGBAFormat; arr.colorSpace = T.SRGBColorSpace; arr.wrapS = arr.wrapT = T.RepeatWrapping; arr.minFilter = T.LinearMipmapLinearFilter; arr.magFilter = T.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = 8; arr.needsUpdate = true;
   const U = { uLmk: { value: arr }, uSnow: u.uSnow || { value: 0 }, uNight: u.uNight || { value: 0 }, uSkyCol: u.uSkyCol || { value: new T.Color('#9fb7d0') }, uTime: u.uTime || { value: 0 } };
-  const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); mat.defines = { COV_BREAK: 1 };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aL;varying vec3 vLm;varying vec3 vLn;varying vec3 vLw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLm=vec3(uv,aL);vLn=normalize(mat3(modelMatrix)*normal);vLw=(modelMatrix*vec4(position,1.)).xyz;');

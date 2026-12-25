@@ -149,7 +149,7 @@ function patchVertex(s) {
   return s.replace('#include <common>', '#include <common>\n' + VPARS)
     .replace('void main() {', 'void main() {\n treeVertex();')
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tNor;')
-    .replace('#include <begin_vertex>', 'vec3 transformed=tPos;').replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n if(covB[0].w>0.&&covGone((modelMatrix*vec4(iA.xyz,1.)).xyz)) gl_Position=vec4(0.,0.,-2.,1.);\n#endif');
+    .replace('#include <begin_vertex>', 'vec3 transformed=tPos;');
 }
 
 async function gunzip(b) { const u = new Uint8Array(b, 0, 2); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }
@@ -169,10 +169,10 @@ export default async function create(ctx) {
     uEx: { value: F.v.map((f, i) => new THREE.Vector4(f.ex, f.y0, f.y1, DISTK[M[i].kind])) },
   };
   // ---------------------------------------------------------------- near / mid / shadow materials
-  function geoMat(near) {
+  function geoMat(near, u1 = u) {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.alphaToCoverage = a2c;
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, u);
+      Object.assign(s.uniforms, u1);
       s.vertexShader = (near ? '#define NEARLOD\n' : '') + patchVertex(s.vertexShader);
       s.fragmentShader = (near ? '#define NEARLOD\n' : '') + s.fragmentShader
         .replace('#include <common>', '#include <common>\n' + FPARS + SNOWF)
@@ -254,7 +254,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
     float S=mix(iR.x, max(iR.x*.3,iR.z), uBare); float top=iR.y*2.*h;
     vX=vec4(S*smoothstep(0.,.8,(top-py)/max(top,1.)), g>.004?-g:(e>.004?1.-e:1.), 0., dh); vK=vec3(isDecid(kind)?1.:0.,hs,py/h);
   }`)
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tN;').replace('#include <begin_vertex>', '').replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n if(covB[0].w>0.&&covGone(wb)) gl_Position=vec4(0.,0.,-2.,1.);\n#endif');
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tN;').replace('#include <begin_vertex>', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS.replace(/varying vec4 vT;.*vX;/s, 'varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; varying vec3 vK;') + 'uniform sampler2D uFarA, uFarN;\n' + SNOWF)
       .replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`
@@ -407,7 +407,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
         const cy = (T.cTop[c] + T.cBot[c]) / 2, cr = Math.hypot(46, (T.cTop[c] - T.cBot[c]) / 2) + 6, cin = inside(cx, cy, cz, cr); const doSh = sunUp && cd < SR && inside(cx + sdx * 25, cy - 5, cz + sdz * 25, cr + 45); if (!cin && !doSh) continue;
         const P = T.P, Qa = T.Qa;
         for (let i = T.cs[c], ie = i + m; i < ie; i++) {
-          const x = t.cx - 256 + P[i * 4] / 65535 * 512, z = t.cz - 256 + P[i * 4 + 2] / 65535 * 512, y = P[i * 4 + 1] * .01 - 50, h = Qa[i * 8] * .2, d = Math.hypot(x - px, z - pz, Math.max(0, py - y - h)), r = Qa[i * 8 + 1] * .1, v = Qa[i * 8 + 3], k = M[v].kind;
+          if (!Qa[i * 8]) continue; const x = t.cx - 256 + P[i * 4] / 65535 * 512, z = t.cz - 256 + P[i * 4 + 2] / 65535 * 512, y = P[i * 4 + 1] * .01 - 50, h = Qa[i * 8] * .2, d = Math.hypot(x - px, z - pz, Math.max(0, py - y - h)), r = Qa[i * 8 + 1] * .1, v = Qa[i * 8 + 3], k = M[v].kind;
           const dk = DISTK[k], Md = M0 * dk, Nd = N0 * dk, rad = Math.hypot(h * .5, r) * 1.15 + 1; let S = Qa[i * 8 + 4] / 255; if (bare) S = Math.max(S * .3, Qa[i * 8 + 6] / 255);
           if (cin && d < Md && inside(x, y + h * .5, z, rad)) {
             const g = 1 - ss(Md * .86, Md, d), f = 1 - ss(Nd * .82, Nd, d);
@@ -435,6 +435,22 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
     setSeason(s) { season = s; farTex(s); dirty = true; },
     setVisible(o) { if ('far' in o) farVis = o.far; if ('geo' in o) root.visible = o.geo; dirty = true; },
     invalidate() { for (const T of tiles.values()) T.needY = true; dirty = true; },
+    ready: tile => !!tiles.get(tile)?.ready,
+    /** take the tree at world x, z out of the picture; returns what it was */
+    cut(tile, x, z, r = .8) {
+      const T = tiles.get(tile); if (!T?.ready) return null; const { P, Qa } = T, lx = x - tile.cx + 256, lz = z - tile.cz + 256; let b = -1, bd = r * r;
+      for (let j = Math.max(0, lz - r >> 6); j <= Math.min(7, lz + r >> 6); j++) for (let a = Math.max(0, lx - r >> 6); a <= Math.min(7, lx + r >> 6); a++) { const c = j * 8 + a; for (let i = T.cs[c], e = i + T.cn[c]; i < e; i++) { const dx = P[i * 4] / 65535 * 512 - lx, dz = P[i * 4 + 2] / 65535 * 512 - lz, d = dx * dx + dz * dz; if (d < bd && Qa[i * 8]) { bd = d; b = i; } } }
+      if (b < 0) return null; const q = b * 8, o = { v: Qa[q + 3], h: Qa[q] * .2, r: Qa[q + 1] * .1, b: Qa[q + 2] / 255, y: P[b * 4 + 1] * .01 - 50, x: tile.cx - 256 + P[b * 4] / 65535 * 512, z: tile.cz - 256 + P[b * 4 + 2] / 65535 * 512, s: P[b * 4 + 3] / 65535, top: Qa[q + 5] / 127.5, sh: Qa[q + 4] / 255 };
+      (T.gone ||= []).push([b, Qa[q], Qa[q + 1]]); Qa[q] = Qa[q + 1] = 0; T.ib2.needsUpdate = true; dirty = true; return o;
+    },
+    regrow(tile) { const T = tiles.get(tile); if (!T?.gone) return; for (const [i, h, r] of T.gone) { T.Qa[i * 8] = h; T.Qa[i * 8 + 1] = r; } T.gone = null; T.ib2.needsUpdate = true; dirty = true; },
+    /** the same tree as a mesh of its own. Call set(tilt matrix about its foot) while it falls */
+    model(o) {
+      const g = new THREE.InstancedBufferGeometry(), src = near[o.v]; for (const k in src.g.attributes) if (!/^i[ABC]$/.test(k)) g.setAttribute(k, src.g.attributes[k]); g.setIndex(src.g.index); const f = (n, a) => g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), 4));
+      f('iA', [0, 0, 0, o.s * 6.2831853]); f('iB', [o.h, o.r, o.b, o.s]); f('iC', [0, o.top, 1, o.v]); g.instanceCount = 1; const uf = { ...u, uCam: { value: new THREE.Vector3() } }, mt = geoMat(true, uf), m = new THREE.Mesh(g, mt), foot = new THREE.Matrix4(), inv = new THREE.Matrix4(); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = true; m.customDepthMaterial = matDepth; m.matrixAutoUpdate = false; root.add(m);
+      m.onBeforeRender = (r, s, c) => { uf.uCam.value.setFromMatrixPosition(c.matrixWorld).applyMatrix4(inv.copy(m.matrixWorld).invert()); }; // leaves turn to the camera in the tree's own frame
+      return { mesh: m, set(t, x = o.x, y = o.y, z = o.z) { m.matrix.copy(foot.makeTranslation(x - origin.x, y, z - origin.z)).multiply(t); m.matrixWorldNeedsUpdate = true; }, dispose() { root.remove(m); mt.dispose(); const { iA, iB, iC } = g.attributes; g.attributes = { iA, iB, iC }; g.index = null; g.dispose(); } };
+    },
     dispose() { ctx.scene.remove(root); for (const t of [...tiles.keys()]) removeTile(t); for (const p of all) p.g.dispose(); for (const m of [matNear, matMid, matFar, matDepth]) m.dispose(); }
   };
 }

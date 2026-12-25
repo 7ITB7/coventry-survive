@@ -29,7 +29,7 @@ export default function createMoves(L) {
     if (q.t === 'shed') { const f = (v + hw) / (hw * 2); return q.e + d * (q.ro < 0 ? 1 - f : f); }
     if (q.t === 'hip') { let f = 1 - abs(v) / hw; if (q.hr[0] > .01) f = Math.min(f, (s + q.hl) / q.hr[0]); if (q.hr[1] > .01) f = Math.min(f, (q.hl - s) / q.hr[1]); return q.e + d * f; }
     if (q.t === 'gambrel') { const b = q.gf * hw, a = abs(v); return a > b ? q.e + (q.gz - q.e) * (hw - a) / (hw - b) : q.gz + (q.r - q.gz) * (b - a) / b; }
-    if (q.t === 'car') return L.brk?.gone(q.x, q.z) ? LOW : q.y + (s < q.f0 || s > q.f1 ? q.lo : q.hi); return q.r;
+    if (q.t === 'car') return q.y + (s < q.f0 || s > q.f1 ? q.lo : q.hi); return q.r;
   }
   const CARH = { sedan: 1.44, suv: 1.69, hatch: 1.48, pickup: 1.78, van: 2 };
   function build(tile) {
@@ -41,7 +41,8 @@ export default function createMoves(L) {
     for (const c of u.cars || []) { const h = CARH[c.k] || 1.5, pk = c.k === 'pickup'; add(box(c.x, c.z, sin(c.a), -cos(c.a), pk ? 2.75 : 2.3, .94, { t: 'car', y: c.y, hi: h, lo: pk ? 1.12 : 1.02, f0: pk ? -.75 : -1.75, f1: pk ? .95 : .85, solid: 0, car: 1 })); }
     const wall = (x0, z0, x1, z1, h, w, k) => { const m = 1; put(B, Math.min(x0, x1) - m, Math.min(z0, z1) - m, Math.max(x0, x1) + m, Math.max(z0, z1) + m, { x0, z0, x1, z1, h, w, k }); };
     const w = u.walls; if (w) for (const l of w.lines) for (let i = l.o; i < l.o + l.n - 1; i++) { const a = w.smp[i], b = w.smp[i + 1]; if (Math.max(a.h, b.h) > .32) wall(cx + a.x, cz + a.z, cx + b.x, cz + b.z, Math.max(a.h, b.h), a.w, 'wall'); }
-    for (const [k, h] of [['rail', .74], ['fence', 1.5]]) for (const f of u.barr?.[k] || []) for (let i = 0; i + 5 < f.length; i += 3) wall(cx + f[i], cz + f[i + 1], cx + f[i + 3], cz + f[i + 4], h, .12, k);
+    const gaps = L.brk?.gaps?.(tile) || []; for (const [k, h] of [['rail', .74], ['fence', 1.5]]) { const br = gaps.filter(b => b.k === k); for (const f of u.barr?.[k] || []) for (let i = 0; i + 5 < f.length; i += 3) { const x0 = cx + f[i], z0 = cz + f[i + 1], x1 = cx + f[i + 3], z1 = cz + f[i + 4]; if (!br.length) { wall(x0, z0, x1, z1, h, .12, k); continue; }
+      const n = Math.max(1, Math.ceil(hyp(x1 - x0, z1 - z0) / 1.4)); for (let j = 0; j < n; j++) { const a = j / n, b = (j + 1) / n, X = x0 + (x1 - x0) * (a + b) / 2, Z = z0 + (z1 - z0) * (a + b) / 2; if (!br.some(q => hyp(q.x - X, q.z - Z) < hyp(q.x1 - q.x0, q.z1 - q.z0) / 2 + .3)) wall(x0 + (x1 - x0) * a, z0 + (z1 - z0) * a, x0 + (x1 - x0) * b, z0 + (z1 - z0) * b, h, .12, k); } } }
     u.mv = { C, B, n: stamp(u), t: cl };
   }
   const stamp = u => (u.houses ? 1 : 0) + (u.walls ? 2 : 0) + (u.barr ? 4 : 0) + (u.cars?.length || 0) * 8, NONE = [];
@@ -52,7 +53,7 @@ export default function createMoves(L) {
   function truckTop(x, z) { const q = G()?.truck; if (!q || S.mode === 'drive') return LOW; const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz > 9) return LOW; const c = sin(q.a), s = -cos(q.a), u = dx * c + dz * s, v = -dx * s + dz * c; return abs(u) < 2.6 && abs(v) < .97 ? (ctx.height(q.x, q.z) ?? LOW) + (u > -.5 && u < 1 ? 1.75 : 1.1) : LOW; }
   let tSolid = false, tDeck = false;
   /** the highest thing at x, z that is not above cap; LOW when there is only ground */
-  function top(x, z, cap = 1e9, solidOnly) { let m = LOW; tSolid = tDeck = false; const C = cell(x, z, 'C'); for (let i = 0; i < C.length; i++) { const q = C[i]; if (solidOnly && !q.solid) continue; const h = high(q, x, z); if (h > m && h <= cap) { m = h; tSolid = !!q.solid; tDeck = !!q.deck; } } if (solidOnly) return m; let h = fortTop(x, z); if (h > m && h <= cap) { m = h; tSolid = false; tDeck = false; } h = truckTop(x, z); if (h > m && h <= cap) { m = h; tSolid = tDeck = false; } return m; }
+  function top(x, z, cap = 1e9, solidOnly) { let m = LOW; tSolid = tDeck = false; const C = cell(x, z, 'C'); for (let i = 0; i < C.length; i++) { const q = C[i]; if (solidOnly && !q.solid) continue; const h = high(q, x, z); if (h > m && h <= cap) { m = h; tSolid = !!q.solid; tDeck = !!q.deck; } } if (solidOnly) return m; let h = fortTop(x, z); if (h > m && h <= cap) { m = h; tSolid = false; tDeck = false; } h = truckTop(x, z); if (h > m && h <= cap) { m = h; tSolid = tDeck = false; } const hp = L.brk?.top(x, z); if (hp > 0 && (h = (ctx.height(x, z) ?? LOW) + hp) > m && h <= cap) { m = h; tSolid = false; tDeck = true; } return m; }
   const ground = (x, z) => T.floor(x, z) ?? W.y;
   const lakes = (app.world?.water?.bodies || []).filter(b => b.rings?.[0]?.length > 5 && b.level != null).map(b => { const r = b.rings[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); } return { r, y: b.level, x0, x1, z0, z1 }; });
   /** height of the water when this is deep enough to swim, else null */
@@ -67,7 +68,7 @@ export default function createMoves(L) {
     if (a < 1.8) { if (car(x, z, r, y)) return true; if (a < 1.6 && g.fence(W.x, W.z, x, z)) return true; } return false;
   }
   /** cars stand in the way of people on foot */
-  function car(x, z, r = .3, y = null) { const C = cell(x, z, 'C'); for (let i = 0; i < C.length; i++) { const q = C[i]; if (!q.car) continue; const dx = x - q.x, dz = z - q.z, s = abs(dx * q.ca + dz * q.sa), v = abs(-dx * q.sa + dz * q.ca); if (s < q.hl + r * .6 && v < q.hw + r * .6 && !L.brk?.gone(q.x, q.z)) { if (y == null || high(q, clamp(x, q.x0, q.x1), clamp(z, q.z0, q.z1)) > y + .5) return true; } } return false; }
+  function car(x, z, r = .3, y = null) { const C = cell(x, z, 'C'); for (let i = 0; i < C.length; i++) { const q = C[i]; if (!q.car) continue; const dx = x - q.x, dz = z - q.z, s = abs(dx * q.ca + dz * q.sa), v = abs(-dx * q.sa + dz * q.ca); if (s < q.hl + r * .6 && v < q.hw + r * .6) { if (y == null || high(q, clamp(x, q.x0, q.x1), clamp(z, q.z0, q.z1)) > y + .5) return true; } } return false; }
   function barrier(x0, z0, x1, z1) { // first low wall, rail or fence crossed on the way
     const B = cell(x0, z0, 'B'); let b = null, bt = 2; const dx = x1 - x0, dz = z1 - z0; for (let i = 0; i < B.length; i++) { const s = B[i], ex = s.x1 - s.x0, ez = s.z1 - s.z0, d = dx * ez - dz * ex; if (abs(d) < 1e-6) continue; const px = s.x0 - x0, pz = s.z0 - z0, a = (px * ez - pz * ex) / d, c = (px * dz - pz * dx) / d; if (a >= 0 && a <= 1 && c >= -.02 && c <= 1.02 && a < bt) { bt = a; b = s; } } if (b) return { d: bt * hyp(dx, dz), h: b.h, w: b.w, k: b.k };
     const B0 = G()?.base; if (B0 && hyp(x0 - B0.x, z0 - B0.z) < 60) for (const e of B0.segs) { if (!(e.hp > 0) || e.gate || e.f) continue; const ex = e.x1 - e.x0, ez = e.z1 - e.z0, d = dx * ez - dz * ex; if (abs(d) < 1e-6) continue; const px = e.x0 - x0, pz = e.z0 - z0, a = (px * ez - pz * ex) / d, c = (px * dz - pz * dx) / d; if (a >= 0 && a <= 1 && c >= 0 && c <= 1) return { d: a * hyp(dx, dz), h: 1.85, w: .15, k: 'own' }; } return null;
@@ -306,7 +307,7 @@ export default function createMoves(L) {
     get off() { return !ride() && (up && air > 1.2 && (onSolid || air > 2.2) || st !== 'ground' && st !== 'roll' && st !== 'slide'); }, get hi() { return !ride() && (up || st !== 'ground' && st !== 'swim'); }, get slowed() { return crouch ? .62 : 1; }, get button() { return act; }, get button2() { const r = ride(); return r && !r.fly ? 'Drift' : ''; }, /** how deep the feet are in shallow water */
     get sink() { return st === 'ground' && !up && S.wading ? Math.min(.6, .1 + T.wet(W.x, W.z) * .12) : 0; }, get canCrouch() { return !ride() && !L.quests.dog; }, get holding2() { return held2; },
     get safe() { return !ride() && !g.inside && (up || st !== 'ground' || T.wet(W.x, W.z) > 0) ? safe : null; },
-    do: doIt, on(f) { ls.push(f); return () => { const i = ls.indexOf(f); if (i >= 0) ls.splice(i, 1); }; }, zips, ramps, roofs: (x, z) => { const h = top(x, z); return h > LOW + 1 ? h : null; }, top, hits, car: (x, z, r) => car(x, z, r), barrier, lake,
+    do: doIt, on(f) { ls.push(f); return () => { const i = ls.indexOf(f); if (i >= 0) ls.splice(i, 1); }; }, zips, ramps, roofs: (x, z) => { const h = top(x, z); return h > LOW + 1 ? h : null; }, top, hits, car: (x, z, r) => car(x, z, r), barrier, lake, level,
     /** is a line at height y clear of whatever stands at x, z? */
     over: (x, z, y) => { const h = Math.max(top(x, z, 1e9, true), fortTop(x, z)); return h > LOW + 1 && y > h - .15; }, walk, step, pose, press, press2, flick, actions, strike, reset, safeFrom, stepZ, mate, afloat, bike, rampWall, bail, aim, victim, takedown, get kite() { return st === 'glide' ? M : null; }, get dive() { return st === 'glide' || st === 'zip' || st === 'grapple' || st === 'fall' && air > 5; }
   };

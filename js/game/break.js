@@ -1,51 +1,38 @@
-// Survive mode: things that break. One short list of blast points is all that is kept; the shaders cut walls, cars, fences and trees around the nearest ones.
-// createBreak(L) -> {boom, gone, step, clear, shootCar}. G.blast = [[x, y, z, r, day], ...], newest last
+// Survive mode: the holes that blasts leave in walls and forts. One short list of points is all that is kept; the shaders cut walls around the nearest ones.
+// Everything else that breaks is in smash.js, and this hands its functions on. G.blast = [[x, y, z, r, day], ...], newest last
 import { haze } from '../env.js';
-const hyp = Math.hypot, R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, KEEP = 40, NEAR = 12;
+import createSmash from './smash.js';
+import { COL } from './smash_gfx.js';
+const hyp = Math.hypot, KEEP = 40, NEAR = 12;
 export default function createBreak(L) {
-  const { app, ctx, g, T, S } = L, { THREE } = ctx, G = () => g.G, B = haze.covB.value, shown = new Map(), falls = [], junk = [], cars = new Map();
-  const std = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: .95, ...o }), soot = std('#0d0b0a', { side: THREE.BackSide }), brick = std('#6d5a4c'), dark = std('#2a2522'), bark = std('#4b3b2c'), leaf = std('#2c431a'), leaf2 = std('#3a5422'), puffG = (() => { const q = new THREE.IcosahedronGeometry(1, 2), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const n = 1 + .32 * Math.sin(p.getX(i) * 9.1) * Math.sin(p.getY(i) * 8.3 + 1) * Math.sin(p.getZ(i) * 7.7 + 2); p.setXYZ(i, p.getX(i) * n, p.getY(i) * n, p.getZ(i) * n); } q.computeVertexNormals(); return q; })();
-  const chunk = new THREE.DodecahedronGeometry(.22, 0), list = () => (G().blast ||= []), ball = new THREE.SphereGeometry(1, 14, 10);
-  const solidB = (x, z, r = .1) => !!app.solid?.(x, z, r);
+  const { app, ctx, g, T, S } = L, { THREE } = ctx, G = () => g.G, B = haze.covB.value, shown = new Map(), list = () => (G().blast ||= []);
+  const std = (c, o) => new THREE.MeshStandardMaterial({ color: c, roughness: .95, ...o }), soot = std('#0d0b0a', { side: THREE.BackSide }), brick = std('#6d5a4c'), chunk = new THREE.DodecahedronGeometry(.22, 0), ball = new THREE.SphereGeometry(1, 14, 10);
+  const solidB = (x, z, r = .1) => !!app.solid?.(x, z, r); let hits = 0;
   /** which way is indoors from here */
   function inward(x, z) { let sx = 0, sz = 0; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; for (const d of [.8, 1.8]) if (solidB(x + Math.sin(a) * d, z - Math.cos(a) * d)) { sx += Math.sin(a); sz -= Math.cos(a); } } const l = hyp(sx, sz); return l > .4 ? [sx / l, sz / l] : null; }
-  function carsNear(x, z, r) { const O = []; for (const t of [app.stream.tileAt(x, z), app.stream.tileAt(x + r, z), app.stream.tileAt(x, z + r), app.stream.tileAt(x - r, z), app.stream.tileAt(x, z - r)]) for (const c of t?.user?.cars || []) if (!O.includes(c) && hyp(c.x - x, c.z - z) < r && !gone(c.x, c.z)) O.push(c); return O; }
-  const treesNear = (x, z, r) => { const t = app.stream.tileAt(x, z), q = t?.user?.gtr, O = []; if (!q) return O; const { d, n } = q, lx = (x - t.cx + 256) * 128, lz = (z - t.cz + 256) * 128, m = r * 128; for (let b = Math.max(0, lz - m >> 13), b1 = Math.min(7, lz + m >> 13); b <= b1; b++) for (let a = Math.max(0, lx - m >> 13), a1 = Math.min(7, lx + m >> 13); a <= a1; a++) { const c = 4 + (b * 8 + a) * 4; for (let i = d.getUint32(c, true), e = d.getUint32(c + 4, true); i < e; i++) { const X = d.getUint16(264 + i * 2, true) - lx, Z = d.getUint16(264 + n * 2 + i * 2, true) - lz; if (hyp(X, Z) < m) O.push({ x: x + X / 128, z: z + Z / 128, h: d.getUint8(264 + n * 4 + i) * .2 }); } } return O; };
-  /** is what stood here gone? trees, cars and small things fall in a wider ring than walls do */
-  function gone(x, z, k = 1.7) { for (const b of list()) if (hyp(b[0] - x, b[2] - z) < b[3] * k) return true; return false; }
   const holeAt = (x, z) => { for (const b of list()) if (hyp(b[0] - x, b[2] - z) < b[3] * .8) return true; return false; };
   function upload() { const L2 = list().map(b => [b, hyp(b[0] - S.x, b[2] - S.z)]).filter(b => b[1] < 420).sort((a, b) => a[1] - b[1]).slice(0, NEAR); for (let i = 0; i < NEAR; i++) { const b = L2[i]?.[0]; if (b) B.set([b[0], b[1], b[2], b[3]], i * 4); else B[i * 4 + 3] = 0; } }
-  function scatter(x, y, z, n, m, s = 1, dir) { const gy = T.floor(x, z) ?? y; for (let i = 0; i < n && junk.length < 70; i++) { const o = new THREE.Mesh(chunk, m); const k = s * (.5 + R() * 1.1); o.scale.set(k, k * (.5 + R() * .6), k * (.6 + R() * .8)); o.position.set(x, y + .3, z); const a = R() * 6.283, v = 2 + R() * 5; o.castShadow = true; ctx.scene.add(o); junk.push({ o, vx: Math.sin(a) * v - (dir ? dir[0] * 3 : 0), vz: -Math.cos(a) * v - (dir ? dir[1] * 3 : 0), vy: 2 + R() * 6, gy, t: 26 + R() * 20, w: R() * 9 }); } }
-  /** make the lasting parts of one blast: the dark room behind the hole, rubble at its foot, a wreck where a car stood */
+  /** make the lasting parts of one hole: the dark room behind it and rubble at its foot */
   function dress(b) {
     if (shown.has(b) || !ctx.exact(b[0], b[2])) return; const O = [], gy = T.floor(b[0], b[2]) ?? b[1]; const add = m => { m.castShadow = false; ctx.scene.add(m); O.push({ dispose: () => m.removeFromParent() }); return m; };
     const n = inward(b[0], b[2]); if (n) { const m = add(new THREE.Mesh(ball, soot)); m.scale.setScalar(b[3] * 1.18); m.position.set(b[0] + n[0] * b[3] * .95, b[1], b[2] + n[1] * b[3] * .95); const N = 7, im = add(new THREE.InstancedMesh(chunk, brick, N)), M = new THREE.Matrix4(), E = new THREE.Euler(), Qn = new THREE.Quaternion(); for (let i = 0; i < N; i++) { const h = (i * 2.399 + b[0]) % 6.283, d = .5 + (i % 4) * .5; const s = .6 + (i * .37 % 1) * 1.3; const x = b[0] - n[0] * 1.1 + Math.sin(h) * d, z = b[2] - n[1] * 1.1 + Math.cos(h) * d; M.compose(new THREE.Vector3(x, (T.floor(x, z) ?? gy) + .08, z), Qn.setFromEuler(E.set(h, h * 2, i)), new THREE.Vector3(s, s * .6, s)); im.setMatrixAt(i, M); } }
-    for (const c of b.cars || findCars(b)) { const w = g.props.car({ x: c.x, z: c.z, a: c.a }); w.set?.({ hp: .12 }); O.push(w); }
     shown.set(b, O);
   }
-  function findCars(b) { const O = []; for (const t of [app.stream.tileAt(b[0], b[2])]) for (const c of t?.user?.cars || []) if (hyp(c.x - b[0], c.z - b[2]) < b[3] * 1.7) O.push(c); return b.cars = O; }
-  function fell(t, x, z) { const m = new THREE.Group(), tr = new THREE.Mesh(new THREE.CylinderGeometry(t.h * .008 + .05, t.h * .017 + .08, t.h * .8, 7), bark); tr.position.y = t.h * .4; tr.castShadow = true; m.add(tr); for (let i = 0; i < 11; i++) { const y = .42 + i / 11 * .52, w = Math.sin((y - .3) / .7 * 3.1) * .2 + .03, a = i * 2.4, f = new THREE.Mesh(puffG, i % 3 ? leaf : leaf2); f.position.set(Math.sin(a) * t.h * w, t.h * y, Math.cos(a) * t.h * w); f.scale.set(t.h * .13, t.h * .09, t.h * .13); f.rotation.set(a, a * 2, i); f.castShadow = true; m.add(f); } m.position.set(t.x, T.floor(t.x, t.z) ?? 0, t.z); const a = hyp(t.x - x, t.z - z) > .3 ? Math.atan2(t.x - x, -(t.z - z)) : R() * 6.28; m.rotation.order = 'YXZ'; m.rotation.y = -a; ctx.scene.add(m); falls.push({ m, p: .02, v: .2, t: 45, h: t.h, a, x: t.x, z: t.z }); g.snd.play('hit_wood', { dist: hyp(t.x - S.x, t.z - S.z), rate: .5 }); }
-  /** something went off at this point. pow 1 = pipe bomb, 1.6 = rocket */
-  function boom(x, y, z, pow = 1) {
-    const q = list(), wall = solidB(x, z, 1.5), fort = L.fortNear?.(x, z, 2); let r = 1.25 * pow, old = q.find(b => hyp(b[0] - x, b[1] - y, b[2] - z) < 1.6), hit = 0; const trees = treesNear(x, z, r * 1.7).filter(t => !gone(t.x, t.z)).slice(0, 5), CC = carsNear(x, z, 2.4 + pow * 1.4);
-    if (wall || fort || trees.length || CC.length) hit = 1; if (!hit) return 0; if (fort) hits++; if (fort && fort !== 'lantern' && L.addRep) L.addRep(fort, -8); const n = wall && inward(x, z); scatter(x, y, z, wall ? 9 : fort ? 8 : 4, wall ? brick : dark, wall ? 1.2 : 1, n);
-    if (wall || fort || trees.length) { if (old && (wall || fort)) { undress(old); old[3] = Math.min(3.6, old[3] + .45 * pow); old[4] = G().day; } else q.push([+x.toFixed(1), +y.toFixed(1), +z.toFixed(1), +r.toFixed(2), G().day]); }
-    for (const t of trees) fell(t, x, z); for (const c of CC) killCar(c); while (q.length > KEEP) { undress(q[0]); q.shift(); } if (wall) { ruin(x, z); if (pow > 1.3) L.g.burn2?.(x, y, z); } upload(); return 1;
-  }
-  /** four good hits and the roof comes in */
-  function ruin(x, z) { const n = list().filter(b => hyp(b[0] - x, b[2] - z) < 9).length, k = `${Math.round(x / 14)},${Math.round(z / 14)}`, F = G().ruin ||= {}; if (n < 4 || F[k]) return; F[k] = G().day; if (Object.keys(F).length > 24) delete F[Object.keys(F)[0]]; const d = inward(x, z) || [0, 0], X = x + d[0] * 4.5, Z = z + d[1] * 4.5, y = (T.floor(X, Z) ?? 0) + 5.4; list().push([+X.toFixed(1), +y.toFixed(1), +Z.toFixed(1), 3.6, G().day]); scatter(X, y, Z, 16, brick, 1.6); g.snd.play('explosion', { dist: 14, rate: .6 }); g.shake(1.2); g.hud.toast('The roof came in.'); g.burn2?.(X, y - 3, Z); }
-  let cars2 = 0, hits = 0; function killCar(c) { if (c.dead) return; c.dead = 1; cars2++; g.later(.15 + R() * .5, () => { if (!g.active2()) return; list().push([+c.x.toFixed(1), +(c.y + .6).toFixed(1), +c.z.toFixed(1), 1.15, G().day]); while (list().length > KEEP) { undress(list()[0]); list().shift(); } upload(); scatter(c.x, c.y + .6, c.z, 7, dark, 1); g.boom(c.x, c.y, c.z, 5.5, 190); g.burn2?.(c.x, c.y + .2, c.z); }); }
-  /** a bullet along this line: does it hit a parked car? */
-  function shootCar(o, f, range, dmg) { for (let t = 2; t < Math.min(range, 90); t += 6) for (const c of carsNear(o.x + f.x * t, o.z + f.z * t, 6)) { const dx = c.x - o.x, dz = c.z - o.z, k = dx * f.x + dz * f.z, h = hyp(f.x, f.z) || 1, d = k / h; if (d < 1 || d > range) continue; if (hyp(o.x + f.x / h * d - c.x, o.z + f.z / h * d - c.z) > 1.5) continue; const y = o.y + f.y / h * d; if (y < c.y - .2 || y > c.y + 1.7) continue; if (app.solid?.(o.x + f.x / h * d * .5, o.z + f.z / h * d * .5, .1)) continue; const hp = (cars.get(c) ?? 340) - dmg; cars.set(c, hp); g.snd.play('hit_metal', { vol: .5, dist: d }); if (hp <= 120 && hp + dmg > 120) g.burn2?.(c.x, c.y + .7, c.z); if (hp <= 0) killCar(c); return true; } return false; }
   function undress(b) { for (const o of shown.get(b) || []) o.dispose(); shown.delete(b); }
-  let slow = 0;
-  function step(dt) {
-    if ((slow -= dt) <= 0) { slow = .5; upload(); const q = list(); for (const b of q) { const d = hyp(b[0] - S.x, b[2] - S.z); if (d < 130) dress(b); else if (d > 170 && shown.has(b)) undress(b); } for (const b of [...shown.keys()]) if (!q.includes(b)) undress(b); }
-    for (let i = junk.length - 1; i >= 0; i--) { const j = junk[i], p = j.o.position; j.t -= dt; if (j.vy || p.y > j.gy + .1) { j.vy -= 12 * dt; p.x += j.vx * dt; p.z += j.vz * dt; p.y += j.vy * dt; j.o.rotation.x += j.w * dt; j.o.rotation.z += j.w * .7 * dt; if (p.y < j.gy + .08) { p.y = j.gy + .08; j.vy = j.vy < -3 ? -j.vy * .25 : 0; j.vx *= .4; j.vz *= .4; j.w *= .3; } } if (j.t <= 0) { j.o.removeFromParent(); junk.splice(i, 1); } }
-    for (let i = falls.length - 1; i >= 0; i--) { const f = falls[i]; if (f.p < 1.5) { f.v += (.35 + f.p * 1.6) * dt; f.p = Math.min(1.5, f.p + f.v * dt); f.m.rotation.x = -f.p; if (f.p >= 1.5) { g.snd.play('hit_ground', { dist: hyp(f.x - S.x, f.z - S.z), rate: .6 }); g.noise(f.x, f.z, 60); if (hyp(f.x - S.x, f.z - S.z) < 25) g.shake(.5); const X = f.x + Math.sin(f.a) * f.h * .5, Z = f.z - Math.cos(f.a) * f.h * .5; for (const z of [...g.zs]) if (z.st !== 'dead' && !z.inn && hyp(z.x - X, z.z - Z) < f.h * .3) g.damage(z, 160, false, 0, 0, true); } } else { f.t -= dt; if (f.t < 3) f.m.position.y -= dt * .7; if (f.t <= 0) { f.m.removeFromParent(); falls.splice(i, 1); } } }
+  function hole(x, y, z, r) { const q = list(), old = q.find(b => hyp(b[0] - x, b[1] - y, b[2] - z) < 1.6); if (old) { undress(old); old[3] = +Math.min(3.6, old[3] + r * .36).toFixed(2); old[4] = G().day; } else q.push([+x.toFixed(1), +y.toFixed(1), +z.toFixed(1), +r.toFixed(2), G().day]); while (q.length > KEEP) { undress(q[0]); q.shift(); } upload(); }
+  /** a building came down: its holes go with it */
+  function forget(f) { const q = list(); for (let i = q.length - 1; i >= 0; i--) if (f(q[i][0], q[i][2])) { undress(q[i]); q.splice(i, 1); } upload(); }
+  const sm = createSmash(L, { hole, forget, blasts: list }), fx = sm.fx;
+  /** something went off at this point. pow 1 = pipe bomb, 1.6 = rocket */
+  function boom(x, y, z, pow = 1, R = 7) {
+    if (L.peace(x, z)) return 0; const fort = L.fortNear?.(x, z, 2), wall = !fort && solidB(x, z, 1.5), school = wall && /school/.test(g.near(x, z, 3)?.b.c || ''), n = wall && inward(x, z); if (fort) { hits++; if (fort !== 'lantern' && L.addRep) L.addRep(fort, -8); }
+    if ((wall || fort) && !school) { hole(x, y, z, 1.25 * pow); fx.spray(x, y, z, fort ? 16 : 14, 1, COL.wood, { s: 1.4, v: 6, up: 5, dir: n && [-n[0], -n[1]], spread: 4 }); fx.spray(x, y, z, 10, 0, fort ? COL.dark : COL.brick, { s: 1.3, v: 6, up: 5, dir: n && [-n[0], -n[1]], spread: 4 }); fx.dust(x, y, z, 2 * pow, 8); if (wall && pow > 1.3) g.burn2?.(x, y, z); }
+    return sm.blast(x, y, z, pow, R) || wall || fort ? 1 : 0;
   }
-  function clear() { for (const b of [...shown.keys()]) undress(b); for (const j of junk) j.o.removeFromParent(); for (const f of falls) f.m.removeFromParent(); junk.length = falls.length = 0; B.fill(0); }
+  let slow = 0;
+  function step(dt) { if ((slow -= dt) <= 0) { slow = .5; upload(); const q = list(); for (const b of q) { const d = hyp(b[0] - S.x, b[2] - S.z); if (d < 130) dress(b); else if (d > 170 && shown.has(b)) undress(b); } for (const b of [...shown.keys()]) if (!q.includes(b)) undress(b); } sm.step(dt); }
+  function clear() { for (const b of [...shown.keys()]) undress(b); B.fill(0); sm.clear(); }
   /** clans patch their walls after three days, and grown over places are forgotten */
   function day() { const q = list(), d = G().day; for (let i = q.length - 1; i >= 0; i--) if (L.fortNear?.(q[i][0], q[i][2], 3) && d - q[i][4] >= 3) { undress(q[i]); q.splice(i, 1); } }
-  return { boom, gone, holeAt, step, clear, day, shootCar, carsNear, list, get cars() { return cars2; }, get hits() { return hits; } };
+  return { ...sm, boom, holeAt, step, clear, day, list, get cars() { return sm.cars; }, get count() { return sm.count; }, get hits() { return hits; } };
 }
