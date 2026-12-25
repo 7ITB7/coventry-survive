@@ -329,6 +329,7 @@ float zBeard(vec3 r,float s){ if(s<.5||r.z>.03) return 0.; float ax=abs(r.x), fr
   /** opt.aim = pitch in rad (up +); opt.ride = {seat,gripL,gripR,pegL,pegR} world points */
   function set(id,x,y,z_,h,anim='idle',rate=1,opt=null){ const z=of(id); if(!z)return; z.x=x;z.y=y;z.z=z_;z.hd=h;z.rate=rate; z.aimT=opt&&opt.aim||0; z.gy=opt&&opt.grab!=null?opt.grab:NaN; { const mt=opt&&opt.t!=null?+opt.t:null; if(mt!=null&&z.mt!=null&&mt<z.mt-.25&&anim===z.anim){snap(z,0);z.aw[3]=0;} z.mt=mt; } { const g=opt&&opt.gun!=null&&z.w?opt.gun:null; if(g==null)z.rg=null; else { if(z.rg==null)z.rga=g; let d=(g-z.rga+PI*3)%(PI*2)-PI; z.rga+=d*.35; z.rg=g; } } if(!F[anim])anim='idle'; const rd=opt&&opt.ride; if(anim==='ride'&&!rd&&!z.hasRide)anim='idle';
     if(rd){ z.hasRide=true; const c=C(h),s=S(h),k=1/z.scale,b=z.rb; let i=0; for(let j=0;j<5;j++){const q=j===0?rd.seat:j===1?rd.gripR:j===2?rd.gripL:j===3?rd.pegR:rd.pegL,dx=q.x-x,dy=q.y-y,dz=q.z-z_; b[i++]=(dx*c+dz*s)*k;b[i++]=dy*k;b[i++]=(-dx*s+dz*c)*k;} } else if(anim!=='ride')z.hasRide=false;
+    if(anim!==z.anim&&z.anim==='die'&&opt&&opt.up){ z.anim='idle'; z.t=0; snap(z,1); z.fade=-1; }
     if(anim!==z.anim&&z.anim!=='die'){ if(!((anim==='aim'||anim==='shoot')&&(z.anim==='aim'||z.anim==='shoot')&&!(z.w&&z.w.bow))||z.anim==='idle')snap(z,0); else snap(z,.5); z.bs=z.anim==='roll'||z.anim==='land'?1.2:QUICK[anim]||1; z.aw[3]=0; if(anim==='shoot')z.kick=1; if((anim==='aim')&&z.anim==='shoot'&&z.w&&z.w.bow)z.t=9; else if(ONE[anim])z.t=0; z.anim=anim; if(anim==='hit')z.a.hs=-z.a.hs; } }
   function hold(id,w){ const z=of(id); if(!z)return; if(w in ALIAS)w=ALIAS[w]; const d=w?WD[w]:null,n=d&&has('w_'+w)?d:null; if(n===z.w)return; z.w=n; bd[(z.row*ROWW+MR+6)*4+1]=n?ix['w_'+w]:-1; if(z.solved)snap(z,Math.min(z.bl,.3)); }
   const kill=z=>{Z[z.row]=null;free.push(z.row);const i=live.indexOf(z);if(i>=0){live[i]=live[live.length-1];live.pop();}};
@@ -420,7 +421,9 @@ float zBeard(vec3 r,float s){ if(s<.5||r.z>.03) return 0.; float ax=abs(r.x), fr
     const s=z.scale,ch=C(z.hd),sh=S(z.hd); for(let k=0;k<2;k++){const c=k?LL:LR,x=(AN[0]+z.P[c])*(k?-s:s),w=z.P[c+2]*s; const y=cl(z.sx*(x*ch-w*sh)+z.sz*(x*sh+w*ch)+h0-z.y,-.22,.22); if(k)z.fL=y;else z.fR=y;} }
   function blood(x,y,z,dx=0,dz=0){ if(pLive===0){pO.x=Math.round(x);pO.y=Math.round(y);pO.z=Math.round(z);} const P=pg.attributes.position.array,Sz=pg.attributes.aS.array; for(let i=0;i<20;i++){const k=pi=(pi+1)%NP,m=i<5,r=Math.random; P[k*3]=x-pO.x+(r()-.5)*.05;P[k*3+1]=y-pO.y+(r()-.5)*.05;P[k*3+2]=z-pO.z+(r()-.5)*.05; const s=m?.7:1.2+2*r(); pv[k*4]=dx*s+(r()-.5)*1.5;pv[k*4+1]=(m?.2:.6)+r()*1.3;pv[k*4+2]=dz*s+(r()-.5)*1.5;pv[k*4+3]=m?.18+r()*.14:.35+r()*.35;Sz[k]=m?.07+r()*.07:.007+r()*.012;} pLive=1;pts.visible=true; }
   const xyz=(out,a,i)=>{out.x=a[i];out.y=a[i+1];out.z=a[i+2];return out;};
-  return {ridegun:true,has:n=>has(n)||(F[n]!=null&&n in F),group,spawn,set,hold,blood,looks:id=>of(id)?.look,update,
+  /** the colour of the shirt somebody with this seed and look gets, for the sleeves you see in first person */
+  const shirtOf=(seed,lk={})=>{ const r=rnd((seed*2654435761)|0); for(let i=0;i<4;i++)r(); if(!lk.top)r(); if(lk.hair===undefined)r(); return lk.topColor?col(lk.topColor):pick(TOPC[lk.top||'ken']||TOPC.tee,r); };
+  return {shirtOf,ridegun:true,has:n=>has(n)||(F[n]!=null&&n in F),group,spawn,set,hold,blood,looks:id=>of(id)?.look,update,
     /** recoil without changing the anim (rapid fire while 'aim' is set) */ kick(id){const z=of(id);if(z)z.kick=1;},
     hitFlash(id){const z=of(id);if(z){z.flash=1;if(z.anim==='hit'&&z.t>.1){z.t=0;snap(z,0);z.a.hs=-z.a.hs;}}},
     headPos(id,out={}){const z=of(id);if(!z)return null;if(!z.solved){out.x=z.x;out.y=z.y+1.66*z.scale;out.z=z.z;return out;}return xyz(out,z.hp,0);},

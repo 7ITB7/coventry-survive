@@ -160,9 +160,9 @@ export default function createCrime(L) {
   // ------------------------------------------------------------------ running people over
   /** x, z = you, s, c = the way you are going, v = speed, r = half as wide as you are, len = how far ahead. Gives back how much speed is left */
   function ram(x, z, s, c, v, r, len, heavy) {
-    let k = 1; for (const p of [...men]) { if (p.st === 'dead' || p.tower || p.rd || p.out > 0 || p.ran > clock) continue; const dx = p.x - x, dz = p.z - z, u = dx * s + dz * c, w = dx * -c + dz * s; if (u < -.5 || u > 9 || Math.abs(w) > r + 1.2) continue; if (own(p) && !quiet(p)) continue;
-      if (u > len) { if (v > 7 && !(p.jump > clock)) { p.jump = clock + 2.4; if (R() < (own(p) ? .8 : p.role === 'civ' ? .5 : .35)) { p.dod = .42; const q = Math.sign(w || R() - .5); p.dx = -c * q; p.dz = s * q; } } continue; } if (Math.abs(w) > r + .3 || v < 4) continue; if (own(p) && p.jump > clock && R() < .6) continue;
-      p.ran = clock + .8; g.damage(p, (heavy ? 50 : 14) + v * (heavy ? 13 : 7), false, s, c, true); g.snd.play('hit_blunt'); g.shake(.4); g.buzz(30); k *= heavy ? .94 : .8; } return k;
+    if (G().vs) clock += .016; let k = 1; for (const p of [...men]) { if (p.st === 'dead' || p.tower || p.rd || p.out > 0 || p.ran > clock) continue; const dx = p.x - x, dz = p.z - z, u = dx * s + dz * c, w = dx * -c + dz * s; if (u < -.5 || u > 9 || Math.abs(w) > r + 1.2) continue; if (own(p) && !quiet(p)) continue;
+      if (u > len) { if (v > 7 && !(p.jump > clock)) { p.jump = clock + 2.4; if (R() < (own(p) ? .8 : p.role === 'civ' ? .5 : .35)) { p.dod = .42; const q = Math.sign(w || R() - .5); p.dx = -c * q; p.dz = s * q; } } continue; } if (Math.abs(w) > r + (p.net ? .6 : .3) || v < 4) continue; if (own(p) && p.jump > clock && R() < .6) continue;
+      p.ran = clock + .8; g.direct = 2; g.damage(p, (heavy ? 50 : 14) + v * (heavy ? 13 : 7), false, s, c, true); g.direct = 0; g.snd.play('hit_blunt'); g.shake(.4); g.buzz(30); k *= heavy ? .94 : .8; } return k;
   }
 
   // ------------------------------------------------------------------ the mark over somebody who is running to tell
