@@ -88,6 +88,33 @@ void main(){ vec3 c; float a;
     for (const p of parts) { const e = Math.exp(-p.drag * dt); p.vx *= e; p.vz *= e; p.vy = p.vy * e - p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.w * dt; const k = p.t / p.T, i = n++ * 4; A[i] = p.x; A[i + 1] = p.y; A[i + 2] = p.z; A[i + 3] = p.r0 + (p.r1 - p.r0) * (1 - (1 - k) ** 2.2); B[i] = p.rot; B[i + 1] = p.a * Math.min(1, p.t / (p.in * p.T + 1e-3)) * (1 - k) ** (p.k === 4 ? .6 : 1.3); B[i + 2] = p.k; D[i] = p.c.r; D[i + 1] = p.c.g; D[i + 2] = p.c.b; V[i] = p.vx; V[i + 1] = p.vy; V[i + 2] = p.vz; V[i + 3] = p.glow; }
     pg.instanceCount = n; pmesh.visible = n > 0; if (n) for (const a of arr) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
   }
+  // an open hydrant: one upright sheet of water that turns with the camera
+  const JG = new THREE.InstancedBufferGeometry(), ja = new THREE.InstancedBufferAttribute(new Float32Array(8), 4); JG.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); JG.setIndex([0, 1, 2, 0, 2, 3]); JG.setAttribute('aP', ja); JG.instanceCount = 0;
+  const jm = new THREE.ShaderMaterial({ fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.fog]), uT: z0(0), uDim: pm.uniforms.uDim, uSunCol: pm.uniforms.uSunCol, uSkyCol: pm.uniforms.uSkyCol },
+    vertexShader: `attribute vec4 aP; varying vec2 vU;
+#include <common>
+#include <fog_pars_vertex>
+void main(){ vU=position.xy; vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0])); vec3 transformed=aP.xyz+r*position.x*2.*(.4+.6*aP.w)+vec3(0.,position.y*5.4*aP.w,0.); vec4 mvPosition=viewMatrix*vec4(transformed,1.); gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+    fragmentShader: `uniform float uT,uDim; uniform vec3 uSunCol,uSkyCol; varying vec2 vU;
+#include <common>
+#include <fog_pars_fragment>
+float j1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+float j2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(j1(i),j1(i+vec2(1.,0.)),f.x),mix(j1(i+vec2(0.,1.)),j1(i+vec2(1.,1.)),f.x),f.y); }
+void main(){ float x=vU.x,y=vU.y,ax=abs(x), top=.94+.03*sin(uT*7.)+.05*(j2(vec2(x*5.,uT*6.))-.5), w=mix(.05,.16,y*y);
+ float up=smoothstep(w,w*.3,ax+(j2(vec2(x*18.,y*7.-uT*9.))-.5)*.07)*smoothstep(top,top-.4,y)*(.55+.6*j2(vec2(x*44.,y*4.-uT*10.)));
+ float q=sqrt(max(0.,1.-y/top)),u=ax/max(.04,q),n=j2(vec2(u*13.*sign(x)+40.,q*8.-uT*3.2))*.5+j2(vec2(u*40.*sign(x)+9.,q*34.-uT*11.))*.5;
+ float down=smoothstep(1.,.45,u)*smoothstep(top,top-.06,y)*smoothstep(.44,.70,n)*(.5+.5*smoothstep(0.,.1,y));
+ float a=clamp(up*.92+down*.62,0.,.94); if(a<.01) discard; vec3 c=vec3(.88,.95,.97)*uDim*(uSkyCol*(.62+.4*n)+uSunCol*(.22+.3*up))*RECIPROCAL_PI*1.2;
+ gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ #include <fog_fragment>
+ gl_FragColor=vec4(gl_FragColor.rgb*a,a); }` });
+  const jets3 = new THREE.Mesh(JG, jm); jets3.frustumCulled = false; jets3.renderOrder = 12; jets3.visible = false; root.add(jets3);
+  /** L = [{ x, y, z, k: how strong it still is }, ...] */
+  function jets(L, dt) { const n = Math.min(2, L.length); jets3.visible = n > 0; JG.instanceCount = n; if (!n) return; jm.uniforms.uT.value = (jm.uniforms.uT.value + dt) % 600; for (let i = 0; i < n; i++) ja.setXYZW(i, L[i].x, L[i].y + .06, L[i].z, .3 + .7 * L[i].k); ja.needsUpdate = true; }
   const DUST = ['#b7a88f', '#a7977d', '#c6baa4'], SMOKE = ['#3a3734', '#4a4642', '#2b2927'], WET = ['#e4edf0', '#f2f7f8', '#cfdde2'], FIRE = col('#ffb053'), EMBER = col('#ff8a2a'), ARC = col('#bfe0ff');
   const dust = (x, y, z, s = 1, n = 5, c = DUST, dir) => { for (let i = 0; i < n; i++) { const a = R() * TAU, v = s * (.4 + R() * 1.5); puff(x + (R() - .5) * s * .5, y + R() * s * .3, z + (R() - .5) * s * .5, { c, vx: Math.sin(a) * v + (dir ? dir[0] * s * 2 : 0), vz: -Math.cos(a) * v + (dir ? dir[1] * s * 2 : 0), vy: .3 + R() * s, r0: s * .3, r1: s * (.9 + R() * .8), t: 1 + R() * 1.4 * Math.min(2, s), a: .72, drag: 1.8 }); } };
   const smoke = (x, y, z, s = 1, o = {}) => puff(x, y, z, { c: SMOKE, vx: (R() - .5) * .8, vz: (R() - .5) * .8, vy: 1.1 + R() * 1.2, r0: s * .5, r1: s * (1.8 + R()), t: 3.5 + R() * 2.5, a: .62, drag: .25, in: .12, ...o });
@@ -166,5 +193,5 @@ void main(){ vec3 c; float a;
   let indoors = 0; /** light = how bright the room is, 0 outdoors */
   const setDim = (k, light = 0) => { indoors = light; pm.uniforms.uDim.value = light ? k * .6 : 1; if (!light) uIn.value.setRGB(0, 0, 0); };
   const stepRoom = () => { if (!indoors) return; const s = U.uSkyCol.value, q = U.uSunCol.value, e = ((s.r * .3 + s.g * .55 + s.b * .15) * 6.5 + q.r * Math.max(U.uSun.value.y, .05) * .5) * .8 * Math.max(ctx.renderer.toneMappingExposure, .5) ** -.85 * indoors / Math.PI; uIn.value.setRGB(e * 1.06, e, e * .88); };
-  return { root, setDim, bit, spray, puff, dust, smoke, sparks, splash, flame, fireball, hole, scorch, setStumps, rubble, colors: { DUST, SMOKE, WET, FIRE, EMBER, ARC }, get busy() { return parts.length + bits[0].length + bits[1].length + bits[2].length; }, step(dt) { stepRoom(); stepBits(dt); stepParts(dt); }, clear() { bits.forEach(b => b.length = 0); parts.length = 0; hn = sn = 0; holes.count = 0; holes.visible = scm.visible = stumps.visible = false; sp.fill(0); sg.attributes.position.needsUpdate = true; stumps.count = 0; stepBits(0); stepParts(0); } };
+  return { root, setDim, bit, spray, puff, jets, dust, smoke, sparks, splash, flame, fireball, hole, scorch, setStumps, rubble, colors: { DUST, SMOKE, WET, FIRE, EMBER, ARC }, get busy() { return parts.length + bits[0].length + bits[1].length + bits[2].length; }, step(dt) { stepRoom(); stepBits(dt); stepParts(dt); }, clear() { bits.forEach(b => b.length = 0); parts.length = 0; hn = sn = 0; holes.count = 0; holes.visible = scm.visible = stumps.visible = false; sp.fill(0); sg.attributes.position.needsUpdate = true; stumps.count = 0; jets([], 0); stepBits(0); stepParts(0); } };
 }

@@ -233,7 +233,7 @@ export default async function create(ctx) {
         }
         thing('pole', x, z, y, a, h, m0, [pit], { key: key(x, z), tr })
         // the village has hydrants beside some of the Main Street poles
-        if (c && x + cx > 2450 && x + cx < 3480 && z + cz > 660 && z + cz < 1200 && h1(r * 9e5 | 0) < .42 && MAJ.has(nearRank(x + cx, z + cz)?.cls)) { const X = x + c[3] * 1.9, Z = z + c[4] * 1.9; (hyds ||= []).push([X, Z, hgt(X, Z, y)]) }
+        if (c && x + cx > 2450 && x + cx < 3480 && z + cz > 660 && z + cz < 1200 && h1(r * 9e5 | 0) < .42 && MAJ.has(nearRank(x + cx, z + cz)?.cls)) { const X = x + c[3] * 1.9, Z = z + c[4] * 1.9; if (Math.abs(hgt(X + 1, Z, y) - hgt(X - 1, Z, y)) + Math.abs(hgt(X, Z + 1, y) - hgt(X, Z - 1, y)) < .55) (hyds ||= []).push([X, Z, hgt(X, Z, y)]) }
       }
       // wires
       for (const [x1, z1, y1, x2, z2, y2, k] of D.wires || []) {
