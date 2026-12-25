@@ -145,7 +145,7 @@ function patchVertex(s) {
   return s.replace('#include <common>', '#include <common>\n' + VPARS)
     .replace('void main() {', 'void main() {\n treeVertex();')
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tNor;')
-    .replace('#include <begin_vertex>', 'vec3 transformed=tPos;');
+    .replace('#include <begin_vertex>', 'vec3 transformed=tPos;').replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n if(covB[0].w>0.&&covGone((modelMatrix*vec4(iA.xyz,1.)).xyz)) gl_Position=vec4(0.,0.,-2.,1.);\n#endif');
 }
 
 async function gunzip(b) { const u = new Uint8Array(b, 0, 2); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }
@@ -249,7 +249,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
     float S=mix(iR.x, max(iR.x*.3,iR.z), uBare); float top=iR.y*2.*h;
     vX=vec4(S*smoothstep(0.,.8,(top-py)/max(top,1.)), g>.004?-g:(e>.004?1.-e:1.), 0., dh); vK=vec3(isDecid(kind)?1.:0.,hs,py/h);
   }`)
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tN;').replace('#include <begin_vertex>', '');
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tN;').replace('#include <begin_vertex>', '').replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n if(covB[0].w>0.&&covGone(wb)) gl_Position=vec4(0.,0.,-2.,1.);\n#endif');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS.replace(/varying vec4 vT;.*vX;/s, 'varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; varying vec3 vK;') + 'uniform sampler2D uFarA, uFarN;\n' + SNOWF)
       .replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`

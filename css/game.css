@@ -90,7 +90,9 @@
 #ui .obj.mis{border-left-color:#c77dff}.mis .arw{color:#d9a6ff}
 .clan{border-left:5px solid var(--c);padding-left:10px;margin:0 0 6px}.clan .chips{margin:2px 0 8px}.clan .chips:empty{display:none}
 .cine .ttl,.cine .mbar{visibility:hidden}
-@media (max-width:599px){.mbar{left:auto;right:var(--r);transform:none;width:148px;top:calc(var(--t) + 96px)}.ride.rg .acts2{bottom:calc(var(--b) + 172px)}}
+@media (max-width:599px){.mbar{left:auto;right:var(--r);transform:none;width:148px;top:calc(var(--t) + 150px)}.ride.rg .acts2{bottom:calc(var(--b) + 172px)}}
 @media (max-height:480px){.ttl{top:20%}.mbar{top:calc(var(--t) + 6px)}}
 @media (prefers-reduced-motion:reduce){.ttl.on,.ttl.on.big,.mbar.hot p b{animation-duration:.01s}}
 .svcard .ed{margin:-5px 0 2px;font-size:17px;font-weight:700;color:#f2c14e}
+
+.lift{display:none;right:var(--r);top:calc(var(--t) + 204px);flex-direction:column;gap:10px}.sv.fly .lift{display:flex}#ui .lift .fb{width:62px;height:62px;position:static}#ui .lift .fb svg{width:30px;height:30px;transform:rotate(0)}#ui .lift .dn svg{transform:rotate(180deg)}#ui .lift .on{background:var(--red)}.sv.fly .menu2{display:none}

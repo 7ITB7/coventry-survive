@@ -8,7 +8,7 @@ import createCrowd from './crowd.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; }, hyp = Math.hypot, R = Math.random, pick = a => a[R() * a.length | 0];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (h, to, m) => h + clamp(wrap(to - h), -m, m), to = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z)), dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 /** what you can fire with one hand on the bars */
-export const RIDEGUN = ['smg', 'sawed', 'revolver', 'pistol', 'quiet', 'molotov', 'pipebomb'];
+export const RIDEGUN = ['smg', 'mp5', 'sawed', 'revolver', 'pistol', 'quiet', 'molotov', 'pipebomb'];
 const ORD = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
 export default function createQuests(L) {

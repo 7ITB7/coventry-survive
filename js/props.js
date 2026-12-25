@@ -249,7 +249,7 @@ export default async function create(ctx) {
       for (const [x, z, y, a, k] of D.lamps || []) { if (k) put(list, 'post', x + cx, y, z + cz, a); else put(list, 'arm', x + cx, y + 7.9, z + cz, a); const d = k ? .3 : 2.4; glow.push(x + Math.sin(a) * d, y, z - Math.cos(a) * d, k ? 6 : 11) }
       for (const c of D.cars || []) {
         const [x, z, y, a, L] = c, r = h1(Math.round(x * 20) ^ Math.round(z * 20) << 12 ^ tile.j << 5), r2 = h1(r * 1e8 | 0); const k = c[5] && CAR[c[5]] ? c[5] : L > 5.35 ? 'pickup' : L > 4.9 ? (r < .45 ? 'pickup' : r < .8 ? 'suv' : 'sedan') : L > 4.4 ? (r < .55 ? 'suv' : 'sedan') : r < .5 ? 'hatch' : 'suv'
-        let s = r2 * 100, pc = PAINT[0]; for (const p of PAINT) { if ((s -= p[3]) < 0) { pc = p; break } } const ca = Math.cos(a), sa = Math.sin(a), hf = (f, r) => hgt(x + sa * f + ca * r, z - ca * f + sa * r, y), tl = (t) => Math.atan(Math.max(-.2, Math.min(.2, t || 0))), cy = (hf(1.4, 0) + hf(-1.4, 0)) / 2 + .015, sc = Math.min(1.06, Math.max(.92, (L || CAR[k].L) / CAR[k].L)); put(list, 'car_' + k, x + cx, cy, z + cz, a, { tx: tl((hf(1.4, 0) - hf(-1.4, 0)) / 2.8), tz: tl((hf(0, .8) - hf(0, -.8)) / 1.6), sz: sc, sx: .5 + sc * .5, sy: .6 + sc * .4, col: pc.slice(0, 3) })
+        let s = r2 * 100, pc = PAINT[0]; for (const p of PAINT) { if ((s -= p[3]) < 0) { pc = p; break } } const ca = Math.cos(a), sa = Math.sin(a), hf = (f, r) => hgt(x + sa * f + ca * r, z - ca * f + sa * r, y), tl = (t) => Math.atan(Math.max(-.2, Math.min(.2, t || 0))), cy = (hf(1.4, 0) + hf(-1.4, 0)) / 2 + .015, sc = Math.min(1.06, Math.max(.92, (L || CAR[k].L) / CAR[k].L)); (tile.user.cars ||= []).push({ x: x + cx, y: cy, z: z + cz, a, k }); put(list, 'car_' + k, x + cx, cy, z + cz, a, { tx: tl((hf(1.4, 0) - hf(-1.4, 0)) / 2.8), tz: tl((hf(0, .8) - hf(0, -.8)) / 1.6), sz: sc, sx: .5 + sc * .5, sy: .6 + sc * .4, col: pc.slice(0, 3) })
       }
       for (const r of D.rail || []) rail(lin, r, tile, hgt)
       for (const f of D.fence || []) fence(lin, f, hgt)
@@ -400,7 +400,7 @@ function signMaterial(ctx, tex) {
   return m
 }
 function propMaterial(ctx, tex) {
-  const { THREE, u: U } = ctx, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: 0 }), z = { value: 0 }
+  const { THREE, u: U } = ctx, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, metalness: 0 }), z = { value: 0 }; m.defines = { ...m.defines, COV_BREAK: 1 }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tD: { value: tex.d }, uNight: U.uNight || z, uSnow: U.uSnow || z, uEnv: { get value() { return ctx.scene?.environment ? 0 : .32 } }, uSkyC: U.uSkyCol || { value: new THREE.Color(.6, .7, .8) }, uGndC: U.uGroundCol || { value: new THREE.Color(.2, .2, .15) } })
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aT; varying float vT; varying vec2 vP; varying vec3 vI; varying float vH;')

@@ -2,7 +2,7 @@
 import {LAYERS,L,TSCALE,F_NOSNOW,F_GRIME,F_ROOF,F_LAMP,footprints} from './houses_gen.js'
 const mkArr=(ctx,d,S,srgb)=>{const {THREE}=ctx,t=new THREE.DataArrayTexture(d,S,S,LAYERS.length);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(ctx.quality>1?8:4,ctx.renderer.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t}
 
-function material(ctx,tA,tB){const {THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});m.name='houses'
+function material(ctx,tA,tB){const {THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});m.name='houses';m.defines={...m.defines,COV_BREAK:1}
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{hA:{value:tA},hB:{value:tB},uSnow:u.uSnow,uNight:u.uNight,uSkyCol:u.uSkyCol,uGroundCol:u.uGroundCol,uSun:u.uSun,uSunCol:u.uSunCol})
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
 attribute float aLift; attribute vec4 aCol; attribute vec4 aExt;

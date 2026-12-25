@@ -46,7 +46,7 @@ export default async function create(ctx){
   const [tFace,tNor,tRock]=await Promise.all([T('walls_face.jpg',true),T('walls_n.jpg',false),T('walls_rock.jpg',true)]);
   const u=ctx.u||{}, uSnow=u.uSnow||{value:0}, uNear={value:NEAR_Q[ctx.quality??2]}, uCam={value:new THREE.Vector3()};
   // snow on up-facing stone, darker damp foot, per-stone texture shift
-  const patch=(m,inst)=>{ m.onBeforeCompile=s=>{ s.uniforms.uSnow=uSnow; s.uniforms.uWNear=uNear; s.uniforms.uWCam=uCam;
+  const patch=(m,inst)=>{ m.defines={...m.defines,COV_BREAK:1}; m.onBeforeCompile=s=>{ s.uniforms.uSnow=uSnow; s.uniforms.uWNear=uNear; s.uniforms.uWCam=uCam;
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWN;varying vec3 vWP;uniform vec3 uWCam;uniform float uWNear;')
         .replace('#include <uv_vertex>','#include <uv_vertex>'+(inst?'\n{vec3 o=instanceMatrix[3].xyz; vMapUv+=fract(o.xz*vec2(.713,.391)+o.y);}':''))
         .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n'+(inst?'vWN=normalize(mat3(instanceMatrix)*(objectNormal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz))));':'vWN=objectNormal;'))

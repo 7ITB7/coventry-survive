@@ -5,19 +5,24 @@ import {SunLight} from './sunlight.js';
 const {ShaderChunk:SC,UniformsLib,ShaderLib}=THREE;
 // Uniform values shared BY REFERENCE with every material: plain objects survive UniformsUtils.clone() (it only clones three.js types).
 const V=()=>({x:0,y:0,z:0,w:0});
-export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covMist:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()}}; haze.covHeadO.value.y=-.55;
+export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covMist:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()},covB:{value:new Float32Array(48)}}; haze.covHeadO.value.y=-.55;
 export function patchShaders(){
-  SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW;\n#endif';
-  SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#endif';
+  SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW; uniform vec4 covB[12]; bool covGone(vec3 p){ for(int i=0;i<12;i++){ vec4 b=covB[i]; if(b.w<=0.) return false; if(distance(b.xz,p.xz)<b.w*1.7) return true; } return false; }\n#endif';
+  SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#if defined(USE_BATCHING)&&defined(COV_BREAK)\n if(covB[0].w>0.&&covGone((modelMatrix*batchingMatrix*vec4(0.,0.,0.,1.)).xyz)) gl_Position=vec4(0.,0.,-2.,1.);\n#endif\n#endif';
   SC.fog_pars_fragment=`#ifdef USE_FOG
  varying vec3 vFogW; uniform vec3 fogColor; uniform vec4 covHzA,covHzB,covHzC,covHzS,covMist,covHead,covHeadO;
  #define vFogDepth length(vFogW)
+ #ifdef COV_BREAK
+ uniform vec4 covB[12]; float covChar=0.;
+ void covCut(){ if(covB[0].w<=0.) return; vec3 w=vFogW+cameraPosition; for(int i=0;i<12;i++){ vec4 b=covB[i]; if(b.w<=0.) return; vec3 d=w-b.xyz; float q=dot(d,d); if(q>b.w*b.w*4.) continue; q=sqrt(q)/b.w; float n=1.+.13*sin(w.x*7.3+w.y*3.1)*sin(w.y*8.1+w.z*2.7)+.09*sin(w.z*17.+w.y*13.)*sin(w.x*15.); if(q<n*.86) discard; covChar=max(covChar,smoothstep(1.9,.9,q*(2.-n))); } }
+ #endif
  vec3 covHazeColor(vec3 v){ float l=length(v.xz); float s=l>1e-4?dot(v.xz/l,covHzS.xz):0.; return s>0.?mix(covHzA.rgb,covHzB.rgb,pow(s,covHzB.w)):mix(covHzA.rgb,covHzC.rgb,s*s); }
  vec3 covHaze(vec3 c){ float d=length(vFogW); vec3 v=vFogW/max(d,1e-3); float a=max(cameraPosition.y-150.,0.),q=vFogW.y*covHzS.y; float f=exp(-a*covHzS.y)*(abs(q)>1e-3?(1.-exp(-q))/q:1.);
   vec3 e=exp(-d*(vec3(5.8e-6,13.5e-6,30e-6)+covHzA.w*f)); vec3 hz=covHazeColor(v); c=c*e+hz*(1.-e);
   if(covMist.x>0.){ float k=covMist.y,y0=cameraPosition.y-covMist.z,q2=vFogW.y*k,g=covMist.x*exp(-clamp(y0*k,-3.,60.))*(abs(q2)>1e-3?(1.-exp(-clamp(q2,-20.,60.)))/q2:1.); c=mix(hz*covMist.w,c,exp(-min(d*g,12.))); }
   return c; }
 #endif`;
+  SC.clipping_planes_fragment='#if defined(USE_FOG)&&defined(COV_BREAK)&&!defined(USE_BATCHING)\n covCut();\n#endif\n'+SC.clipping_planes_fragment; SC.color_fragment+='\n#if defined(USE_FOG)&&defined(COV_BREAK)&&!defined(USE_BATCHING)\n diffuseColor.rgb*=1.-.86*covChar;\n#endif';
   // haze belongs in linear light, before tone mapping
   SC.tonemapping_fragment=`#if defined(USE_FOG) && !defined(COV_FOGGED)
 #define COV_FOGGED

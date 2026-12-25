@@ -1,7 +1,8 @@
 // Survive mode, the living: rides, dogs, factions, jobs, trades. Plain data. Factions, survivors and their stories are invented.
 export const RIDES = {
   quad: { n: 'Quad', road: 20, off: 14, acc: 7.5, L: 1.32, steer: .6, grip: 7.6, r: .72, sips: 210 },
-  dirt: { n: 'Dirt bike', road: 27, off: 17, acc: 10, L: 1.42, steer: .66, grip: 8.6, r: .5, sips: 170 }
+  dirt: { n: 'Dirt bike', road: 27, off: 17, acc: 10, L: 1.42, steer: .66, grip: 8.6, r: .5, sips: 170 },
+  heli: { n: 'Helicopter', road: 46, off: 46, acc: 9, L: 3, steer: .6, grip: 8, r: 1.6, sips: 520 }, balloon: { n: 'Hot air balloon', road: 9, off: 9, acc: 2, L: 3, steer: .4, grip: 4, r: 1, sips: 900 }
 };
 export const LIVERY = ['red', 'green', 'blue', 'orange', 'yellow', 'black', 'white', 'tan'];
 export const DOGS = {
@@ -33,7 +34,8 @@ export const TRADES = [
   [['scrap', 5], ['ammo9', 14]], [['cloth', 4], ['bandage', 3]], [['beans', 2], ['shells', 6]], [['wood', 6], ['nails', 16]], [['parts', 2], ['gas', 1]], [['meat', 3], ['ammo30', 6]], [['soup', 2], ['kit', 1]], [['ammo9', 10], ['beans', 3]],
   [['parts', 3], ['!rifle', 1]], [['scrap', 9], ['!machete', 1]], [['steak', 3], ['!bow', 1]], [['nails', 20], ['parts', 2]], [['soda', 3], ['arrow', 8]], [['shells', 6], ['water', 4]], [['seeds', 2], ['apple', 6]], [['kit', 2], ['!shotgun', 1]],
   [['watch', 1], ['!carbine', 1]], [['ring', 1], ['ammo556', 60]], [['coin', 4], ['ammo30', 12]], [['whiskey', 2], ['!revolver', 1]], [['camera', 1], ['!crossbow', 1]], [['record', 2], ['kit', 2]], [['cigs', 3], ['gas', 1]], [['comic', 2], ['pipebomb', 2]],
-  [['cards', 1], ['coffee', 2]], [['leather', 3], ['vest', 1]], [['plate', 2], ['!smg', 1]], [['honey', 2], ['molotov', 3]], [['coin', 2], ['xbolt', 10]], [['ring', 2], ['!scoped', 1]], [['parts', 4], ['!sledge', 1]], [['jam', 3], ['!spikebat', 1]]
+  [['cards', 1], ['coffee', 2]], [['leather', 3], ['vest', 1]], [['plate', 2], ['!smg', 1]], [['honey', 2], ['molotov', 3]], [['coin', 2], ['xbolt', 10]], [['ring', 2], ['!scoped', 1]], [['parts', 4], ['!sledge', 1]], [['jam', 3], ['!spikebat', 1]],
+  [['watch', 2], ['!ar15', 1]], [['ring', 1], ['!mp5', 1]], [['coin', 5], ['!combat', 1]], [['camera', 2], ['!dmr', 1]], [['ring', 3], ['!fifty', 1]], [['watch', 1], ['ammo50', 6]], [['pipebomb', 3], ['rocket', 1]], [['ring', 1], ['rocket', 2]]
 ];
 export const JOBS = [
   { k: 'clear', t: n => `Clear ${n} zombies near the walls`, n: [6, 12], rep: 14 },
