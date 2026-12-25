@@ -12,9 +12,9 @@ export const DOGS = {
 };
 // p = middle of the fort, r = half length and half width, h = heading of the main gate
 export const FACTIONS = {
-  lake: { n: 'Lakeside Watch', x: 2342, z: 1110, r: [19, 16], a: .1, style: 'timber', tint: '#2f6f9f', emblem: 0, rep: 5, guns: ['rifle', 'pistol'], d: 'Boat people. Strict at the gate, fair in a trade', boss: 'Harbor master' },
-  farm: { n: 'Homestead Growers', x: -752, z: 1560, r: [23, 18], a: .35, style: 'sandbag', tint: '#4d7a3a', emblem: 1, rep: 20, guns: ['shotgun', 'rifle'], d: 'They kept planting. They feed whoever helps', boss: 'Field boss' },
-  kings: { n: 'Turnpike Kings', x: -2710, z: -2250, r: [21, 17], a: 0, style: 'scrap', tint: '#b5432a', emblem: 2, rep: -45, guns: ['pistol', 'shotgun'], d: 'They take what comes down Route 44. Keep away or go armed', boss: 'Road captain' },
+  lake: { n: 'Lakeside Watch', x: 2342, z: 1110, r: [19, 16], a: .1, style: 'timber', tint: '#2f6f9f', emblem: 0, rep: 5, guns: ['rifle', 'carbine', 'pistol'], d: 'Boat people. Strict at the gate, fair in a trade', boss: 'Harbor master' },
+  farm: { n: 'Homestead Growers', x: -752, z: 1560, r: [23, 18], a: .35, style: 'sandbag', tint: '#4d7a3a', emblem: 1, rep: 20, guns: ['shotgun', 'rifle', 'revolver'], d: 'They kept planting. They feed whoever helps', boss: 'Field boss' },
+  kings: { n: 'Turnpike Kings', x: -2710, z: -2250, r: [21, 17], a: 0, style: 'scrap', tint: '#b5432a', emblem: 2, rep: -45, guns: ['smg', 'sawed', 'pistol', 'shotgun', 'revolver'], d: 'They take what comes down Route 44. Keep away or go armed', boss: 'Road captain' },
   shelter: { n: 'The School Shelter', x: 2193, z: -470, r: [25, 19], a: 0, style: 'container', tint: '#d6d2c4', emblem: 0, rep: 30, guns: [], peace: 1, d: 'Open to everyone. No fighting on the school grounds', boss: 'Shelter lead' }
 };
 export const FIRST = ['Marlow', 'Tess', 'Dale', 'Rowan', 'June', 'Cole', 'Ivy', 'Wes', 'Nora', 'Hank', 'Lena', 'Otto', 'Pearl', 'Reid', 'Sadie', 'Gus', 'Mae', 'Vern', 'Cleo', 'Boyd', 'Faye', 'Nash', 'Willa', 'Roy'];
@@ -26,14 +26,16 @@ export const TALK = {
 // what a trader may offer: [give, n, get, n]
 export const TRADES = [
   [['scrap', 5], ['ammo9', 14]], [['cloth', 4], ['bandage', 3]], [['beans', 2], ['shells', 6]], [['wood', 6], ['nails', 16]], [['parts', 2], ['gas', 1]], [['meat', 3], ['ammo30', 6]], [['soup', 2], ['kit', 1]], [['ammo9', 10], ['beans', 3]],
-  [['parts', 3], ['!rifle', 1]], [['scrap', 9], ['!machete', 1]], [['steak', 3], ['!bow', 1]], [['nails', 20], ['parts', 2]], [['soda', 3], ['arrow', 8]], [['shells', 6], ['water', 4]], [['seeds', 2], ['apple', 6]], [['kit', 2], ['!shotgun', 1]]
+  [['parts', 3], ['!rifle', 1]], [['scrap', 9], ['!machete', 1]], [['steak', 3], ['!bow', 1]], [['nails', 20], ['parts', 2]], [['soda', 3], ['arrow', 8]], [['shells', 6], ['water', 4]], [['seeds', 2], ['apple', 6]], [['kit', 2], ['!shotgun', 1]],
+  [['watch', 1], ['!carbine', 1]], [['ring', 1], ['ammo556', 60]], [['coin', 4], ['ammo30', 12]], [['whiskey', 2], ['!revolver', 1]], [['camera', 1], ['!crossbow', 1]], [['record', 2], ['kit', 2]], [['cigs', 3], ['gas', 1]], [['comic', 2], ['pipebomb', 2]],
+  [['cards', 1], ['coffee', 2]], [['leather', 3], ['vest', 1]], [['plate', 2], ['!smg', 1]], [['honey', 2], ['molotov', 3]], [['coin', 2], ['xbolt', 10]], [['ring', 2], ['!scoped', 1]], [['parts', 4], ['!sledge', 1]], [['jam', 3], ['!spikebat', 1]]
 ];
 export const JOBS = [
   { k: 'clear', t: n => `Clear ${n} zombies near the walls`, n: [6, 12], rep: 14 },
   { k: 'bring', i: 'wood', t: n => `Bring ${n} wood`, n: [10, 18], rep: 12 }, { k: 'bring', i: 'scrap', t: n => `Bring ${n} scrap metal`, n: [6, 12], rep: 12 }, { k: 'bring', i: 'bandage', t: n => `Bring ${n} bandages`, n: [3, 5], rep: 14 },
   { k: 'bring', i: 'meat', t: n => `Hunt and bring ${n} raw meat`, n: [3, 6], rep: 14 }, { k: 'raid', t: () => 'Drive off the Turnpike Kings camp', n: [3, 5], rep: 24 }, { k: 'fetch', t: () => 'Bring back the lost supply crate', n: [1, 1], rep: 18 }
 ];
-export const REWARD = [['ammo9', 24], ['shells', 10], ['ammo30', 10], ['arrow', 12], ['kit', 2], ['gas', 2], ['parts', 4], ['beans', 5]];
+export const REWARD = [['ammo9', 24], ['shells', 10], ['ammo30', 10], ['arrow', 12], ['kit', 2], ['gas', 2], ['parts', 4], ['beans', 5], ['ammo556', 30], ['pipebomb', 2], ['molotov', 3], ['mre', 2], ['vest', 1], ['xbolt', 10]];
 // chance weights, herd size, how near they let you come (m), speeds, meat, when: d day, n night, any
 export const WILD = {
   deer: { n: 'deer', w: 5, herd: 3, shy: 30, walk: 1, run: 11, hp: 70, meat: 3, on: [0, 2, 3, 11, 14] }, buck: { n: 'buck', w: 2, herd: 1, shy: 34, walk: 1, run: 11, hp: 85, meat: 4, on: [0, 2, 3, 11, 14] },
