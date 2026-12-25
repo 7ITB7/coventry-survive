@@ -2,7 +2,7 @@
 // createFolk(L) -> folk. L = what life.js shares: graphics, people, solids, the game link g.
 import { ITEMS, WEAPONS } from './data.js';
 import { FACTIONS, REWARD, RIDES } from './people_data.js';
-import { MATE, RAE, MATE_TALK, BARKS, HOOD, SCENES } from './story.js';
+import { MATE, RAE, RAE_OLD, MATE_TALK, BARKS, HOOD, SCENES } from './story.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; }, hyp = Math.hypot, R = Math.random, pick = a => a[R() * a.length | 0];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (h, to, m) => h + clamp(wrap(to - h), -m, m), to = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z)), dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const HANDS = new Set(['fists']);
@@ -19,7 +19,7 @@ export default function createFolk(L) {
   const level = () => { const b = D()?.bond || 0; return b >= 60 ? 2 : b >= 25 ? 1 : 0; };
   function bond(n) { const d = D(); if (!d?.in) return; const a = level(); d.bond = clamp((d.bond || 0) + n, 0, 100); if (level() > a) g.hud.toast(level() === 1 ? `You and ${name()} are friends now. She hits harder next to you.` : `${name()} would walk into fire for you. Once a day she will drag you back from the edge.`); }
   function bark(k, force) { if (!D()?.in || !near(30) || (barkT > 0 && !force)) return; barkT = 9 + R() * 9; g.hud.sub(name(), pick(BARKS[k])); }
-  function make(x, z) { const d = D(), p = P(); if (!p || !d) return null; const id = p.spawn({ seed: 5, role: 'partner', look: lookOf(d) }); if (id < 0) return null; m = { mate: 1, man: 1, kind: 'man', id, x, z, y: T.floor(x, z), h: S.heading, st: d.in ? 'follow' : 'wait', foe: null, th: 0, cool: .6, shoot: 0, hit: 0, bt: 0, bend: 0, still: 0, inn: false, mag: 0, load: 0, wp: d.gun, held: null, t: 0, stuck: 0 }; m.mag = WEAPONS[d.gun]?.mag || 1; hold(d.gun); return m; }
+  function make(x, z) { const d = D(), p = P(); if (!p || !d) return null; if (d.look && Object.keys(d.look).length === Object.keys(RAE_OLD).length && Object.keys(RAE_OLD).every(k => d.look[k] === RAE_OLD[k])) d.look = { ...RAE }; const id = p.spawn({ seed: 5, role: 'partner', look: lookOf(d) }); if (id < 0) return null; m = { mate: 1, man: 1, kind: 'man', id, x, z, y: T.floor(x, z), h: S.heading, st: d.in ? 'follow' : 'wait', foe: null, th: 0, cool: .6, shoot: 0, hit: 0, bt: 0, bend: 0, still: 0, inn: false, mag: 0, load: 0, wp: d.gun, held: null, t: 0, stuck: 0 }; m.mag = WEAPONS[d.gun]?.mag || 1; hold(d.gun); return m; }
   function hold(k) { if (m && m.held !== k) { m.held = k; P().hold(m.id, k || null); } }
   function gone() { if (m) { P()?.remove(m.id); m = null; } unbike(); }
   function relook() { if (!m) return; const p = P(); p.remove(m.id); m.id = p.spawn({ seed: 5, role: 'partner', look: lookOf(D()) }); m.held = undefined; hold(D().gun); }
@@ -56,10 +56,11 @@ export default function createFolk(L) {
     if (!!inside() !== m.inn) { if (inside() && d.in && !home && !stay) { getOff(); const e = inside().I.entry; m.inn = true; m.x = e.x; m.z = e.z; m.y = inside().I.floor(e.x, e.z); m.foe = null; if (R() < .3) bark('in'); } else if (inside()) { P().set(m.id, m.x, m.y - 60, m.z, m.h, 'idle', 0); return; } else { m.inn = false; const q = spotNear(S.x, S.z, 1.2, 2.6) || [S.x, S.z]; m.x = q[0]; m.z = q[1]; m.y = T.floor(m.x, m.z); m.foe = null; } }
     d.hp = Math.min(MATE.hp, d.hp + dt * (base && !inside() && hyp(base.x - m.x, base.z - m.z) < 25 ? 2.4 : .9)); const follow = d.in && !home && !stay;
     if (me && follow && !m.inn) { if (ride(dt, me)) return; } else if (bike?.on) getOff();
+    if (follow && !m.inn && L.moves?.mate(m, dt, pd, () => hold(d.gun))) return;
     if (follow && !m.inn && pd > 42) { const q = spotNear(S.x, S.z, 9, 14); if (q) { m.x = q[0]; m.z = q[1]; m.y = T.floor(m.x, m.z); m.foe = null; m.stuck = 0; } }
     const w = WEAPONS[d.gun] || WEAPONS.revolver, sol = m.inn ? inside().I.solid : (x, z, r) => block(x, z, r) || !!g.fence(m.x, m.z, x, z); m.th -= dt; m.cool -= dt; m.shoot -= dt; m.hit -= dt; if (m.load > 0) m.load -= dt; const o = { aim: 0 }; let an = 'idle', rate = 1, sp = 0, tx = null, tz = null, stop = .5, face = null;
     if (m.th <= 0) { // who worries her most
-      m.th = .3 + R() * .2; let b = null, bd = 1e9; const reach = home ? 32 : m.inn ? 14 : Math.min(30, w.good + 6); for (const z of g.foes()) { if (z.st === 'dead' || !!z.inn !== m.inn) continue; const e = hyp(z.x - m.x, z.z - m.z), a = hyp(z.x - S.x, z.z - S.z); if (e > reach && a > 9) continue; const hot = z.st === 'chase' || z.st === 'angry' || z.foe || z.man || z.wave || e < 5.5 || a < 5.5; if (!hot || d.calm && e > 4 && a > 4) continue; const v = e + a * .5 - (z.foe === m ? 5 : 0) - (z.kind === 'brute' ? 3 : 0); if (v < bd && (e < 3 || m.inn || sight(m, z))) { bd = v; b = z; } } if (b && !m.foe) bark('fight'); m.foe = b; }
+      m.th = .3 + R() * .2; let b = null, bd = 1e9; const reach = home ? 32 : m.inn ? 14 : Math.min(30, w.good + 6); for (const z of g.foes()) { if (z.st === 'dead' || !!z.inn !== m.inn) continue; const e = hyp(z.x - m.x, z.z - m.z), a = hyp(z.x - S.x, z.z - S.z); if (e > reach && a > 9) continue; const hot = z.st === 'chase' || z.st === 'angry' || z.foe || z.man || z.wave || !L.moves?.crouch && (e < 5.5 || a < 5.5); if (!hot || d.calm && e > 4 && a > 4) continue; const v = e + a * .5 - (z.foe === m ? 5 : 0) - (z.kind === 'brute' ? 3 : 0); if (v < bd && (e < 3 || m.inn || sight(m, z))) { bd = v; b = z; } } if (b && !m.foe) bark('fight'); m.foe = b; }
     let f = m.foe; if (f && (f.st === 'dead' || !g.foeAlive(f))) { if (f.st === 'dead' && R() < .3) bark('kill'); bond(.12); f = m.foe = null; }
     if (f) { const e = hyp(f.x - m.x, f.z - m.z) || .01; face = to(m, f);
       if (m.melee > 0) { m.melee -= dt; an = 'melee'; rate = 1; if (m.land > 0 && (m.land -= dt) <= 0 && e < 2.3) { const q = WEAPONS[d.melee] || WEAPONS.bat; g.damage(f, q.dmg * (level() ? 1.3 : 1), false, (f.x - m.x) / e, (f.z - m.z) / e, false, m); g.say(m, 'hit_blunt', .7); } }

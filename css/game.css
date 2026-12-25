@@ -96,3 +96,19 @@
 .svcard .ed{margin:-5px 0 2px;font-size:17px;font-weight:700;color:#f2c14e}
 
 .lift{display:none;right:var(--r);top:calc(var(--t) + 204px);flex-direction:column;gap:10px}.sv.fly .lift{display:flex}#ui .lift .fb{width:62px;height:62px;position:static}#ui .lift .fb svg{width:30px;height:30px;transform:rotate(0)}#ui .lift .dn svg{transform:rotate(180deg)}#ui .lift .on{background:var(--red)}.sv.fly .menu2{display:none}
+
+/* moves: one button that knows what is in front of you, and a small one to crouch (hand brake on a bike) */
+.mvb{right:var(--r);bottom:var(--b);width:0;height:0}.mvb>*{position:absolute}
+#ui .jmp{right:164px;bottom:0;width:66px;height:66px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(rgba(242,193,78,.9) calc(var(--f,1)*360deg),rgba(255,255,255,.2) 0) border-box,var(--sd);background:var(--sd);color:var(--sl);box-shadow:inset 0 0 0 2.5px rgba(244,243,238,.75),0 2px 8px rgba(0,0,0,.3);font-weight:800;font-size:12.5px;line-height:1;touch-action:none;transition:background .15s}
+.jmp svg{width:24px;height:24px;margin-bottom:1px;stroke-width:2.6}#ui .jmp.hot{background:var(--yellow);color:var(--ink)}#ui .jmp.on,#ui .crc.on{transform:scale(.93)}
+#ui .crc{right:172px;bottom:73px;width:46px;height:46px;touch-action:none}.crc svg{width:22px;height:22px}.crc span{font-size:12.5px;font-weight:800}.crc.txt svg{display:none}.crc:not(.txt) span{display:none}
+.drv2 .jmp{right:4px!important;bottom:84px!important;width:76px!important;height:76px!important}.drv2 .crc{right:90px!important;bottom:98px!important;width:54px!important;height:54px!important}
+.ride .acts2{bottom:calc(var(--b) + 172px)}.drv2.rg .jmp{right:112px!important;bottom:76px!important;width:66px!important;height:66px!important}.drv2.rg .crc{right:186px!important;bottom:84px!important;width:50px!important;height:50px!important}
+.cine .mvb,.sv.fly .crc{visibility:hidden}.sv.fly .jmp{right:0!important;bottom:86px!important}
+@media (max-width:599px){.ride .acts2{bottom:calc(var(--b) + 172px)}}
+@media (max-width:379px){#ui .jmp{right:154px;width:52px;height:52px;font-size:11px}#ui .crc{right:158px;bottom:66px}}
+
+#ui .atk.fin{background:#e0901c;animation:finp .5s infinite alternate}@keyframes finp{to{box-shadow:inset 0 0 0 5px #fff,0 0 22px #ffb84a}}
+.mbar.boss b,.mbar.boss span{letter-spacing:.02em}#ui .mbar.boss u i{background:#d8332a}#ui .mbar.boss{width:min(60vw,420px)}@media (max-width:599px){#ui .mbar.boss{left:var(--l,12px);right:var(--r);width:auto;top:calc(var(--t) + 230px)}}
+/* painted faces of the people you talk to (portraits.js sets size and place) */
+.face{position:absolute;z-index:23;width:auto;pointer-events:none;user-select:none;-webkit-user-select:none;opacity:0}.face.in{animation:facein .28s cubic-bezier(.2,.8,.3,1) both}.face.no{visibility:hidden}@keyframes facein{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.face.in{animation:none;opacity:1}}

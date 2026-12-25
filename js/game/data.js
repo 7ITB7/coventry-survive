@@ -53,6 +53,10 @@ export const WEAPONS = {
   ar15: { n: 'AR-15', t: 'gun', dmg: 54, head: 2.8, range: 140, spread: .009, noise: 150, ammo: 'ammo556', mag: 30, rank: 5.2, auto: 1, kick: .012, me: 9, foe: 46, cd: .32, good: 28, zoom: 2 },
   rpg: { n: 'Rocket launcher', t: 'gun', dmg: 600, head: 1, range: 200, spread: .004, noise: 240, ammo: 'rocket', mag: 1, rank: 7, kick: .05, heavy: 1, rocket: 1, me: 40, foe: 200, cd: 6, good: 40, zoom: 1.6 },
   mg: { n: 'Machine gun', t: 'gun', dmg: 52, head: 2, range: 120, spread: .024, noise: 190, ammo: 'ammo556', mag: 100, rank: 6, auto: 1, kick: .014, heavy: 1, me: 8, foe: 44, cd: .2, good: 30 },
+  // taken from the big ones
+  signpost: { n: 'Mile Marker sign', t: 'melee', as: 'sledge', dmg: 138, reach: 2.75, arc: 1, sta: 17, noise: 16, dur: 999, keep: 1, rank: 9 },
+  baton: { n: 'Shock baton', t: 'melee', as: 'wrench', dmg: 46, reach: 1.9, arc: .6, sta: 7, noise: 8, dur: 999, keep: 1, rank: 6.7, stun: 1.5 },
+  sixpack: { n: 'Boiler\'s six-barrel', t: 'gun', as: 'mg', dmg: 50, head: 1.8, range: 110, spread: .03, noise: 210, ammo: 'ammo556', mag: 200, rank: 6.5, auto: 1, kick: .01, heavy: 1, snd: 'gun_mg', me: 8, foe: 44, cd: .15, good: 30 },
   molotov: { n: 'Fire bottle', t: 'throw', rank: 0, blast: 'fire' }, pipebomb: { n: 'Pipe bomb', t: 'throw', rank: 0, blast: 'bang' }, horn: { n: 'Air horn', t: 'throw', rank: 0, blast: 'lure' }
 };
 // [what, weight, min, max]. '!x' = weapon x
@@ -127,5 +131,18 @@ export const STEPS = [
   { id: 'call', t: 'Call for help', s: 'Use the radio at your base after dark' },
   { id: 'hold', t: 'Hold out until dawn', s: 'The call was loud. Everything heard it' },
   { id: 'out', t: 'Meet the boat', s: 'It lands at the Patriots Park beach', p: 'lake' },
-  { id: 'free', t: 'The town is yours', s: 'Side quests, clans and streets to take back' }
+  // the second chapter. A saved game that had finished the first one stands on 'free' and starts here
+  { id: 'free', t: 'A voice on the old channel', s: 'Somebody is answering the lab radio. Meet Rae at the marker', q: 'a2_air', spot: 1 },
+  { id: 'a2cream', t: 'Get a look at the wall', s: 'Rae has a plan and an ice cream chime', q: 'a2_cream', spot: 1 },
+  { id: 'a2wall', t: 'Knock on the wall', s: 'The voice is inside it. Go after dark', q: 'a2_wall', spot: 1 },
+  { id: 'a2order', t: 'Find out who signed for the wall', s: 'The building crew left an office at the tank yard', q: 'a2_order', spot: 1 },
+  { id: 'a2two', t: 'Find the first patient', s: 'The files point at the lake pumps', q: 'a2_two', spot: 1 },
+  { id: 'a2seat', t: 'A birthday', s: 'Mill Brook Park, early. Bring an appetite', q: 'a2_seat', spot: 1 },
+  { id: 'a2table', t: 'Sit down with the clans', s: 'Colonel Ames called everybody to the green', q: 'a2_table', spot: 1 },
+  { id: 'a2dark', t: 'Get the lights back on', s: 'The substation is dead, and something is in it', q: 'a2_dark', spot: 1 },
+  { id: 'a2falls', t: 'Stop item one', s: 'There are charges on the old dam at the falls. Go by air', q: 'a2_falls', spot: 1 },
+  { id: 'a2turn', t: 'See the Colonel', s: 'At Hale\'s Militia, without an appointment', q: 'a2_turn', spot: 1 },
+  { id: 'a2fires', t: 'Call everybody', s: 'Three fires, one night', q: 'a2_fires', spot: 1 },
+  { id: 'a2line', t: 'Break the Line', s: 'The gatehouse on Main Street, before dawn', q: 'a2_line', spot: 1 },
+  { id: 'free2', t: 'The town is yours', s: 'Side quests, clans and streets to take back' }
 ];

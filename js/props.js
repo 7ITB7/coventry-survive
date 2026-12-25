@@ -251,6 +251,7 @@ export default async function create(ctx) {
         const [x, z, y, a, L] = c, r = h1(Math.round(x * 20) ^ Math.round(z * 20) << 12 ^ tile.j << 5), r2 = h1(r * 1e8 | 0); const k = c[5] && CAR[c[5]] ? c[5] : L > 5.35 ? 'pickup' : L > 4.9 ? (r < .45 ? 'pickup' : r < .8 ? 'suv' : 'sedan') : L > 4.4 ? (r < .55 ? 'suv' : 'sedan') : r < .5 ? 'hatch' : 'suv'
         let s = r2 * 100, pc = PAINT[0]; for (const p of PAINT) { if ((s -= p[3]) < 0) { pc = p; break } } const ca = Math.cos(a), sa = Math.sin(a), hf = (f, r) => hgt(x + sa * f + ca * r, z - ca * f + sa * r, y), tl = (t) => Math.atan(Math.max(-.2, Math.min(.2, t || 0))), cy = (hf(1.4, 0) + hf(-1.4, 0)) / 2 + .015, sc = Math.min(1.06, Math.max(.92, (L || CAR[k].L) / CAR[k].L)); (tile.user.cars ||= []).push({ x: x + cx, y: cy, z: z + cz, a, k }); put(list, 'car_' + k, x + cx, cy, z + cz, a, { tx: tl((hf(1.4, 0) - hf(-1.4, 0)) / 2.8), tz: tl((hf(0, .8) - hf(0, -.8)) / 1.6), sz: sc, sx: .5 + sc * .5, sy: .6 + sc * .4, col: pc.slice(0, 3) })
       }
+      tile.user.barr = { rail: D.rail || [], fence: D.fence || [] } // moves.js vaults these
       for (const r of D.rail || []) rail(lin, r, tile, hgt)
       for (const f of D.fence || []) fence(lin, f, hgt)
       for (const [x, z, y, a, W] of D.gate || []) { lin.at(x, y, z, a); const h = W / 2 + .3; for (const s of [-1, 1]) lin.tube([s * h, -.2, 0], [s * h, 1.25, 0], .07, .07, 7, C.grn, T.paint, 2); for (const Y of [.5, 1.05]) lin.tube([-h, Y, 0], [h, Y, 0], .035, .035, 6, C.ylw, T.paint) }
