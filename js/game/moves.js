@@ -31,14 +31,13 @@ export default function createMoves(L) {
     if (q.t === 'gambrel') { const b = q.gf * hw, a = abs(v); return a > b ? q.e + (q.gz - q.e) * (hw - a) / (hw - b) : q.gz + (q.r - q.gz) * (b - a) / b; }
     if (q.t === 'car') return q.y + (s < q.f0 || s > q.f1 ? q.lo : q.hi); return q.r;
   }
-  const CARH = { sedan: 1.44, suv: 1.69, hatch: 1.48, pickup: 1.78, van: 2 };
   function build(tile) {
     const u = tile.user, C = new Map(), B = new Map(), { cx, cz } = tile, put = (m, x0, z0, x1, z1, q) => { for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) { const k = i * 4096 + j; let a = m.get(k); if (!a) m.set(k, a = []); a.push(q); } }, add = q => put(C, q.x0, q.z0, q.x1, q.z1, q), over = ctx.world?.landmarks?.over || {};
     for (const b of g.recs(tile).values()) {
       const o = over[b.id]; if (o?.hide || !b.p) continue; let P = b.p; const f = o?.fac; if (f && typeof f === 'object') { if (f.drop) P = f.drop === 'all' ? [] : P.filter((_, i) => !f.drop.includes(i)); if (f.add) P = P.concat(f.add.map(a => a.pts ? { t: 'poly', r: a.r, pts: a.pts.map((v, i) => v + (i & 1 ? b.z : b.x)) } : { x: b.x + a.x, z: b.z + a.z, a: a.a, l: a.l, w: a.w, t: a.t || 'flat', e: a.e ?? a.r, r: a.r })); }
       for (const p of P) if (p.t === 'poly' ? p.pts : p.l) add(part(p, cx, cz, b)); for (const p of b.po || []) add(box(p.x + cx, p.z + cz, cos(p.a || 0), sin(p.a || 0), p.l / 2, p.w / 2, p.k === 'deck' ? { t: 'flat', r: p.y, solid: 0, deck: 1 } : { t: 'shed', e: p.e ?? p.y - .25, r: p.y, ro: -.5, solid: 0 }));
     }
-    for (const c of u.cars || []) { const h = CARH[c.k] || 1.5, pk = c.k === 'pickup'; add(box(c.x, c.z, sin(c.a), -cos(c.a), pk ? 2.75 : 2.3, .94, { t: 'car', y: c.y, hi: h, lo: pk ? 1.12 : 1.02, f0: pk ? -.75 : -1.75, f1: pk ? .95 : .85, solid: 0, car: 1 })); }
+    for (const c of u.cars || []) add(box(c.x, c.z, sin(c.a), -cos(c.a), c.hl - .06, c.hw - .03, { t: 'car', y: c.y, hi: c.hi, lo: c.lo, f0: c.f0, f1: c.f1, solid: 0, car: 1 }));
     const wall = (x0, z0, x1, z1, h, w, k) => { const m = 1; put(B, Math.min(x0, x1) - m, Math.min(z0, z1) - m, Math.max(x0, x1) + m, Math.max(z0, z1) + m, { x0, z0, x1, z1, h, w, k }); };
     const w = u.walls; if (w) for (const l of w.lines) for (let i = l.o; i < l.o + l.n - 1; i++) { const a = w.smp[i], b = w.smp[i + 1]; if (Math.max(a.h, b.h) > .32) wall(cx + a.x, cz + a.z, cx + b.x, cz + b.z, Math.max(a.h, b.h), a.w, 'wall'); }
     const gaps = L.brk?.gaps?.(tile) || []; for (const [k, h] of [['rail', .74], ['fence', 1.5]]) { const br = gaps.filter(b => b.k === k); for (const f of u.barr?.[k] || []) for (let i = 0; i + 5 < f.length; i += 3) { const x0 = cx + f[i], z0 = cz + f[i + 1], x1 = cx + f[i + 3], z1 = cz + f[i + 4]; if (!br.length) { wall(x0, z0, x1, z1, h, .12, k); continue; }

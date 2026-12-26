@@ -2,7 +2,7 @@
 // route / warning / town-line signs, signals, mailboxes with house numbers, guard rails, lamps, hydrants, fences, gates, benches, parked cars.
 // One BatchedMesh (all repeated objects, 3 LODs, one draw call) + per tile: "linear" mesh (rails, posts, fences), sign faces, wires.
 // Heading a: 0 = north, +pi/2 = east; local model axes: -Z = forward (heading), +X = right.
-
+import { createFleet, KIND, SPECIAL, carKind, carPaint, carBox } from './cars.js'
 
 const T = { paint: 0, wood: 1, galv: 2, glass: 3, rubber: 4, car: 5, lamp: 6, lit: 7, conc: 8, tail: 9, alloy: 10, dark: 11 }
 const h1 = (n) => { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); n ^= n >>> 16; return (n >>> 0) / 4294967296 }
@@ -98,75 +98,8 @@ function signal(lod, on) { // 3-section head hanging with its top at y=0, facing
 }
 function pedestal() { const b = new B(); b.lathe(0, 0, [[.23, 0], [.2, .1], [.13, .12], [.11, 5.6]], 12, C.galv, T.galv); return b }
 
-// ------------------------------------------------------------------ cars: lofted bodies from side profiles (x = metres from the front bumper)
-const CAR = {
-  sedan: { L: 4.8, W: 1.84, wh: [.93, 3.76], r: .335, base: .21, top: [[0, .60], [.06, .70], [.3, .80], [.9, .90], [1.42, .97], [2.2, 1.405], [2.7, 1.45], [3.2, 1.42], [4.08, 1.08], [4.65, 1.05], [4.78, .98], [4.8, .84]], belt: [[0, .56], [.3, .74], [1.3, .90], [2.5, .95], [4.0, 1.0], [4.7, .98], [4.8, .80]], w: [[0, .66], [.12, .82], [.5, .95], [1.2, 1], [3.6, 1], [4.4, .95], [4.7, .86], [4.8, .76]], ws: [1.42, 2.2], bw: [3.2, 4.08], sg: [1.62, 3.92], pil: [2.62, 2.72], rw: .73, doors: [1.52, 2.67, 3.62] },
-  suv: { L: 4.72, W: 1.88, wh: [.90, 3.66], r: .365, base: .27, top: [[0, .72], [.05, .86], [.3, .98], [.8, 1.05], [1.28, 1.10], [1.95, 1.60], [2.4, 1.69], [3.6, 1.69], [4.15, 1.64], [4.5, 1.15], [4.66, 1.08], [4.72, .9]], belt: [[0, .68], [.3, .92], [1.2, 1.04], [2.5, 1.08], [4.2, 1.13], [4.6, 1.05], [4.72, .85]], w: [[0, .72], [.1, .86], [.45, .97], [1.1, 1], [3.7, 1], [4.4, .97], [4.66, .9], [4.72, .82]], ws: [1.28, 1.95], bw: [4.15, 4.5], sg: [1.5, 4.12], pil: [2.5, 2.62], pil2: [3.42, 3.52], rw: .78, doors: [1.4, 2.56, 3.45], rails: 1, clad: 1 },
-  pickup: { L: 5.75, W: 1.98, wh: [1.02, 4.62], r: .40, base: .36, top: [[0, .84], [.05, 1.02], [.35, 1.10], [.9, 1.16], [1.5, 1.20], [2.12, 1.76], [2.6, 1.86], [3.55, 1.85], [3.78, 1.24], [3.82, 1.22], [5.68, 1.22], [5.75, 1.12]], belt: [[0, .8], [.35, 1.04], [1.4, 1.14], [2.6, 1.17], [3.8, 1.19], [5.7, 1.19], [5.75, 1.05]], w: [[0, .78], [.1, .9], [.45, .97], [1.1, 1], [5.4, 1], [5.7, .97], [5.75, .94]], ws: [1.5, 2.12], bw: [3.55, 3.78], sg: [1.72, 3.5], pil: [2.62, 2.74], rw: .78, doors: [1.62, 2.68, 3.62], bed: [3.86, 5.66], clad: 0 },
-  hatch: { L: 4.25, W: 1.78, wh: [.84, 3.42], r: .32, base: .2, top: [[0, .62], [.06, .74], [.3, .85], [.8, .94], [1.15, 1.0], [1.95, 1.44], [2.4, 1.49], [3.3, 1.45], [3.75, 1.36], [4.1, 1.0], [4.22, .92], [4.25, .75]], belt: [[0, .58], [.3, .78], [1.1, .93], [2.4, .98], [3.8, 1.04], [4.15, .95], [4.25, .7]], w: [[0, .68], [.12, .84], [.45, .96], [1.1, 1], [3.3, 1], [4.0, .95], [4.2, .86], [4.25, .78]], ws: [1.15, 1.95], bw: [3.75, 4.1], sg: [1.36, 3.7], pil: [2.42, 2.52], rw: .74, doors: [1.3, 2.47, 3.36] }
-}
-const lerpT = (t, x) => { if (x <= t[0][0]) return t[0][1]; for (let i = 1; i < t.length; i++) if (x <= t[i][0]) { const a = t[i - 1], b = t[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) } return t[t.length - 1][1] }
-function car(k, lod) {
-  const D = CAR[k], b = new B(), hw = D.W / 2, L = D.L, st = new Set(), zc = L / 2, ar = D.r + .055
-  for (const t of [D.top, D.w]) for (const [x] of t) st.add(x); for (const x of [...D.ws, ...D.bw, ...D.sg]) st.add(x)
-  if (lod < 2) for (const x of [D.pil, D.pil2]) if (x) x.forEach(v => st.add(v)); if (lod === 0) for (const x of [1.7, 1.95, 2.45]) st.add(x)
-  if (lod < 2) for (const c of D.wh) for (const f of lod ? [-1, -.7, 0, .7, 1] : [-1.0, -.96, -.82, -.55, -.2, .2, .55, .82, .96, 1.0]) st.add(c + f * ar)
-  let X = [...st].sort((a, b) => a - b); if (lod === 2) X = X.filter((x, i) => i % 2 === 0 || x === L || x === 0 || [...D.ws, ...D.bw].includes(x)); X = X.filter((x, i) => !i || x - X[i - 1] > .012)
-  const ring = X.map(x => {
-    const w = hw * lerpT(D.w, x), top = lerpT(D.top, x), be = Math.min(lerpT(D.belt, x), top - .015), cab = clamp01((top - be - .06) / .35); let yb = D.base + (x < .25 ? (.25 - x) * .35 : 0) + (x > L - .35 ? (x - L + .35) * .5 : 0)
-    if (lod < 2) for (const c of D.wh) { const d = Math.abs(x - c); if (d <= ar + .001) yb = Math.max(yb, D.r - .02 + Math.sqrt(Math.max(0, ar * ar - d * d))) }
-    const rw = w * (.90 + (D.rw - .90) * cab), e = top - .035 - .02 * cab, m = Math.min(be - .02, .62 * be + .08), z = x - zc, y1 = Math.min(Math.max(yb + .02, m * .72), be - .06), y2 = Math.min(Math.max(yb + .05, m), be - .03)
-    return [[w * .95, yb], [w * .99, y1], [w, y2], [w * .965, be], [rw, e], [rw * .72, top - .006], [0, top + .012]].map(([a, y]) => [a, y, z])
-  })
-  // faces with creased normals; both sides
-  const N = X.length, R = ring[0].length, F = []
-  for (let i = 0; i + 1 < N; i++) for (let j = 0; j + 1 < R; j++) {
-    const xm = (X[i] + X[i + 1]) / 2, gh = lerpT(D.top, xm) - lerpT(D.belt, xm) > .12; let t = T.car, c = [1, 1, 1]
-    if (j === 3 && gh && xm > D.sg[0] && xm < D.sg[1] && !(lod < 2 && (xm > D.pil[0] && xm < D.pil[1] || D.pil2 && xm > D.pil2[0] && xm < D.pil2[1]))) { t = T.glass; c = C.gls }
-    if (j >= 4 && (xm > D.ws[0] + .02 && xm < D.ws[1] - .02 || xm > D.bw[0] + .02 && xm < D.bw[1] - .02)) { t = T.glass; c = C.gls }
-    if (D.bed && j >= 4 && xm > D.bed[0] && xm < D.bed[1]) { t = T.rubber; c = C.trim }
-    if (D.clad && j === 0) { t = T.rubber; c = C.trim } if (j === 0 && !D.clad && lod < 2 && (xm < .2 || xm > L - .25)) { t = T.rubber; c = C.trim }
-    const P = [ring[i][j], ring[i + 1][j], ring[i + 1][j + 1], ring[i][j + 1]], n = nrm(cross(sub(P[2], P[0]), sub(P[3], P[1]))); F.push({ i, j, P, n, t, c })
-  }
-  const at = {}; for (const f of F) for (const [a, d] of [[0, 0], [1, 0], [1, 1], [0, 1]]) (at[(f.i + a) + ',' + (f.j + d)] ||= []).push(f)
-  for (const sgn of [1, -1]) for (const f of F) {
-    const k0 = b.nv; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([a, d], q) => { let n = [0, 0, 0]; for (const g of at[(f.i + a) + ',' + (f.j + d)]) if (dot(g.n, f.n) > .72) n = [n[0] + g.n[0], n[1] + g.n[1], n[2] + g.n[2]]; if (f.j + d === R - 1) n[0] = 0; n = nrm(n); const p = f.P[q]; b.v(p[0] * sgn, p[1], p[2], n[0] * sgn, n[1], n[2], p[2], p[1], f.c, f.t) })
-    sgn > 0 ? b.i.push(k0, k0 + 2, k0 + 1, k0, k0 + 3, k0 + 2) : b.i.push(k0, k0 + 1, k0 + 2, k0, k0 + 2, k0 + 3)
-  }
-  // nose and tail caps
-  for (const [r, s] of [[ring[0], -1], [ring[N - 1], 1]]) for (let j = 0; j + 1 < R; j++) { const a = r[j], c = r[j + 1]; const A = [-a[0], a[1], a[2]], Cc = [-c[0], c[1], c[2]]; s < 0 ? b.q(a, A, Cc, c, j ? [1, 1, 1] : C.trim, j ? T.car : T.rubber) : b.q(A, a, c, Cc, j ? [1, 1, 1] : C.trim, j ? T.car : T.rubber) }
-  const z0 = -zc, z1 = zc, yh = lerpT(D.top, .05), pk = k === 'pickup'
-  // underside block (also hides the hollow wheel wells)
-  b.box(0, D.base + .19, 0, D.W * .72, .28, L * .8, C.blk, T.dark, 't')
-  const fz = (x, lat, y, w, h, ang, col, t, rear) => { // plate on nose or tail: centre lateral lat, height y
-    const s = rear ? 1 : -1, z = (rear ? z1 : z0) + s * x, c = Math.cos(ang), n = Math.sin(ang); const P = (u, v) => [lat + u * c, y + v, z - s * Math.abs(u) * 0 - s * (lat > 0 ? u : -u) * n * (lat ? 1 : 0)]; s < 0 ? b.q(P(w / 2, -h / 2), P(-w / 2, -h / 2), P(-w / 2, h / 2), P(w / 2, h / 2), col, t) : b.q(P(-w / 2, -h / 2), P(w / 2, -h / 2), P(w / 2, h / 2), P(-w / 2, h / 2), col, t)
-  }
-  if (lod < 2) {
-    const wy = yh - .13, lw = hw * .72
-    fz(.012, 0, wy - .02, hw * (pk ? 1.05 : .85), pk ? .3 : .13, 0, C.blk, T.dark); fz(.01, 0, D.base + .16, hw * 1.1, .12, 0, C.blk, T.dark)
-    // lamps wrap round the corners: nose / tail depth at a lateral position comes from the plan-view width table
-    const inv = (r, rear) => { const t = rear ? [...D.w].reverse().map(q => [L - q[0], q[1]]) : D.w; for (let i = 1; i < t.length; i++) if (r <= t[i][1] + 1e-6) return r <= t[0][1] ? 0 : t[i - 1][0] + (t[i][0] - t[i - 1][0]) * (r - t[i - 1][1]) / (t[i][1] - t[i - 1][1] || 1); return .5 }
-    const lamp = (rear, r0, r1, y0, y1, col, t) => { const n = 4, sg = rear ? 1 : -1, zz = r => (rear ? z1 : z0) - sg * (inv(r, rear) - .012); for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const a = r0 + (r1 - r0) * i / n, c = r0 + (r1 - r0) * (i + 1) / n, e = .008; const q = [[s * (a * hw + e), y0, zz(a)], [s * (c * hw + e), y0, zz(c)], [s * (c * hw + e), y1, zz(c)], [s * (a * hw + e), y1, zz(a)]]; s * sg > 0 ? b.q(q[0], q[1], q[2], q[3], col, t) : b.q(q[1], q[0], q[3], q[2], col, t) } }
-    const nt = lerpT(D.top, 0), rt = lerpT(D.top, L); lamp(0, pk ? .60 : .46, .93, nt - (pk ? .24 : .15), nt - .03, C.hl, T.glass + 20)
-    lamp(1, pk ? .80 : .5, .95, rt - (pk ? .42 : .19), rt - .04, C.tail, T.tail)
-    if (!pk) fz(.006, 0, D.base + .1, hw * 1.0, .14, 0, C.trim, T.rubber, 1)
-    for (const s of [-1, 1]) { const mx = D.ws[0] + .32, my = lerpT(D.belt, mx) + .08; b.box(s * (hw + .07), my, mx - zc, .19, .13, .1, [1, 1, 1], T.car); }
-    for (const c of D.wh) for (const s of [-1, 1]) { // wheels
-      const z = c - zc, xo = s * (hw - .015), xi = s * (hw - .24), n = lod ? 9 : 20, r = D.r; b.tube([xi, r - .02, z], [xo, r - .02, z], r, r, n, C.rub, T.rubber); const rr = r * .67
-      b.tube([xo, r - .02, z], [xo + s * .006, r - .02, z], r, rr, n, C.rub, T.rubber); b.tube([xo + s * .006, r - .02, z], [xo - s * .05, r - .02, z], rr, rr * .96, n, C.alloy, T.alloy); b.tube([xo - s * .049, r - .02, z], [xo - s * .05, r - .02, z], rr, .001, n, C.trim, T.dark)
-      if (!lod) for (let q = 0; q < 5; q++) { const a = q / 5 * 6.283 + .3, u = [Math.cos(a), Math.sin(a)], v = [-u[1], u[0]], P = (p, w, x) => [x, r - .02 + u[1] * p + v[1] * w, z + u[0] * p + v[0] * w]; const A = [P(.02, -.045, xo - s * .015), P(rr * .97, -.028, xo - s * .008), P(rr * .97, .028, xo - s * .008), P(.02, .045, xo - s * .015)]; s > 0 ? b.q(A[3], A[2], A[1], A[0], C.alloy, T.alloy) : b.q(A[0], A[1], A[2], A[3], C.alloy, T.alloy) }
-    }
-  }
-  if (!lod) { // shut lines, handles, roof rails
-    for (const x of D.doors) for (const s of [-1, 1]) { const w = hw * lerpT(D.w, x), y0 = D.base + .12, ym = .62 * lerpT(D.belt, x) + .08, y1 = lerpT(D.belt, x) - .01, z = x - zc, e = .004; for (const [a, c, wa, wb] of [[y0, ym, .985, 1], [ym, y1, 1, .965]]) { const P = [[s * (w * wa + e), a, z - .004], [s * (w * wa + e), a, z + .004], [s * (w * wb + e), c, z + .004], [s * (w * wb + e), c, z - .004]]; s > 0 ? b.q(P[1], P[0], P[3], P[2], C.blk, T.dark) : b.q(P[0], P[1], P[2], P[3], C.blk, T.dark) } }
-    for (const x of D.doors.slice(1)) for (const s of [-1, 1]) b.box(s * hw * .992, lerpT(D.belt, x) - .1, x - zc - .16, .03, .03, .17, [1, 1, 1], T.car)
-    if (D.rails) for (const s of [-1, 1]) b.box(s * hw * .72, 1.70, .5, .035, .035, 1.9, C.blk, T.paint)
-  }
-  return b
-}
 const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v
 
-const PAINT = [[.80, .80, .78, 22], [.012, .012, .014, 18], [.10, .105, .11, 17], [.42, .43, .44, 13], [.03, .055, .13, 9], [.20, .012, .014, 8], [.05, .07, .055, 4], [.10, .13, .17, 4], [.18, .15, .11, 3], [.27, .03, .01, 2]]
 const SG = { grn: [0, .20, .10], red: [.31, .008, .014], wht: [.72, .72, .70], blk: [.012, .012, .012], ylw: [.78, .42, .01], alu: [.40, .41, .42], brn: [.12, .06, .03], fyg: [.55, .72, .02] }
 
 // ================================================================== module
@@ -186,7 +119,7 @@ export default async function create(ctx) {
   const MB = [[C.blk, 0, 0], [C.blk, 0, 1], [C.wht, 0, 1], [C.gal2, 0, 0], [C.grn, 0, 0], [C.blk, 1, 0], [hx(0x5b4a3c), 0, 0]]; MB.forEach((m, i) => reg('mail' + i, L2(l => mailbox(l, m[0], m[1], m[2])), [45, 260]))
   reg('hyd', L2(hydrant), [30, 160]); reg('arm', L2(lampArm), [60, 350]); reg('post', L2(lampPost), [50, 350])
   for (const k of [0, 1, 2, 3]) reg('sig' + k, L2(l => signal(l, k)), [60, 500]); reg('sigpole', [pedestal()], [450])
-  for (const k of Object.keys(CAR)) reg('car_' + k, L3(l => car(k, l)), [42, 130, 600], { car: 1 })
+  const fleet = createFleet(ctx)
   let nv = 0, ni = 0; for (const g of geos) { nv += g.attributes.position.count; ni += g.index.count }
   const MAXI = 9000, bm = new THREE.BatchedMesh(MAXI, nv, ni, mat); bm.name = 'props'; bm.sortObjects = false; bm.perObjectFrustumCulled = true; bm.frustumCulled = false; bm.castShadow = bm.receiveShadow = true
   const gid = geos.map(g => bm.addGeometry(g)); geos.length = 0
@@ -211,7 +144,7 @@ export default async function create(ctx) {
   const api = {
     batch: bm, items,
     async addTile(tile) {
-      const D = parse(tile); if (!D) { live.set(tile, { list: [], meshes: [], far: [], br: [], wr: [], ok: true }); return } const { cx, cz } = tile, list = [], o = { list, meshes: [], far: [], br: [], wr: [], ok: false }; live.set(tile, o)
+      const D = parse(tile); if (!D) { live.set(tile, { list: [], meshes: [], far: [], br: [], wr: [], cars: [], ok: true }); return } const { cx, cz } = tile, list = [], o = { list, meshes: [], far: [], br: [], wr: [], cars: [], ok: false }; live.set(tile, o)
       const lin = new B(), sf = new Signs(atlas), w = new Wires(), glow = []
       // everything that can be broken, with the slices of the merged meshes that belong to it
       const at0 = () => [lin.i.length, sf.i.length, w.i.length], thing = (k, x, z, y, a, h, m, it, e) => { const b = { k, x: x + cx, z: z + cz, y, a, h, it: (it || []).filter(Boolean), ...e }; if (m) { b.l = [m[0], lin.i.length]; b.s = [m[1], sf.i.length]; b.w = [m[2], w.i.length] } o.br.push(b); return b }
@@ -258,9 +191,10 @@ export default async function create(ctx) {
       })
       for (const [x, z, y] of [...D.hyd || [], ...hyds || []]) thing('hyd', x, z, y, 0, .8, null, [put(list, 'hyd', x + cx, y, z + cz, 0)])
       for (const [x, z, y, a, k] of D.lamps || []) { thing(k ? 'lamp' : 'arm', x, z, y, a, k ? 4.3 : 8.4, null, [k ? put(list, 'post', x + cx, y, z + cz, a) : put(list, 'arm', x + cx, y + 7.9, z + cz, a)], { glow: glow.length / 4 }); const d = k ? .3 : 2.4; glow.push(x + Math.sin(a) * d, y, z - Math.cos(a) * d, k ? 6 : 11) }
-      for (const c of D.cars || []) {
-        const [x, z, y, a, L] = c, r = h1(Math.round(x * 20) ^ Math.round(z * 20) << 12 ^ tile.j << 5), r2 = h1(r * 1e8 | 0); const k = c[5] && CAR[c[5]] ? c[5] : L > 5.35 ? 'pickup' : L > 4.9 ? (r < .45 ? 'pickup' : r < .8 ? 'suv' : 'sedan') : L > 4.4 ? (r < .55 ? 'suv' : 'sedan') : r < .5 ? 'hatch' : 'suv'
-        let s = r2 * 100, pc = PAINT[0]; for (const p of PAINT) { if ((s -= p[3]) < 0) { pc = p; break } } const ca = Math.cos(a), sa = Math.sin(a), hf = (f, r) => hgt(x + sa * f + ca * r, z - ca * f + sa * r, y), tl = (t) => Math.atan(Math.max(-.2, Math.min(.2, t || 0))), cy = (hf(1.4, 0) + hf(-1.4, 0)) / 2 + .015, sc = Math.min(1.06, Math.max(.92, (L || CAR[k].L) / CAR[k].L)); const cit = put(list, 'car_' + k, x + cx, cy, z + cz, a, { tx: tl((hf(1.4, 0) - hf(-1.4, 0)) / 2.8), tz: tl((hf(0, .8) - hf(0, -.8)) / 1.6), sz: sc, sx: .5 + sc * .5, sy: .6 + sc * .4, col: pc.slice(0, 3) }); (tile.user.cars ||= []).push({ x: x + cx, y: cy, z: z + cz, a, k, it: cit, col: pc })
+      for (const c of [...D.cars || [], ...SPECIAL.filter(q => Math.abs(q[0] - cx) <= 256 && Math.abs(q[1] - cz) <= 256).map(q => [q[0] - cx, q[1] - cz, ctx.height?.(q[0], q[1]) ?? 0, q[2], 5, q[3], q[4]])]) {
+        const [x, z, y, a, L] = c, r = h1(Math.round(x * 20) ^ Math.round(z * 20) << 12 ^ tile.j << 5), H = i => h1((r * 1e8 | 0) + i * 7919), k = KIND[c[5]] ? c[5] : carKind(L || 4.7, r), D = KIND[k], pc = carPaint(k, H(1)), b = D[0] * .3
+        const ca = Math.cos(a), sa = Math.sin(a), hf = (f, r) => hgt(x + sa * f + ca * r, z - ca * f + sa * r, y), tl = (t) => Math.atan(Math.max(-.2, Math.min(.2, t || 0))), cy = (hf(b, 0) + hf(-b, 0)) / 2 + .015
+        const e = c[6] || {}, f1 = H(3), it = fleet.add({ k, x: x + cx, y: e.fl & 1 ? cy - .12 : cy, z: z + cz, a, tx: tl((hf(b, 0) - hf(-b, 0)) / b / 2), tz: tl((hf(0, .8) - hf(0, -.8)) / 1.6), c: e.c || pc, age: e.age ?? .12 + .86 * H(2) ** .85, seed: H(4), flat: e.flat ?? (f1 < .20 ? 1 << (f1 * 20 | 0) : f1 < .25 ? 15 : 0), st: H(5) < .4 ? (H(6) - .5) * .95 : 0, fl: e.fl || 0, ng: e.ng ?? (e.fl & 1 || H(7) < .06) }); o.cars.push(it); (tile.user.cars ||= []).push(carBox({ x: x + cx, y: cy, z: z + cz, a, k, it, col: pc, dead: e.fl & 1 }))
       }
       tile.user.barr = { rail: D.rail || [], fence: D.fence || [] } // moves.js vaults these
       for (const r of D.rail || []) rail(lin, r, tile, hgt, seg('rail', .8))
@@ -276,24 +210,23 @@ export default async function create(ctx) {
       if (glow.length) { const k = add(glowGeo(THREE, glow, hgt), gmat, 700, 0); k.renderOrder = -5; k.name = 'lamplight'; o.glow = k }
       dirty = true; o.ok = true
     },
-    removeTile(tile) { const o = live.get(tile); if (!o) return; live.delete(tile); for (const it of o.list) { bm.deleteInstance(it.id); items.delete(it) } for (const m of o.meshes) { m.removeFromParent(); m.geometry.dispose() } tile.user.cars = tile.user.barr = null },
+    removeTile(tile) { const o = live.get(tile); if (!o) return; live.delete(tile); for (const it of o.list) { bm.deleteInstance(it.id); items.delete(it) } for (const it of o.cars) fleet.remove(it); for (const m of o.meshes) { m.removeFromParent(); m.geometry.dispose() } tile.user.cars = tile.user.barr = null },
     // ---- for Survive: single objects out of the crowd. things(tile) lists them once the tile is complete
     things: tile => { const o = live.get(tile); return o?.ok ? o.br : null },
     /** leave out the parts of b that sit in merged meshes; items too unless keep is set */
     hide(tile, b, keep) { const o = live.get(tile); if (!o) return; blank(o.lin, b.l); blank(o.sf, b.s); blank(o.wm, b.w); if (!keep) for (const it of b.it) api.drop(it) },
-    drop(it) { if (it.dead) return; it.dead = 1; bm.setVisibleAt(it.id, false) },
+    drop(it) { if (it.dead) return; if (it.car) return fleet.drop(it); it.dead = 1; bm.setVisibleAt(it.id, false) },
     /** the merged parts of b as loose meshes that share the tile's buffers */
     piece(tile, b) { const o = live.get(tile), L = []; if (!o) return L; for (const [m, r] of [[o.lin, b.l], [o.sf, b.s]]) if (m && r && r[1] > r[0]) { const G = new THREE.BufferGeometry(); for (const k in m.geometry.attributes) G.setAttribute(k, m.geometry.attributes[k]); G.setIndex(new THREE.BufferAttribute(m.geometry.index.array.slice(r[0], r[1]), 1)); const k = new THREE.Mesh(G, m.material); k.frustumCulled = false; k.matrixAutoUpdate = false; k.castShadow = m === o.lin; k.receiveShadow = true; k.free = () => { k.removeFromParent(); G.attributes = {}; G.dispose() }; L.push(k) } return L },
     /** cut every wire that hangs on the pole at key */
-    /** a burnt-out shell of the same car: a color no paint has tells the shader */
-    char(it) { bm.setColorAt(it.id, col.setRGB(2, 0, 0)) },
+    fleet, /** a burnt-out shell of the same car */ char: it => fleet.char(it), /** broken windows, and dents when it was hit hard. True when glass flew */ hurtCar: (it, dent) => fleet.hurt(it, dent),
     cutWires(tile, key) { const o = live.get(tile); let n = 0; if (o) for (const r of o.wr) if ((r[0] === key || r[1] === key) && !r[4]) { r[4] = 1; n++; blank(o.wm, [r[2], r[3]]) } return n },
     lampOff(tile, i) { const o = live.get(tile); if (o?.glow) blank(o.glow, [i * 216, i * 216 + 216]) },
-    matrix: (it, m) => bm.getMatrixAt(it.id, m), pose: (it, m) => { if (it.id != null) bm.setMatrixAt(it.id, m) },
+    matrix: (it, m) => it.car ? fleet.matrix(it, m) : bm.getMatrixAt(it.id, m), pose: (it, m) => { if (it.car) fleet.pose(it, m); else if (it.id != null) bm.setMatrixAt(it.id, m) },
     dark(it) { if (it.sig != null) { it.sig = null; it.d = def.sig3; it.l = -2; it.sgl = -1; dirty = true } },
     async restore(tile) { if (!live.has(tile)) return; api.removeTile(tile); await api.addTile(tile) },
     update(dt, cam) {
-      clock += dt; const ph = clock % 44, sg = ph < 18 ? 2 : ph < 21.5 ? 1 : 0, sg2 = ph < 22 ? 0 : ph < 40 ? 2 : ph < 43 ? 1 : 0; const bl = clock % 1.1 < .55 ? 1 : 3; if (sg !== last.sg || sg2 !== last.sg2 || bl !== last.bl && api.blink) { last.bl = bl; last.sg = sg; last.sg2 = sg2; dirty = true }
+      fleet.update(dt, cam); clock += dt; const ph = clock % 44, sg = ph < 18 ? 2 : ph < 21.5 ? 1 : 0, sg2 = ph < 22 ? 0 : ph < 40 ? 2 : ph < 43 ? 1 : 0; const bl = clock % 1.1 < .55 ? 1 : 3; if (sg !== last.sg || sg2 !== last.sg2 || bl !== last.bl && api.blink) { last.bl = bl; last.sg = sg; last.sg2 = sg2; dirty = true }
       if (!dirty && clock - last.t < .2) return; if (!dirty && Math.abs(cam.x - last.x) + Math.abs(cam.z - last.z) < 2.5) return
       last.x = cam.x; last.z = cam.z; last.t = clock; dirty = false
       for (const it of items) {
@@ -306,9 +239,9 @@ export default async function create(ctx) {
       }
       const nt = (U.uNight?.value || 0) > .03; for (const o of live.values()) for (const f of o.far) f.k.visible = (f.k !== o.glow || nt) && Math.hypot(f.x - cam.x, f.z - cam.z) - f.r < f.range * qs
     },
-    setQuality(q) { qs = [.5, .75, 1, 1.35][q] ?? 1; dirty = true },
+    setQuality(q) { qs = [.5, .75, 1, 1.35][q] ?? 1; dirty = true; fleet.setQuality(q) },
     setSeason() {},
-    dispose() { for (const t of [...live.keys()]) api.removeTile(t); bm.removeFromParent(); bm.dispose(); for (const m of [mat, smat, wmat, gmat]) m.dispose() }
+    dispose() { for (const t of [...live.keys()]) api.removeTile(t); fleet.dispose(); bm.removeFromParent(); bm.dispose(); for (const m of [mat, smat, wmat, gmat]) m.dispose() }
   }
 
   function sign(s, lin, sf, list, cx, cz, hgt, w) {
