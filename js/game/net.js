@@ -4,7 +4,7 @@
 //   on = { open(), msg(kind, data), down(why) }
 // The key below is the public one that belongs in web pages. The service keeps nothing: what is sent is passed on and forgotten.
 const HOST = 'kjmtqhkqsejcarwnpgmx.supabase.co', KEY = 'sb_publishable_VAqKgQf8VRAF00DCFC3PIA_SZdqT5AQ', STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-export const NETV = 1; // raise this when the messages change: two phones only play when it is the same on both
+export const NETV = 2; // raise this when the messages change: two phones only play when it is the same on both
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 export const newCode = () => { const a = new Uint32Array(4); crypto.getRandomValues(a); return [...a].map(v => ABC[v % ABC.length]).join(''); };
 /** the free service goes to sleep when nobody uses it for a week. Phones that have played a match say hello now and then so it stays awake */

@@ -10,15 +10,20 @@ const SHINE = [1, 1, 1, .10, 1, 0, .9, .75, .75, 0, .8, .22, 0, .10, .2, .5, .55
 const F0 = [.045, .045, .07, .04, .62, 0, .16, .07, .07, .02, .42, .12, .0, .035, .04, .06, .05, .04, 0, .05, .02, .02]
 const num = v => v.toFixed(3)
 
+/** what stands around a car: sky, clouds, a line of trees, the ground */
+export const CARENV = `vec3 carEnv(vec3 d,float lod){ float az=atan(d.z,d.x),tl=.11+.05*sin(az*5.+1.)+.035*sin(az*13.)+.02*sin(az*29.); vec3 sk; if(covLook.x>.5){ vec3 q=normalize(vec3(d.x,max(d.y,.01),d.z)); sk=skyNew(skyLut(q)*1.12,q,uNight); if(uDomR.z>.5){ vec4 c=domLit(textureLod(uDome,domUv(q),2.+lod),q,uKeyD,uKeyE,uSkyC,sk); sk=mix(sk,c.rgb,c.a); } } else sk=uSkyC*mix(.95,.55,smoothstep(.1,.9,d.y))*.42;
+ vec3 tr=mix(uSkyC*vec3(.050,.056,.036),uGndC*.42,smoothstep(.02,-.10,d.y)); float w=.02+lod*.03; return mix(tr,sk,smoothstep(tl-w,tl+w,d.y)); }`
+/** where the windshield of the car you drive begins: everything behind it is left out while you look out of it. The numbers come with the cabin (cabin.js) */
+export const CUT = { a: { value: null }, b: { value: null } }
 /** glass: the see-through windows of the closest cars. Otherwise the body */
 export function carMaterial(ctx, { glass = false, inst = null, two = null } = {}) {
-  const { THREE, u: U } = ctx, z = { value: 0 }, m = new THREE.MeshStandardMaterial({ roughness: .5, metalness: 0 }); m.defines = { ...m.defines, ...(glass ? { CAR_GLASS: 1 } : { COV_BREAK: 1, COV_CEL: '1.15', COV_CELK: '.55', COV_INK: '.42' }) }
+  const { THREE, u: U } = ctx, z = { value: 0 }; CUT.a.value ||= new THREE.Vector4(); CUT.b.value ||= new THREE.Vector4(); const m = new THREE.MeshStandardMaterial({ roughness: .5, metalness: 0 }); m.defines = { ...m.defines, ...(glass ? { CAR_GLASS: 1 } : { COV_BREAK: 1, COV_CEL: '1.15', COV_CELK: '.55', COV_INK: '.42' }) }
   if (glass) { m.transparent = true; m.depthWrite = false; m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.side = THREE.DoubleSide }
   // roads are see-through ribbons pulled towards the camera (drawn first, order -10): cars come after them, or the road would cover the tires
   else { m.transparent = true; m.blending = THREE.NoBlending; m.depthWrite = true }
   m.userData.inst = inst
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uNz: { value: ctx.noise || null }, uSnow: U.uSnow || z, uNight: U.uNight || z, uSkyC: U.uSkyCol || { value: new THREE.Color(.6, .7, .8) }, uGndC: U.uGroundCol || { value: new THREE.Color(.2, .2, .15) }, uTime: U.uTime || z, uTwo: { value: two || new THREE.Vector4() }, uInst: { value: inst || new THREE.Vector4(1, 1, 1, 0) }, ...clouds, ...skyU })
+    Object.assign(s.uniforms, { uNz: { value: ctx.noise || null }, uSnow: U.uSnow || z, uNight: U.uNight || z, uSkyC: U.uSkyCol || { value: new THREE.Color(.6, .7, .8) }, uGndC: U.uGroundCol || { value: new THREE.Color(.2, .2, .15) }, uTime: U.uTime || z, uTwo: { value: two || new THREE.Vector4() }, uCut: CUT.a, uCut2: CUT.b, uInst: { value: inst || new THREE.Vector4(1, 1, 1, 0) }, ...clouds, ...skyU })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 aA,aC; uniform vec4 uInst; varying vec3 vP,vLn,vCc; varying vec4 vA,vI; varying float vPl;
 float ch(vec3 q){ return fract(sin(dot(q,vec3(127.1,311.7,74.7)))*43758.5453); } float cn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
@@ -32,16 +37,15 @@ float ch(vec3 q){ return fract(sin(dot(q,vec3(127.1,311.7,74.7)))*43758.5453); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 ${GLK}${SKYFN}
 ${DOMFN}
-varying vec3 vP,vLn,vCc; varying vec4 vA,vI; uniform sampler2D uNz; uniform float uSnow,uNight,uTime; uniform vec3 uSkyC,uGndC; uniform vec4 uTwo;
+varying vec3 vP,vLn,vCc; varying vec4 vA,vI; uniform sampler2D uNz; uniform float uSnow,uNight,uTime; uniform vec3 uSkyC,uGndC; uniform vec4 uTwo,uCut,uCut2;
 const float RGH[22]=float[22](${ROUGH.map(num)}),SHN[22]=float[22](${SHINE.map(num)}),FZ[22]=float[22](${F0.map(num)});
 float ch1(float n){ return fract(sin(n*12.9898)*43758.5453); } varying float vPl;
 const int GLY[20]=int[20](31599,11415,29671,29647,23497,31183,31215,29257,31727,31689,31725,27566,31015,27502,31143,31140,31087,23533,23469,23213);
 int cM; float cR=.5,cS=0.,cF=.04,cSn=0.,cA=1.; vec3 cE=vec3(0.),cT=vec3(1.);
-// what stands around the car: sky, clouds, a line of trees, the ground
-vec3 carEnv(vec3 d,float lod){ float az=atan(d.z,d.x),tl=.11+.05*sin(az*5.+1.)+.035*sin(az*13.)+.02*sin(az*29.); vec3 sk; if(covLook.x>.5){ vec3 q=normalize(vec3(d.x,max(d.y,.01),d.z)); sk=skyNew(skyLut(q)*1.12,q,uNight); if(uDomR.z>.5){ vec4 c=domLit(textureLod(uDome,domUv(q),2.+lod),q,uKeyD,uKeyE,uSkyC,sk); sk=mix(sk,c.rgb,c.a); } } else sk=uSkyC*mix(.95,.55,smoothstep(.1,.9,d.y))*.42;
- vec3 tr=mix(uSkyC*vec3(.050,.056,.036),uGndC*.42,smoothstep(.02,-.10,d.y)); float w=.02+lod*.03; return mix(tr,sk,smoothstep(tl-w,tl+w,d.y)); }`)
+${CARENV}`)
       .replace('#include <color_fragment>', `
- { cM=int(vA.z+.5); float ag=mod(floor(vI.a),16.)/15.,sd=floor(fract(vI.a)*64.+.5)/64.,fg=floor(vI.a/16.); bool burnt=mod(fg,2.)>.5;
+ { cM=int(vA.z+.5); float ag=mod(floor(vI.a),16.)/15.,sd=floor(fract(vI.a)*64.+.5)/64.,fg=floor(vI.a/16.); bool burnt=mod(fg,2.)>.5,lit=mod(fg,16.)>7.5,brk=mod(fg,32.)>15.5,srn=mod(fg,64.)>31.5;
+  if(mod(fg,128.)>63.5){ float zc=uCut.x+uCut.y*(vP.y-uCut2.x)+uCut.z*pow(min(abs(vP.x)*uCut.w,1.35),uCut2.y); if(vP.z>zc-.01&&vP.z<uCut2.z) discard; } // you sit in this one: the cabin has its own inside
   vec3 ln=normalize(vLn),al=abs(ln),wn=normalize(transpose(mat3(viewMatrix))*normalize(vNormal)); vec2 q=al.y>.6?vP.xz:al.x>al.z?vP.zy:vP.xy; q+=sd*7.;
   float n1=texture2D(uNz,q*.23).r,n2=texture2D(uNz,q*.9).g,n3=texture2D(uNz,q*3.7).b; vec3 c=vCc; cR=RGH[cM]; cS=SHN[cM]; cF=FZ[cM]; float cover=0.;
   if(cM==0) c=vI.rgb; else if(cM==1&&uTwo.w>.5&&vCc.g>.5) c=uTwo.rgb; bool pt=cM<2||cM==16;
@@ -49,11 +53,11 @@ vec3 carEnv(vec3 d,float lod){ float az=atan(d.z,d.x),tl=.11+.05*sin(az*5.+1.)+.
    float up=smoothstep(.25,.95,wn.y),fd=ag*ag*(.30+.70*up)*smoothstep(.25,.75,n1*.7+n2*.3); float lu=dot(c,vec3(.3,.6,.1)); c=mix(c,vec3(lu)*1.1+.035,fd*.55); cR=mix(cR,.72,fd); cS*=1.-.75*fd;
    float r0=vA.y*(.35+.65*ag)+(ag-.62)*.55, rk=smoothstep(.60,.66,r0*.62+(n2*.55+n1*.30+n3*.15)*.62-.10+.0)*step(.18,ag); vec3 rc=mix(vec3(.085,.035,.018),vec3(.235,.095,.034),n3*.7+n1*.3)*(.7+.6*n2); float hl=smoothstep(.565,.60,r0*.62+(n2*.55+n1*.30+n3*.15)*.62-.10)*step(.18,ag); c=mix(c,c*.55+vec3(.05,.03,.02),hl*.6); c=mix(c,rc,rk); cR=mix(cR,.95,rk); cS*=1.-rk; cover=rk; }
   else if(cM==4){ float rk=smoothstep(.62,.70,(n2*.6+n3*.4)*.7+ag*.34); c=mix(c,vec3(.17,.075,.035),rk*.85); cT=c; cS*=1.-rk; cR=mix(cR+ag*.12,.9,rk); }
-  else if(cM==6){ c=mix(vec3(.30,.315,.33),vec3(.10),.35*n3); c=mix(c,vec3(.36,.31,.19),ag*.45); } else if(cM==5){ c=mix(vec3(.004),vI.rgb*.055,.5); }
-  else if(cM==7||cM==8){ vec2 g=vP.xy*62.; c*=.55+.45*step(.5,fract(g.x))*step(.5,fract(g.y))+.35*n3; }
+  else if(cM==6){ c=mix(vec3(.30,.315,.33),vec3(.10),.35*n3); c=mix(c,vec3(.36,.31,.19),ag*.45); if(lit) cE=vec3(1.,.90,.70)*(1.3+2.4*uNight); } else if(cM==5){ c=mix(vec3(.004),vI.rgb*.055,.5); }
+  else if(cM==7||cM==8){ vec2 g=vP.xy*62.; c*=.55+.45*step(.5,fract(g.x))*step(.5,fract(g.y))+.35*n3; if(cM==7) cE=c*(brk?3.4:lit?.55+.5*uNight:0.); }
   else if(cM==10||cM==11){ c*=.82+.3*n3; float bd=smoothstep(.35,.75,n2+ag*.2)*.55; c=mix(c,vec3(.085,.062,.045),bd); cS*=1.-bd; cT=vec3(.9); if(cM==11){ float rk=smoothstep(.60,.70,n2*.6+n3*.3+ag*.30); c=mix(c,vec3(.13,.060,.030),rk); cS*=1.-rk; } }
   else if(cM==14){ vec2 g=vec2((vP.z<0.?-vP.x:vP.x)+.1225,vP.y-(vCc.r>2.?0.:floor(vP.y*100.)*0.)); float u=g.x/.035,ci=floor(u); vec2 w=vec2(fract(u)*4.,(vPl+.27)*9.6); if(ci>=0.&&ci<7.&&w.x<3.&&w.y>=0.&&w.y<5.){ int gl=GLY[int(ch1(ci*7.7+sd*91.)*20.)%(ci<2.?10:10)+(ci<2.?10:0)]; int bt=int(w.x)+3*(4-int(w.y)); if(((gl>>(14-bt))&1)==1) c=vec3(.022,.050,.150); } c=mix(c,vec3(.10,.22,.45),smoothstep(.40,.47,vPl)*.6); }
-  else if(cM==15){ cE=c*(.05+.10*uNight); }
+  else if(cM==15){ float sd2=vP.x<0.?0.:.5,ft=fract(uTime*1.55+sd2); cE=c*(srn?(ft<.42&&fract(ft*7.1)<.62?7.:.12):.05+.10*uNight); }
   else if(cM==12){ c*=.72+.5*n3; } else if(cM==9){ c*=.75+.4*n2; float bd=smoothstep(.45,.8,n1)*.35; c=mix(c,vec3(.12,.095,.07),bd); } else if(cM==19){ c*=.7+.6*n2; c=mix(c,vec3(.20,.17,.13),smoothstep(.45,.75,n1)*.5); } else if(cM==20){ c*=.55+.8*texture2D(uNz,q*vec2(.5,7.)).r; } else if(cM==21) c*=.8+.35*n2;
   // months of dust on top, mud thrown up from below, streaks where rain ran down
   float dirt=(.30+.70*ag); { float t=smoothstep(.15,1.,wn.y+(n1-.5)*.7)*.62*dirt,lo=smoothstep(.62,.10,vP.y+(n2-.5)*.35)*.80*dirt,st=smoothstep(.60,.92,texture2D(uNz,vec2(q.x*2.7+n1*.05,q.y*.11)).r*.62+n1*.38)*(1.-abs(wn.y))*.17*dirt; float d=clamp(max(max(t,lo),st)*(.55+.75*n2),0.,.92); if(cM==5||cM==12||cM==13) d*=.12; if(cM==9||cM==18) d*=.26; if(cM==14) d*=.5; vec3 dc=mix(vec3(.225,.180,.128),vec3(.160,.124,.088),n1);
@@ -129,27 +133,28 @@ export function ride(ctx, name, c, { age = .22, seed = .3, far = 1, two = null }
 const FAR = [15, 42, 115, 640] // up to where each level of detail is used, times the quality
 export function createFleet(ctx) {
   const { THREE } = ctx, items = new Set(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), S = new THREE.Vector3(), V4 = new THREE.Vector4()
-  let body = null, glass = null, B = {}, G = {}, W = {}, qs = 1, shade = 0, dirty = true, last = { x: 1e9, z: 0, t: 0 }, clock = 0, gone = false
+  let body = null, glass = null, B = {}, G = {}, W = {}, qs = 1, shade = 0, dirty = true, last = { x: 1e9, z: 0, t: 0 }, clock = 0, gone = false, META = null; const PANE = {}
   const gunzip = async b => { const u = new Uint8Array(b, 0, 2); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b }
   const ready = fetch((ctx.base || '') + 'tex/cars.bin').then(r => { if (!r.ok) throw Error('cars ' + r.status); return r.arrayBuffer() }).then(gunzip).then(b => { if (!gone) build(unpackCars(b)) }).catch(e => console.warn('cars', e))
   function build(U) {
+    META = U.cars; for (const n in U.mesh) if (n.endsWith('_g') && U.mesh[n].I.length) PANE[n.slice(0, -2)] = { raw: U.mesh[n] }
     const near = [], solid = []; for (const n in U.mesh) { const [k, l] = n.split('_'); if (LOOSE.has(k)) { if (l[0] !== 'w' && l !== '3' && U.mesh[n].I.length) (MODEL[k] ||= {})[l] = toGeometry(THREE, U.mesh[n]); continue } (l === 'g' ? near : solid).push(n) } MODEL.on = 1; for (const f of WAIT.splice(0)) f()
     const make = (names, mat, max) => { const g = names.map(n => [n, U.mesh[n].I.length ? toGeometry(THREE, U.mesh[n]) : null]).filter(x => x[1]); let nv = 0, ni = 0; for (const [, q] of g) { nv += q.attributes.position.count; ni += q.index.count } const bm = new THREE.BatchedMesh(max, nv, ni, mat); bm.sortObjects = false; bm.frustumCulled = false; const o = {}; for (const [n, q] of g) o[n] = bm.addGeometry(q); { V4.set(1, 1, 1, 0); const id = bm.addInstance(o[g[0][0]]); bm.setColorAt(id, V4); bm.deleteInstance(id) } ctx.scene.add(bm); return [bm, o] }
     ;[body, B] = make(solid, carMaterial(ctx), 1500); body.name = 'cars'; body.castShadow = body.receiveShadow = true;[glass, G] = make(near, carMaterial(ctx, { glass: true }), 120); glass.name = 'carglass'; glass.receiveShadow = true; glass.renderOrder = 3; body.renderOrder = -5; ctx.scene.add(blobs)
     for (const k in U.cars) if (KIND[k]) W[k] = U.cars[k].wm.map(w => new THREE.Matrix4().compose(P.set(w[0], w[1], w[2]), Q.setFromAxisAngle(S.set(0, 1, 0), w[3]), new THREE.Vector3(w[6] || 1, w[5] || 1, w[5] || 1))); dirty = true
   }
   const color = it => V4.set(it.c[0], it.c[1], it.c[2], it.al + 16 * it.fl + it.sd)
-  const wheelM = (it, i, o) => { o.copy(W[it.k][i]); if (it.flat >> i & 1) { o.elements[13] -= .045; o.scale(S.set(1.1, .93, 1)) } if (it.st && i < 2) o.multiply(N.makeRotationY(it.st)); return o.premultiply(it.m) }
+  const wheelM = (it, i, o) => { o.copy(W[it.k][i]); if (it.flat >> i & 1) { o.elements[13] -= .045; o.scale(S.set(1.1, .93, 1)) } if (it.st && i < 2) o.multiply(N.makeRotationY(it.st)); if (it.sp) o.multiply(N.makeRotationX(W[it.k][i].elements[0] < 0 ? it.sp : -it.sp)); return o.premultiply(it.mw || it.m) }
   // the soft dark patch every car sits on
   const NB = 160, blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, vertexShader: 'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 e=max(abs(v)-vec2(.31,.38),0.)/vec2(.19,.12); float k=clamp(1.-length(e),0.,1.); gl_FragColor=vec4(0.,0.,0.,.72*k*k*(3.-2.*k)); }' }), NB); blobs.count = 0; blobs.frustumCulled = false; blobs.renderOrder = -8; blobs.name = 'carshade'
   const shadows = () => { shade = 0; let n = 0; for (const it of items) if ((it.l === 0 || it.l === 1) && n < NB) blobs.setMatrixAt(n++, M.makeScale(KIND[it.k][1] * 1.5, 1, KIND[it.k][0] * 1.26).setPosition(0, it.fl & 1 ? .15 : .02, 0).premultiply(it.m)); blobs.count = n; blobs.instanceMatrix.needsUpdate = true }
-  const place = it => { if (it.b >= 0) body.setMatrixAt(it.b, it.m); if (it.w) it.w.forEach((id, i) => body.setMatrixAt(id, wheelM(it, i, M))); if (it.g >= 0) glass.setMatrixAt(it.g, it.m); shade = 1 }
-  const paint = it => { color(it); if (it.b >= 0) body.setColorAt(it.b, V4); if (it.w) for (const id of it.w) body.setColorAt(id, V4); if (it.g >= 0) glass.setColorAt(it.g, V4) }
+  const place = it => { if (it.b >= 0) body.setMatrixAt(it.b, it.m); if (it.w) it.w.forEach((id, i) => body.setMatrixAt(id, it.fl & 64 ? M.makeScale(0, 0, 0) : wheelM(it, i, M))); /* from the seat nobody sees their own wheels, they would only stick into the footwell */ if (it.g >= 0) glass.setMatrixAt(it.g, it.m); shade = 1 }
+  const paint = it => { color(it); if (it.b >= 0) body.setColorAt(it.b, V4); if (it.g >= 0) glass.setColorAt(it.g, V4); if (it.w) { V4.w -= 16 * (it.fl & 64); for (const id of it.w) body.setColorAt(id, V4) } }
   const inst = (bm, g, max) => bm.instanceCount < max ? bm.addInstance(g) : -1
   function level(it, l) { // which pieces of this car are drawn
     const w = l === 0 || l === 1, was = it.l; it.l = l; if (l < 0) { if (it.b >= 0) body.deleteInstance(it.b); it.b = -1 } else { const g = B[it.k + '_' + l]; if (it.b < 0) it.b = inst(body, g, 1490); else body.setGeometryIdAt(it.b, g) }
     if (!w && it.w) { for (const id of it.w) body.deleteInstance(id); it.w = null } else if (w) { const g = B[it.k + '_w' + l]; if (!it.w) { if (body.instanceCount < 1480) it.w = W[it.k].map(() => body.addInstance(g)) } else for (const id of it.w) body.setGeometryIdAt(id, g) }
-    const gl = l === 0 && !it.ng && G[it.k + '_g'] !== undefined; if (!gl && it.g >= 0) { glass.deleteInstance(it.g); it.g = -1 } else if (gl && it.g < 0) it.g = inst(glass, G[it.k + '_g'], 118); shade = 1; if (l >= 0) { place(it); paint(it) }
+    const gl = l === 0 && !it.ng && !(it.fl & 64) && G[it.k + '_g'] !== undefined; if (!gl && it.g >= 0) { glass.deleteInstance(it.g); it.g = -1 } else if (gl && it.g < 0) it.g = inst(glass, G[it.k + '_g'], 118); shade = 1; if (l >= 0) { place(it); paint(it) }
   }
   const api = {
     items, ready, get batch() { return body },
@@ -157,6 +162,10 @@ export function createFleet(ctx) {
     add(o) { const m = new THREE.Matrix4().compose(P.set(o.x, o.y, o.z), Q.setFromEuler(E.set(o.tx || 0, -o.a, o.tz || 0)), S.set(1, 1, 1)); const it = { car: 1, k: o.k, x: o.x, z: o.z, m, c: o.c, al: Math.round((o.age ?? .5) * 15), fl: o.fl || 0, sd: Math.floor((o.seed ?? .5) * 63) / 64, flat: o.flat || 0, st: o.st || 0, ng: o.ng || 0, l: -1, b: -1, w: null, g: -1 }; items.add(it); dirty = true; return it },
     remove(it) { if (body && it.l >= 0) level(it, -1); items.delete(it) },
     pose(it, m) { it.m.copy(m); if (body) place(it) }, matrix: (it, m) => m.copy(it.m),
+    /** what somebody at the wheel changes: 8 lights 16 brakes 32 siren 64 seen from the inside */
+    flags(it, v) { v = it.fl & 7 | v; if (v === it.fl) return; const cab = (v ^ it.fl) & 64; it.fl = v; if (body && it.l >= 0) cab ? level(it, it.l) : paint(it) },
+    /** seats, wheels and dash of a kind, once the models are here */
+    meta: k => META?.[k], length: k => KIND[k]?.[0], glassOf: k => PANE[k] ? (PANE[k].geo ||= toGeometry(THREE, PANE[k].raw)) : null,
     drop(it) { it.dead = 1; if (body && it.l >= 0) level(it, -1) },
     /** a burnt-out shell */
     char(it) { it.fl |= 3; it.ng = 1; if (body && it.l >= 0) level(it, it.l) },
