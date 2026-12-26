@@ -1,6 +1,7 @@
 // Whole-town backdrop from far.bin (16 m): terrain with forest canopy, drawn as instanced 1 km patches in 3 LODs. Loaded near tiles are cut out exactly.
 import * as THREE from '../lib/three.module.js';
 import {CLS,SEASONS,CANOPY,srgb} from './palette.js';
+import {LK,DRY} from './look.js';
 const X0=-7680,Z0=-7168,RS=16,PC=32; // patch = 32 cells of 16 m = 512 m
 export function createFar(ctx,env,F,noise,cells){
   const {w,h}=F,n=w*h,a=new Uint8Array(n*4),b=new Uint8Array(n*4);
@@ -11,7 +12,7 @@ export function createFar(ctx,env,F,noise,cells){
   // height for physics / fallback: bilinear between sample centres
   const height=(x,z)=>{let fx=(x-X0)/RS-.5,fz=(z-Z0)/RS-.5; fx=Math.max(0,Math.min(w-1.001,fx));fz=Math.max(0,Math.min(h-1.001,fz)); const x0=fx|0,z0=fz|0;fx-=x0;fz-=z0;const k=z0*w+x0,H=F.H;return (H[k]*(1-fx)+H[k+1]*fx)*(1-fz)+(H[k+w]*(1-fx)+H[k+w+1]*fx)*fz;};
   const uni={fA:{value:tA},fB:{value:tB},fM:{value:tM},tNoise:{value:noise},tCell:{value:cells},uTint:{value:CLS.map(()=>new THREE.Vector3())},uDec:{value:[new THREE.Vector3(),new THREE.Vector3()]},uCon:{value:new THREE.Vector3()},uSnow:ctx.u.uSnow,uFall:ctx.u.uFall,uWint:{value:0},uSat:{value:noise},uSatK:{value:new THREE.Vector4(1,1,1,0)}};
-  const setSeason=s=>{const k=4+SEASONS.indexOf(s);CLS.forEach((c,i)=>uni.uTint.value[i].set(...srgb(c[k])));const C=CANOPY[s];uni.uDec.value[0].set(...srgb(C.d[0]));uni.uDec.value[1].set(...srgb(C.d[1]));uni.uCon.value.set(...srgb(C.c));uni.uWint.value=s==='winter'?1:0;}; setSeason(ctx.season);
+  const setSeason=s=>{const k=4+SEASONS.indexOf(s);CLS.forEach((c,i)=>uni.uTint.value[i].set(...srgb(LK.x&&s!=='winter'&&i!==8&&DRY[i===1||i===12?2:i]||c[k])));const C=CANOPY[s];uni.uDec.value[0].set(...srgb(C.d[0]));uni.uDec.value[1].set(...srgb(C.d[1]));uni.uCon.value.set(...srgb(C.c));uni.uWint.value=s==='winter'?1:0;}; setSeason(ctx.season);
   const mat=new THREE.MeshLambertMaterial(); mat.customProgramCacheKey=()=>'covfar'; mat.shadowSide=THREE.FrontSide;
   mat.onBeforeCompile=s=>{Object.assign(s.uniforms,uni);
     s.vertexShader=`uniform highp sampler2D fA,fB,fM; uniform vec3 uTint[16]; attribute vec3 aP; varying vec3 vCol; varying vec4 vF; varying vec2 vXZ;
@@ -31,7 +32,7 @@ float mk(vec2 p){ ivec2 t=ivec2(floor((p-vec2(${X0}.,${Z0}.))/512.)); if(t.x<0||
  if(uWint>.5) can=mix(can,vec3(.60,.63,.68),uSnow*mix(.42,.22,con)*smoothstep(.35,.6,n1.g));
  vec3 grd=vCl*(1.+(n2.r-.5)*.4+(n3.r-.5)*.3); grd=mix(grd,vec3(.80,.825,.86),uSnow*.93); gCrown=f; diffuseColor.rgb=mix(grd,can,f); gB=(vec3(n1.r-.5,n1.g-.5,0.)*.6+vec3(cg-cx,cg-cy,0.)*1.9)*f*mix(1.,.5,uWint); }`)
      .replace('#include <normal_fragment_maps>','normal=normalize(normal+(viewMatrix*vec4(gB.x*1.6,0.,gB.y*1.6,0.)).xyz);')
-     .replace('#include <opaque_fragment>',`{ float wat=smoothstep(.45,.55,vF.z); if(wat>0.){ vec3 v=normalize(vFogW); float fr=.02+.98*pow(1.-clamp(-v.y,0.,1.),5.); vec3 r=vec3(v.x,abs(v.y),v.z); vec3 sky=mix(covHazeColor(r),covHzW.rgb,smoothstep(.0,.30,r.y)); vec3 wc=mix(vec3(.024,.036,.024)*(covHzW.g*2.6),sky,clamp(fr*.66+.012,0.,1.)); wc=mix(wc,outgoingLight,uSnow*.9); outgoingLight=mix(outgoingLight,wc,wat);} }
+     .replace('#include <opaque_fragment>',`{ float wat=smoothstep(.45,.55,vF.z); if(wat>0.){ vec3 v=normalize(vFogW); float fr=(.02+.98*pow(1.-clamp(-v.y,0.,1.),5.))*(1.-.34*covLook.x); vec3 r=vec3(v.x,abs(v.y),v.z); vec3 sky=mix(covHazeColor(r),covHzW.rgb,smoothstep(.0,.30,r.y)); vec3 wc=mix(vec3(.024,.036,.024)*(covHzW.g*2.6),sky,clamp(fr*.66+.012,0.,1.)); wc=mix(wc,outgoingLight,uSnow*.9); outgoingLight=mix(outgoingLight,wc,wat);} }
 #include <opaque_fragment>`); };
   // crowns: one round, lit billboard per tree-sized cell of forest in the unloaded tiles up to 2-3 km, so the backdrop has a real tree line
   const cmat=new THREE.MeshLambertMaterial(); cmat.customProgramCacheKey=()=>'covcrown';

@@ -4,7 +4,7 @@ import {LAYERS,L,TSCALE,F_NOSNOW,F_GRIME,F_ROOF,F_LAMP,F_BROKEN,footprints} from
 const mkArr=(ctx,d,S,srgb)=>{const {THREE}=ctx,t=new THREE.DataArrayTexture(d,S,S,LAYERS.length);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(ctx.quality>1?8:4,ctx.renderer.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t}
 
 function material(ctx,tA,tB){const {THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});m.name='houses';m.defines={...m.defines,COV_BREAK:1,COV_CEL:'1.3',COV_CELK:'.45'}
- m.onBeforeCompile=s=>{Object.assign(s.uniforms,{hA:{value:tA},hB:{value:tB},uSnow:u.uSnow,uNight:u.uNight,uSkyCol:u.uSkyCol,uGroundCol:u.uGroundCol,uSun:u.uSun,uSunCol:u.uSunCol})
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,{hA:{value:tA},hB:{value:tB},uSnow:u.uSnow,uNight:u.uNight,uSkyCol:u.uSkyCol,uGroundCol:u.uGroundCol,uSun:u.uSun,uSunCol:u.uSunCol,uNz:{value:ctx.noise||null}})
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
 ${ZGL}varying float vZn;
 attribute float aLift; attribute vec4 aCol; attribute vec4 aExt;
@@ -16,7 +16,7 @@ varying vec2 hUv; varying vec4 hCol; flat varying vec4 hExt; varying vec3 hT; va
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 precision highp sampler2DArray;
 ${GLK}varying float vZn;
-uniform sampler2DArray hA,hB; uniform float uSnow,uNight; uniform vec3 uSkyCol,uGroundCol,uSun,uSunCol;
+uniform sampler2DArray hA,hB; uniform sampler2D uNz; uniform float uSnow,uNight; uniform vec3 uSkyCol,uGroundCol,uSun,uSunCol;
 varying vec2 hUv; varying vec4 hCol; flat varying vec4 hExt; varying vec3 hT; varying vec3 hWN; varying vec3 hWP;
 float hh(float n){return fract(sin(n*12.9898)*43758.547);}
 float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;`)
@@ -41,7 +41,9 @@ float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;`)
   if(vZn>.01&&covLook.y>.5&&hGlass<.5){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
     bool roof=(fl&${F_ROOF})!=0; float hk=hh(dot(hCol.rgb,vec3(17.3,41.7,9.1))); vec2 q=roof?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float s1=texture(hA,vec3(vec2(q.x*.42,q.y*.036),${L.stucco}.)).r, s2=texture(hA,vec3(q*.115+.2,${L.concrete}.)).r; float k=vZn;
     if(roof){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hk>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*k); c*=1.+k*(clamp((s2-.34)*2.2,-.30,.24)+(s1-.75)*.8); }
-    else if((fl&${F_GRIME})!=0){ float dirt=clamp((.80-s1)*2.6+(.36-s2)*1.8,0.,1.); c=mix(c,c*vec3(.70,.62,.50),dirt*.62*k); c*=1.+.05*k; }
+    else if((fl&${F_GRIME})!=0){ vec2 tg=normalize(vec2(-hWN.z,hWN.x)+1e-5); q=vec2(dot(hWP.xz,tg),hWP.y); float z1=texture2D(uNz,vec2(q.x*.62,q.y*.040)+hk).r,z2=texture2D(uNz,q*.105+hk*7.).g,z3=texture2D(uNz,q*.83).b,lu=dot(c,vec3(.3,.6,.1)),ao=smoothstep(.95,.50,hCol.a);
+     float dirt=clamp((z1-.47)*2.2+(z2-.5)*1.4+.04+ao*.5,0.,1.); c=mix(c,c*vec3(.62,.54,.43),dirt*.62*k);
+     if((lay<=${L.shake}.||lay==${L.barn}.||lay==${L.batten}.)&&lu>.12){ float pe=smoothstep(0.,.035,z2*.50+z3*.34+z1*.16+ao*.03-mix(.655,.560,hk)); c=mix(c,vec3(.200,.168,.135)*(.55+.9*a.r)*(.8+.5*z3),pe*.86*k); } }
     hRough=mix(hRough,min(1.,hRough*1.1),k); }
   if(vZn>.01&&lay>=${L.w66}.&&lay<=${L.wrib}.){ float dt=1.-hUv.y; c*=mix(1.,mix(.42,1.,smoothstep(.015,.17,dt))*mix(.72,1.,smoothstep(.0,.10,min(hUv.x,1.-hUv.x))),hGlass*vZn); }
   if((fl&${F_LAMP})!=0) hGlow=vec3(1.,.70,.38)*2.2*smoothstep(.25,.6,uNight);

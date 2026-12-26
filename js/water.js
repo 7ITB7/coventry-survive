@@ -1,12 +1,13 @@
 // Lakes, ponds, rivers (per-tile sheets cut by the lidar shoreline) and streams (strips from world/water.json).
 import * as THREE from '../lib/three.module.js';
-import {SKYFN} from './sky.js';
+import {SKYFN,DOMFN,clouds} from './sky.js';
+import {GLK} from './look.js';
 export function createWater(ctx,env,far,noise){
-  const u=ctx.u, uni={uLut:{value:env.lut},uAz:{value:new THREE.Vector4()},tNoise:{value:noise},tN:{value:null},uTime:u.uTime,uSunD:{value:new THREE.Vector3()},uSunE:{value:new THREE.Vector3()},uAmb:{value:new THREE.Vector3()},uSnow:u.uSnow,uWindA:{value:1},fT:{value:far?far.tT:null},uOv:{value:0},uIce:{value:0},uTree:{value:new THREE.Vector3()},uNight:u.uNight};
+  const u=ctx.u, uni={uLut:{value:env.lut},uAz:{value:new THREE.Vector4()},tNoise:{value:noise},tN:{value:null},uTime:u.uTime,uSunD:{value:new THREE.Vector3()},uSunE:{value:new THREE.Vector3()},uAmb:{value:new THREE.Vector3()},uSnow:u.uSnow,uWindA:{value:1},fT:{value:far?far.tT:null},uOv:{value:0},uIce:{value:0},uTree:{value:new THREE.Vector3()},uNight:u.uNight,...clouds};
   // wave normal map, tileable, generated once
-  { const S=256,h=new Float32Array(S*S),W=[]; let seed=7; const R=()=>(seed=(seed*16807)%2147483647)/2147483647; for(let i=0;i<46;i++){const f=3+Math.floor(R()*22),a=R()*6.283; const kx=Math.round(Math.cos(a)*f*(R()<.7?1:.6)),ky=Math.round(Math.sin(a)*f*.8); const k=Math.hypot(kx,ky)||1; W.push([kx,ky,R()*6.283,1/k**1.15]);}
-    for(let y=0;y<S;y++)for(let x=0;x<S;x++){let v=0;for(const w of W){const s=Math.sin((x*w[0]+y*w[1])/S*6.28318+w[2]);v+=w[3]*(1-Math.abs(s))*1.3+w[3]*s*.5;}h[y*S+x]=v;}
-    const d=new Uint8Array(S*S*4); for(let y=0;y<S;y++)for(let x=0;x<S;x++){const g=(a,b)=>h[((y+b)&255)*S+((x+a)&255)],nx=(g(-1,0)-g(1,0))*1.6,ny=(g(0,-1)-g(0,1))*1.6,o=(y*S+x)*4;d[o]=Math.max(0,Math.min(255,127.5+nx*110));d[o+1]=Math.max(0,Math.min(255,127.5+ny*110));d[o+2]=128;d[o+3]=255;}
+  { const S=256,h=new Float32Array(S*S),h2=new Float32Array(S*S),W=[]; let seed=7; const R=()=>(seed=(seed*16807)%2147483647)/2147483647; for(let i=0;i<46;i++){const f=3+Math.floor(R()*22),a=R()*6.283; const kx=Math.round(Math.cos(a)*f*(R()<.7?1:.6)),ky=Math.round(Math.sin(a)*f*.8); const k=Math.hypot(kx,ky)||1; W.push([kx,ky,R()*6.283,1/k**1.15]);}
+    for(let y=0;y<S;y++)for(let x=0;x<S;x++){let v=0,v2=0;for(const w of W){const s=Math.sin((x*w[0]+y*w[1])/S*6.28318+w[2]);v+=w[3]*(1-Math.abs(s))*1.3+w[3]*s*.5;v2+=w[3]*(s+.22*s*s);}h[y*S+x]=v;h2[y*S+x]=v2;}
+    const d=new Uint8Array(S*S*4); for(let y=0;y<S;y++)for(let x=0;x<S;x++){const g=(a,b,H=h)=>H[((y+b)&255)*S+((x+a)&255)],nx=(g(-1,0)-g(1,0))*1.6,ny=(g(0,-1)-g(0,1))*1.6,mx=(g(-1,0,h2)-g(1,0,h2))*1.6,my=(g(0,-1,h2)-g(0,1,h2))*1.6,c8=q=>Math.max(0,Math.min(255,127.5+q*110)),o=(y*S+x)*4;d[o]=Math.max(0,Math.min(255,127.5+nx*110));d[o+1]=Math.max(0,Math.min(255,127.5+ny*110));d[o+2]=c8(mx);d[o+3]=c8(my);}
     const t=new THREE.DataTexture(d,S,S,THREE.RGBAFormat);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;uni.tN.value=t; }
   const mat=(stream)=>new THREE.ShaderMaterial({uniforms:uni,transparent:true,depthWrite:false,fog:true,defines:{...(stream?{STREAM:1}:{}),...(ctx.quality>0&&far?{REFL:ctx.quality>1?14:9}:{})},
    vertexShader:`attribute float aDep; varying float vDep; varying vec3 vW;
@@ -15,12 +16,43 @@ export function createWater(ctx,env,far,noise){
 void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vDep=aDep; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;
 #include <fog_vertex>
 }`,fragmentShader:`precision highp float; varying float vDep; varying vec3 vW; ${SKYFN}
+${GLK}${DOMFN}
 uniform sampler2D tNoise,tN; uniform highp sampler2D fT; uniform float uTime,uSnow,uOv,uIce,uNight,uWindA; uniform vec3 uSunD,uSunE,uAmb,uTree;
 #include <common>
 #include <fog_pars_fragment>
 #include <dithering_pars_fragment>
 float farTop(vec2 p){ return textureLod(fT,(p-vec2(-7680.,-7168.))/vec2(15360.,14336.),0.).r; }
+/* the lake of the new look: small waves that mirror the real sky, its clouds and the far trees; clear at the edge, dark teal where it is deep */
+#ifndef STREAM
+vec4 lakeNew(vec3 V,float d,vec2 p,float dep){
+ vec4 gs=texture2D(tNoise,p/540.+vec2(uTime*.0031,uTime*.0017)); float wind=uWindA*mix(.42,1.30,smoothstep(.36,.68,gs.r))*mix(.30,1.,smoothstep(.1,2.4,dep)), nr=1./(1.+d*.035);
+ vec2 a1=texture2D(tN,p/14.3+vec2(uTime*.017,uTime*.011)).ba-.5, a2=texture2D(tN,p.yx/5.3+vec2(-uTime*.026,uTime*.019)).ab-.5, a3=texture2D(tN,vec2(p.x*.8+p.y*.6,p.y*.8-p.x*.6)/1.55+vec2(uTime*.057,-uTime*.041)).ba-.5;
+ vec2 n=a1*.75+a2*.90+a3*.80*nr; float ns=.36*wind; vec3 N=normalize(vec3(n.x*ns,1.,n.y*ns)); float ndv=clamp(dot(-V,N),0.,1.), rough=ns*(.35+.65*smoothstep(0.,240.,d));
+ vec3 R=reflect(V,N); R.y=abs(R.y)+.004+rough*.05; R=normalize(R); float F=.02+.98*pow(1.-ndv,5.)/(1.+rough*4.5);
+ float nt=max(uNight,uOv*.9); vec3 hz=skyNew(skyLut(normalize(vec3(R.x,.015,R.z))),vec3(0.,.015,0.),nt), sky=skyNew(skyLut(R)*1.12,R,nt);
+ if(uOv<.5&&uDomR.z>.5){ vec4 c=domLit(textureLod(uDome,domUv(R),2.+rough*9.),R,uKeyD,uKeyE,uAmb,hz); sky=mix(sky,c.rgb,c.a*.94); }
+ float block=0.; vec3 tree=uTree*(uAmb*.42+uSunE*.15)*.31831;
+ #ifdef REFL
+ { float l=max(length(R.xz),1e-3); vec2 rd=R.xz/l; float tl=R.y/l,t=11.; for(int i=0;i<REFL;i++){ float h=farTop(p+rd*t)-vW.y,y=tl*t; block=max(block,smoothstep(y-.8-t*.012,y+.8+t*.012,h)*step(1.5,h)); if(block>.98||y>70.)break; t*=REFL>10?1.42:1.68; }
+   vec2 q=p+rd*t; float v1=textureLod(tNoise,q/210.,1.).g,v2=textureLod(tNoise,q/61.+R.y*2.,2.).r; tree=mix(tree*vec3(.62,1.18,.72),tree*vec3(1.35,1.02,.70),smoothstep(.42,.62,v1))*(.45+1.1*v2); tree=mix(tree,covHazeColor(vec3(rd.x,.02,rd.y)),1.-exp(-t*(3e-5+covHzA.w))); }
+ #else
+ block=smoothstep(.10,.04,R.y);
+ #endif
+ vec3 refl=mix(sky,tree,smoothstep(.25,.66,block)), E=uAmb+uSunE*max(uSunD.y,0.);
+ // light that comes back out of the water: brown-green over the shallows, teal where it is deep, a little more in the sunny side of a wave
+ float tr=exp(-max(dep,0.)*1.55); vec3 body=mix(vec3(.050,.052,.030),vec3(.0075,.026,.028),smoothstep(.1,2.6,dep))*E*.31831*(1.+2.2*clamp(dot(n,uSunD.xz)*ns*2.,-.25,.5));
+ // the sun on the waves: a glittering path
+ vec3 H=normalize(uSunD-V); vec2 ds=H.xz/max(H.y,.06)-n*ns*1.25; float far=smoothstep(14.,300.,d), g=exp(-dot(ds,ds)/mix(.0016,.020,far)), tw=texture2D(tNoise,p*.83+uTime*.19).b*texture2D(tNoise,p.yx*.57-uTime*.16).b; g*=mix(smoothstep(.20,.46,tw)*3.2,.42+smoothstep(.22,.40,tw)*.6,far);
+ vec3 gl=uSunE*g*mix(1.5,.55,far)*(.06+.94*pow(1.-clamp(dot(-V,H),0.,1.),4.))*(1.-smoothstep(.3,.7,block)*.93);
+ // thin broken foam where small waves run up the shore
+ float lap=.045+.035*sin(uTime*.9+gs.g*26.+dot(p,vec2(.21,.17))), fm=texture2D(tNoise,p/1.7+uTime*.015).r*.6+texture2D(tNoise,p/.62-uTime*.02).g*.4, fo=smoothstep(lap+.05,lap,dep)*smoothstep(.46,.60,fm);
+ float a=1.-tr*(1.-F)*.97; vec3 c=(body*(1.-tr)*(1.-F)+refl*F+gl)/max(a,.02); c=mix(c,(uAmb*.8+uSunE*.5)*.31831,fo*.7); a=max(a,fo*.75); return vec4(c,a*smoothstep(0.,.035,dep)); }
+#endif
 void main(){ vec3 V=normalize(vFogW); float d=length(vFogW); vec2 p=vW.xz; float dep=vDep;
+ #ifndef STREAM
+ if(covLook.x>.5&&uIce<.01) gl_FragColor=lakeNew(V,d,p,dep); else
+ #endif
+ {
  float open=smoothstep(.15,2.2,dep); vec4 n3=texture2D(tNoise,p/190.+uTime*.0012), gust=texture2D(tNoise,p/620.+vec2(uTime*.004,uTime*.0021));
  #ifdef STREAM
  float amp=.55; vec2 fl=vec2(uTime*.16,uTime*.05);
@@ -73,7 +105,7 @@ void main(){ vec3 V=normalize(vFogW); float d=length(vFogW); vec2 p=vW.xz; float
   c=mix(ice,sn,cov); a=smoothstep(-.02,.05,dep);
   #endif
  }
- gl_FragColor=vec4(c,a);
+ gl_FragColor=vec4(c,a); }
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  #include <dithering_fragment>

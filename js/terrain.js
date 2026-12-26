@@ -1,9 +1,8 @@
 // Near terrain: 2 m lidar mesh per tile (4 chunks of 256 m, 5 index LODs with skirts) and the ground-cover splat material.
 import * as THREE from '../lib/three.module.js';
 import {CLS,SEASONS,srgb} from './palette.js';
-import {LK,bake} from './look.js';
-// dry late-summer ground of the new look
-const DRY={0:'#6d573c',1:'#8a7c47',2:'#a98a50',4:'#6b645a',5:'#96846a',6:'#9c7c55',9:'#8a7a48',10:'#a59a86',14:'#7f7142',15:'#6f573a'};
+import {LK,DRY} from './look.js';
+import {splat} from './decode.js';
 const N=257,NN=N*N,CH=128,LODS=5,SK=NN; export const VERTS=NN+6*N;
 let sharedPos=null; const sharedIdx=[];
 function shared(){ if(sharedPos)return; const p=new Float32Array(VERTS*3); let q=0; const put=(x,y,s)=>{p[q++]=x*2-256;p[q++]=s;p[q++]=y*2-256;};
@@ -66,7 +65,12 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float nz,out vec2 n){ vec4 k=uCls[c]; fl
    #endif
   }
   if(uFall>.01&&A!=4||(A==4&&uFall>.01&&road>.5)){ float cv=(A==1||A==12)?gShade*1.15+(n2.r-.5)*.8:(A==4||A==5||A==10)?gShade*.55+(n2.r-.5)*.7-.12:(A==0?.25+(n2.r-.5)*.6:-1.); vec4 lf=lay(12.,T*.39,dx*.39,dy*.39); float m=smoothstep(.0,.16,lf.a-(1.-clamp(cv*uFall,0.,1.)*.96))*step(.02,cv*uFall); near=mix(near,lf.rgb*.72,m); }
-  if(covLook.y>.5&&(A==6||A==5)&&dist<26.){ vec4 g1=textureGrad(tAlb,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93); vec3 gm=g1.rgb/uMean[5]; float gk=smoothstep(26.,8.,dist)*(1.-mixb*.5); near*=mix(vec3(1.),gm*vec3(1.02,1.,.97),gk*.8); vec2 gq=textureGrad(tNrm,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93).rg*2.-1.; gN+=gq*gk*.9; }
+  float lake=0.; if(covLook.x>.5&&A==6&&uWint<.5){ float wy=vFogW.y+cameraPosition.y; lake=smoothstep(159.3,158.3,wy)*step(40.,W.x)*step(W.x,2420.)*step(-790.,W.y)*step(W.y,1340.);
+   if(lake>.01){ float g2=texture2D(tNoise,P*1.9).b,g3=texture2D(tNoise,P/3.1).g; vec3 sd=vec3(.520,.425,.290)*(.93+.14*n1.r)*(.92+.16*g2)*(1.-.06*smoothstep(.45,.75,g3)); sd*=1.-.45*smoothstep(.80,.88,g2)*smoothstep(18.,6.,dist);
+    float wet=smoothstep(.40,.06,wy-155.90+(n1.g-.5)*.26); sd*=mix(vec3(1.),vec3(.44,.45,.46),wet); near=mix(near,sd,lake*(1.-mixb*.6)); gN=mix(gN,(vec2(g3,n1.b)-.5)*.55*(1.-wet),lake); } }
+  if(covLook.x>.5&&A==4&&uWint<.5){ float q1=texture2D(tNoise,P/19.+.4).g,q2=covLook.y>.5?texture2D(tNoise,P/5.3).r:.5,du=smoothstep(.42,.68,q1*.55+q2*.22+n2.r*.23+mixb*.25); // blown sand and oil on parking lots and driveways
+   if(covLook.y>.5) near*=(.84+.32*q2)*(1.-.22*smoothstep(.60,.72,texture2D(tNoise,P/9.+.7).b)*(1.-du)); near=mix(near,vec3(.265,.207,.143)*(.72+.56*a.a),du*.74); gN=mix(gN,gN*1.8,du); }
+  if(covLook.y>.5&&lake<.5&&(A==6||A==5)&&dist<26.){ vec4 g1=textureGrad(tAlb,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93); vec3 gm=g1.rgb/uMean[5]; float gk=smoothstep(26.,8.,dist)*(1.-mixb*.5); near*=mix(vec3(1.),gm*vec3(1.02,1.,.97),gk*.8); vec2 gq=textureGrad(tNrm,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93).rg*2.-1.; gN+=gq*gk*.9; }
   near*=mix(1.,macro,road>.5?.35:.8); col=mix(near,cfar*macro,wfar); gN*=1.-wfar;
  } else col=cfar*macro*vec3(1.+hue*.12,1.,1.-hue*.1);
  // snow
@@ -86,21 +90,23 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float nz,out vec2 n){ vec4 k=uCls[c]; fl
  }`); };
     mats.add(m); return m; }
   // far colour + shade texture (256x256 with mips): mean colours of the four 1 m cells, times tone
-  function farTex(t,arr){ const ct=t.ct,sh=t.shade,T=uni.uTint.value,k=arr||new Uint8Array(262144); const L=CLS.map((c,i)=>[T[i].x,T[i].y,T[i].z]);
-    for(let y=0,o=0;y<256;y++)for(let x=0;x<256;x++,o+=4){let r=0,g=0,b=0; for(let q=0;q<4;q++){const p=((y*2+(q>>1))*512+x*2+(q&1))*2,c=L[ct[p]&15],n=1+(ct[p+1]/255-.502)*(ct[p]===4?.9:1.15); r+=c[0]*n;g+=c[1]*n;b+=c[2]*n;} k[o]=Math.sqrt(r*.25)*255;k[o+1]=Math.sqrt(g*.25)*255;k[o+2]=Math.sqrt(b*.25)*255;k[o+3]=sh[y*256+x];} return k; }
-  /** the zone of the new look has its own ground: written into the class map, so it costs nothing while playing */
-  function dress(tile){ const t=tile.ter; if(!t||!t.ct)return; const on=LK.x>0; if(on&&!t.ct0){const a=bake(tile,i=>t.ct[i*2]);if(!a)return;t.ct0=t.ct.slice();t.ct1=a;} if(!t.ct0)return; for(let i=0;i<262144;i++){const c=on?t.ct1[i]:t.ct0[i*2];if(t.ct[i*2]!==c)t.ct[i*2]=c;t.ct[i*2+1]=on&&t.ct1[i]!==t.ct0[i*2]?128:t.ct0[i*2+1];} t.tCls.needsUpdate=true; }
+  function farTex(t,arr){ const ct=t.ct,sh=t.shade,T=uni.uTint.value,k=arr||new Uint8Array(262144),bay=LK.x&&!uni.uWint.value&&t.H&&t.cx>-216&&t.cx<2676&&t.cz>-1046&&t.cz<1596; const L=CLS.map((c,i)=>[T[i].x,T[i].y,T[i].z]);
+    for(let y=0,o=0;y<256;y++)for(let x=0;x<256;x++,o+=4){let r=0,g=0,b=0; for(let q=0;q<4;q++){const p=((y*2+(q>>1))*512+x*2+(q&1))*2,c=L[ct[p]&15],n=1+(ct[p+1]/255-.502)*(ct[p]===4?.9:1.15); r+=c[0]*n;g+=c[1]*n;b+=c[2]*n;} if(bay&&ct[(y*1024+x*2)*2]===6&&t.H[y*257+x]<158.8){r=1.92;g=1.57;b=1.07;} k[o]=Math.sqrt(r*.25)*255;k[o+1]=Math.sqrt(g*.25)*255;k[o+2]=Math.sqrt(b*.25)*255;k[o+3]=sh[y*256+x];} return k; }
+  /** the new look has its own ground (tile.nc, see overgrow in decode.js): written into the class map, so it costs nothing while playing. true = something changed */
+  function dress(tile){ const t=tile.ter; if(!t||!t.ct)return false; const on=LK.x>0&&!!tile.nc; if(on===!!t.on)return false; t.on=on; const ct=t.ct,n=tile.nc; if(on){for(let i=0;i<262144;i++)if(ct[i*2]!==n[i]){ct[i*2]=n[i];ct[i*2+1]=128;}} else{const s=tile.sec&&tile.sec.SPL; if(!s||s.len<262144)return false; const u8=new Uint8Array(s.buf); ct.set(splat(u8.subarray(s.off,s.off+262144),s.len>=327680?u8.subarray(s.off+262144,s.off+327680):new Uint8Array(65536).fill(128)));} if(t.tCls)t.tCls.needsUpdate=true; return true; }
   const drop=(g)=>{g.deleteAttribute('position');g.setIndex(null);g.dispose();};
   const tiles=new Set();
   return {uniforms:uni,tiles,
-    add(tile,d){ const t=tile.ter={H:d.H,ct:d.ct,shade:d.shade,info:d.info,cx:tile.cx,cz:tile.cz,ch:[],lod:[-1,-1,-1,-1]};
+    add(tile,d){ const t=tile.ter={H:d.H,ct:d.ct,shade:d.shade,info:d.info,cx:tile.cx,cz:tile.cz,ch:[],lod:[-1,-1,-1,-1]}; dress(tile);
       const tc=t.tCls=new THREE.DataTexture(d.ct,512,512,THREE.RGFormat,THREE.UnsignedByteType); tc.minFilter=tc.magFilter=THREE.NearestFilter;tc.unpackAlignment=1;tc.needsUpdate=true;
       const tf=t.tFar=new THREE.DataTexture(farTex(t),256,256,THREE.RGBAFormat); tf.minFilter=THREE.LinearMipmapLinearFilter;tf.magFilter=THREE.LinearFilter;tf.generateMipmaps=true;tf.anisotropy=ctx.quality>1?4:2;tf.needsUpdate=true;
       const aH=new THREE.BufferAttribute(d.R,1),nr=new THREE.BufferAttribute(d.nor,4,true); const m=t.mat=material(t); aH.onUpload(function(){this.array=null;}); nr.onUpload(function(){this.array=null;});
       for(let c=0;c<4;c++){ const g=new THREE.BufferGeometry(); g.setAttribute('position',sharedPos);g.setAttribute('aH',aH);g.setAttribute('normal',nr); const o=c*(2+LODS),mn=d.info[o],mx=d.info[o+1]; const cx=(c&1)*256-128,cz=(c>>1)*256-128; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(cx,(mn+mx)/2,cz),Math.hypot(181.1,(mx-mn)/2+3)); g.boundingBox=new THREE.Box3(new THREE.Vector3(cx-128,mn-5,cz-128),new THREE.Vector3(cx+128,mx,cz+128));
         g.setIndex(sharedIdx[c][3]); t.lod[c]=3; const me=new THREE.Mesh(g,m); me.receiveShadow=true; me.castShadow=false; me.matrixAutoUpdate=false; me.name='terrain'; me.userData.ccx=tile.cx+cx;me.userData.ccz=tile.cz+cz;me.userData.my=(mn+mx)/2; me.renderOrder=20; t.ch.push(me); tile.group.add(me); }
-      tiles.add(tile); if(LK.x&&!t.look){t.look=1;dress(tile);if(t.ct0){farTex(t,t.tFar.image.data);t.tFar.needsUpdate=true;}} },
-    setLook(){ setSeason(ctx.season); for(const tile of tiles){const t=tile.ter;dress(tile);farTex(t,t.tFar.image.data);t.tFar.needsUpdate=true;} },
+      tiles.add(tile); if(LK.x&&!tile.nc)ctx.grow?.(tile); },
+    /** the overgrown ground of a tile has just arrived */
+    grown(tile){ const t=tile.ter; if(t&&dress(tile)){farTex(t,t.tFar.image.data);t.tFar.needsUpdate=true;} },
+    setLook(){ setSeason(ctx.season); for(const tile of tiles){const t=tile.ter;if(LK.x&&!tile.nc)ctx.grow?.(tile);dress(tile);farTex(t,t.tFar.image.data);t.tFar.needsUpdate=true;} },
     /** crown cover 0..1 at a world position (2 m cells), 0 where nothing is loaded */
     shadeAt(tile,x,z){ const t=tile&&tile.ter; if(!t)return 0; const a=Math.max(0,Math.min(255,(x-t.cx+256)>>1)),b=Math.max(0,Math.min(255,(z-t.cz+256)>>1)); return t.shade[b*256+a]/255; },
     remove(tile){ const t=tile.ter; if(!t)return; for(let c=0;c<4;c++){drop(t.ch[c].geometry);} mats.delete(t.mat); t.mat.dispose();t.tCls.dispose();t.tFar.dispose(); tile.ter=null; tiles.delete(tile); },

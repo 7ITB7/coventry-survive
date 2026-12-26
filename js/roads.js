@@ -1,4 +1,5 @@
 import { ZGL, GLK } from './look.js'
+import { SKYFN, DOMFN, clouds, skyU } from './sky.js'
 // Road, driveway and path surfaces: one blended ribbon mesh per tile + one opaque "structure" mesh (bridges, curbs).
 // All pavement detail (wheel paths, cracks, sealing, patches, paint, sand, leaves, ploughed snow) is computed in the fragment
 // shader from (u = lateral metres, v = metres along the street, e = metres inside the pavement edge).
@@ -430,7 +431,7 @@ function roadMaterial(ctx) {
     tM: { value: ctx.tex('tex/road_macro.jpg', { repeat: true, aniso: 8 }) }, tL: { value: ctx.tex('tex/road_leaf.webp', { repeat: true, aniso: 4, srgb: true }) } }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, T, {
-      uEnv: { get value() { return ctx.scene?.environment ? 0 : .32 } }, uSnow: U.uSnow || zero, uFall: U.uFall || zero, uWet: U.uWet || zero, uSkyC: U.uSkyCol || { value: new THREE.Color(.5, .6, .7) }
+      uEnv: { get value() { return ctx.scene?.environment ? 0 : .32 } }, uSnow: U.uSnow || zero, uFall: U.uFall || zero, uWet: U.uWet || zero, uSkyC: U.uSkyCol || { value: new THREE.Color(.5, .6, .7) }, uNt: U.uNight || zero, ...clouds, ...skyU
     })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 ${ZGL}
@@ -444,11 +445,14 @@ ${ZGL}
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal=normalize(normal+(viewMatrix*vec4(rN.x,0.,rN.y,0.)).xyz);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { float f=pow(1.-saturate(dot(normal,normalize(vViewPosition))),5.); reflectedLight.indirectSpecular+=uSkyC*(.02+.6*f)*rWet*uEnv; }`)
+      { float f=pow(1.-saturate(dot(normal,normalize(vViewPosition))),5.); reflectedLight.indirectSpecular+=uSkyC*(.02+.6*f)*rWet*uEnv;
+        if(rPud>.01){ vec3 vv=normalize(vViewPosition),pn=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),R=inverseTransformDirection(reflect(-vv,pn),viewMatrix); R.y=abs(R.y)+.01; R=normalize(R); vec3 sk=skyNew(skyLut(R)*1.12,R,uNt); if(uDomR.z>.5){ vec4 cl=domLit(textureLod(uDome,domUv(R),1.),R,uKeyD,uKeyE,uSkyC,sk); sk=mix(sk,cl.rgb,cl.a); } sk=mix(uSkyC*vec3(.075,.080,.062),sk,smoothstep(.10,.42,R.y+(hsP(vW.xz)-.5)*.10)); // walls and trees stand in the low part of the mirror
+          float fr=.03+.97*pow(1.-saturate(dot(pn,vv)),5.); reflectedLight.directDiffuse*=1.-.80*rPud; reflectedLight.indirectDiffuse*=1.-.70*rPud; reflectedLight.directSpecular*=1.-.7*rPud; reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,sk*fr*1.15,rPud); } }`)
   }
   return m
 }
-const FRAG_HEAD = GLK + `
+const FRAG_HEAD = GLK + SKYFN + DOMFN + `
+float rPud=0.; uniform float uNt; float hsP(vec2 p){ return .5+.25*sin(p.x*.9+p.y*.4)+.25*sin(p.y*1.3-p.x*.7); }
 varying float vZn;
 varying float vLot; varying vec4 vA,vB,vC; varying vec3 vW; uniform sampler2D tA,tG,tM,tL; uniform float uSnow,uFall,uWet; uniform vec3 uSkyC; uniform float uEnv;
 float rRough=.9, rWet=0.; vec2 rN=vec2(0.);
@@ -542,9 +546,10 @@ const FRAG_MAIN = `
       col=mix(col,sc*1.12,sand); nn=mix(nn,(tg.gb-.5)*2.2,max(gr,sand*.5)); col=mix(col,sc,gr); rRough=mix(rRough,.96,gr);
       float w=hw>2.4?1.:.36; a=smoothstep(-w,-w*.22,e+.30*w*n1+.26*w*(lg-1.)); a=mix(a,smoothstep(-.5,.1,e+.1*n1),lot); }
     // ---------------- the new look: warmer pavement; in the zone, blown dirt over it, thick at the edges and thin in the wheel tracks
-    if(covLook.x>.5&&uSnow<.002){ col*=vec3(1.10,1.01,.88);
-      if(vZn>.01&&asph){ float gg=texture2D(tM,p*(19./512.)+.17).b, tr=exp(-sq((abs(abs(u)-hw*.5)-.35)/.55)); float du=.34+.95*(gg-.5)*2.+.5*n1+.42*n2-.30*tr+.95*smoothstep(1.5,-.1,e+.4*n1); du=smoothstep(.12,.95,du)*vZn;
-        vec3 dc=mix(vec3(.300,.212,.128),vec3(.235,.160,.094),mid)*mix(1.,lg,.62)*(1.+.12*n1); col=mix(col,dc,du*.93); nn=mix(nn,(tg.gb-.5)*2.6,du); rRough=mix(rRough,.97,du); leaf+=.10*vZn; } }
+    if(covLook.x>.5&&uSnow<.002){ col*=vec3(1.05,1.0,.94);
+      if(vZn>.01&&asph){ float gg=texture2D(tM,p*(19./512.)+.17).b, tr=exp(-sq((abs(abs(u)-hw*.5)-.35)/.55)); float wd=smoothstep(3.3,4.4,hw)*(1.-smoothstep(.15,.7,vLot*2.)); float du=.34-.40*wd+.95*(gg-.5)*2.+.5*n1+.42*n2-.30*tr+(.95+.30*wd)*smoothstep(1.5,-.1,e+.4*n1); du=smoothstep(.12,.95,du)*vZn;
+        vec3 dc=mix(vec3(.272,.212,.146),vec3(.205,.157,.106),mid)*mix(1.,lg,.62)*(1.+.12*n1); col=mix(col,dc,du*.93); nn=mix(nn,(tg.gb-.5)*2.6,du); rRough=mix(rRough,.97,du); leaf+=.10*vZn;
+        if(covLook.y>.5&&dist<70.&&uSnow<.002){ float pw=textureLod(tM,p*(13./512.)+.61,3.).b*.62+textureLod(tM,p*(7./512.)+.31,3.).b*.38, pd=smoothstep(.652,.670,pw+.005*(ta.r-.5))*smoothstep(-.05,.35,e)*(1.-du*.85)*smoothstep(70.,45.,dist); float rim=smoothstep(.60,.66,pw)*smoothstep(-.05,.35,e); col*=1.-.38*rim*(1.-du*.6); rPud=pd; nn*=1.-pd; rRough=mix(rRough,.12,pd); } } }
     // ---------------- leaf litter
     float ld=clamp(leaf,0.,1.)*(1.-uSnow); float lk=lf.a*smoothstep(1.02-ld*1.02,1.12-ld*.72,fract(lf.r*7.+mid*3.)*.55+.45*texture2D(tM,p*(97./512.)).b+.12);
     vec3 lc2=mix(lf.rgb*vec3(.62,.62,.66),lf.rgb*vec3(1.,.88,.74),uFall); col=mix(col,lc2,lk); a=max(a,lk*smoothstep(-1.,-.55,e)*step(.01,ld)); nn*=1.-.6*lk;

@@ -1,13 +1,14 @@
 // Tile streaming: fetch -> worker decode -> terrain -> layer modules, in small slices, nearest and ahead first.
+import {LK} from './look.js';
 export async function makeDecoder(base){ // blob worker built from decode.js; falls back to the main thread
   const M=await import('./decode.js'); let src=null; try{src=await (await fetch(base+'js/decode.js')).text();}catch{}
-  const main={tile:b=>M.decodeTile(b),tex:(a,h,S,n)=>M.decodeTex(a,h,S,n),far:b=>M.decodeFar(b),sections:M.sections};
+  const main={tile:(b,l)=>M.decodeTile(b,l),grow:async(c,x,z)=>({nc:M.overgrow(c,x,z)}),tex:(a,h,S,n)=>M.decodeTex(a,h,S,n),far:b=>M.decodeFar(b),sections:M.sections};
   if(!src) return main;
-  const code=src.replace(/^export /gm,'')+`\nself.onmessage=async e=>{const {id,op,a}=e.data;try{const r=await({tile:decodeTile,tex:decodeTex,far:decodeFar}[op])(...a);const t=[];const f=o=>{for(const k in o){const v=o[k];if(v instanceof ArrayBuffer)t.push(v);else if(ArrayBuffer.isView(v))t.push(v.buffer);else if(v&&typeof v==='object'&&k!=='sec')f(v);}};f(r);self.postMessage({id,r},[...new Set(t)]);}catch(x){self.postMessage({id,err:String(x&&x.stack||x)});}};`;
+  const code=src.replace(/^export /gm,'')+`\nself.onmessage=async e=>{const {id,op,a}=e.data;try{const r=await({tile:decodeTile,tex:decodeTex,far:decodeFar,grow:(c,x,z)=>({nc:overgrow(c,x,z)})}[op])(...a);const t=[];const f=o=>{for(const k in o){const v=o[k];if(v instanceof ArrayBuffer)t.push(v);else if(ArrayBuffer.isView(v))t.push(v.buffer);else if(v&&typeof v==='object'&&k!=='sec')f(v);}};f(r);self.postMessage({id,r},[...new Set(t)]);}catch(x){self.postMessage({id,err:String(x&&x.stack||x)});}};`;
   const mk=()=>{ const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'})); const w=new Worker(url),jobs=new Map(); let id=0,dead=false; w.onmessage=e=>{const j=jobs.get(e.data.id);jobs.delete(e.data.id);e.data.err?j[1](Error(e.data.err)):j[0](e.data.r);}; w.onerror=e=>{dead=true;for(const j of jobs.values())j[1](Error('worker '+(e.message||'failed')));jobs.clear();}; return {n:()=>jobs.size,dead:()=>dead,run:(op,a,tr)=>new Promise((y,n)=>{if(dead)return n(Error('worker dead'));jobs.set(++id,[y,n]);w.postMessage({id,op,a},tr);})}; };
   let ws=[]; try{ws=[mk(),mk()];}catch(e){console.warn('no worker',e);return main;}
   const run=async(op,a)=>{const w=ws.filter(x=>!x.dead()).sort((p,q)=>p.n()-q.n())[0]; if(!w)return main[op](...a); const copy=a.map(x=>x); try{return await w.run(op,copy,[]);}catch(e){ if(/worker/.test(String(e)))return main[op](...a); throw e; }};
-  return {tile:b=>run('tile',[b]),tex:(...a)=>run('tex',a),far:b=>run('far',[b]),sections:M.sections};
+  return {tile:(b,l)=>run('tile',[b,l]),grow:(...a)=>run('grow',a),tex:(...a)=>run('tex',a),far:b=>run('far',[b]),sections:M.sections};
 }
 export async function fetchBuf(url,{tries=4,signal,onProgress}={}){ let e; for(let k=0;k<tries;k++){ try{const r=await fetch(url,{signal}); if(!r.ok){ if(r.status===404||r.status===410)throw Object.assign(Error('404 '+url),{fatal:true}); throw Error(r.status+' '+url);} 
     if(onProgress&&r.body){const L=+r.headers.get('content-length')||0,rd=r.body.getReader(),ch=[];let n=0;for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);n+=value.length;onProgress(n,L);}const o=new Uint8Array(n);let p=0;for(const c of ch){o.set(c,p);p+=c.length;}return o.buffer;}
@@ -30,7 +31,7 @@ export function createStream(ctx,{index,terrain,far,water,decoder,modules,emit})
     clear(){for(const t of [...live.values()])drop(t);},
     pause(v){paused=v;}, each(f){for(const t of live.values())if(t.state==='ready')f(t);} };
   function load(e){ const {i,j}=e,k=i+'_'+j,t={i,j,cx:-7680+512*(i+.5),cz:-7168+512*(j+.5),group:null,sec:null,user:{},state:'load',ab:new AbortController(),frac:0}; live.set(k,t); busy++;
-    (async()=>{ const raw=await tileBuf(i,j,k,t.ab.signal); S.stats.bytes+=raw.byteLength; const d=await decoder.tile(raw); if(t.gone)return; t.frac=.4; t.d=d; queue.push(t); })()
+    (async()=>{ const raw=await tileBuf(i,j,k,t.ab.signal); S.stats.bytes+=raw.byteLength; const d=await decoder.tile(raw,LK.x?[t.cx,t.cz]:null); if(t.gone)return; t.nc=d.nc; t.frac=.4; t.d=d; queue.push(t); })()
      .catch(x=>{ if(t.gone)return; console.warn('tile',k,String(x).slice(0,160)); S.stats.fail++; live.delete(k); e.fails=(e.fails||0)+1; e.retry=performance.now()+Math.min(60000,3000*2**e.fails); }).finally(()=>{busy--;}); }
   async function build(){ const p=focus; queue.sort((a,b)=>dist(a.i,a.j,p.x,p.z)-dist(b.i,b.j,p.x,p.z)); const t=queue.shift(); if(t.gone)return; await ctx.idle(); if(t.gone)return; t.state='build';
     const d=t.d; t.d=null; t.sec={}; for(const k in d.sec)t.sec[k]={buf:d.buf,off:d.sec[k][0],len:d.sec[k][1]}; t.H=d.H; t.cls=null;

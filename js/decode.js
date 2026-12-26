@@ -20,8 +20,12 @@ export function sections(buf){
   const n=d.getUint32(4,true); for(let i=0;i<n;i++){const o=8+12*i; let t='';for(let c=0;c<4;c++)t+=String.fromCharCode(d.getUint8(o+c)); sec[t.trim()]={buf,off:d.getUint32(o+4,true),len:d.getUint32(o+8,true)};}
   return sec;
 }
+/** class + tone interleaved for the splat texture. cls 512 x 512, tone 256 x 256 */
+export function splat(cls,tone){ const ct=new Uint8Array(524288); for(let y=0,k=0;y<512;y++) for(let x=0;x<512;x++,k++){ct[k*2]=cls[k]; const tx=x*.5-.25,ty=y*.5-.25,x0=Math.max(0,Math.floor(tx)),y0=Math.max(0,Math.floor(ty)),x1=Math.min(255,x0+1),y1=Math.min(255,y0+1),fx=Math.max(0,tx-x0),fy=Math.max(0,ty-y0);
+    ct[k*2+1]=(tone[y0*256+x0]*(1-fx)+tone[y0*256+x1]*fx)*(1-fy)+(tone[y1*256+x0]*(1-fx)+tone[y1*256+x1]*fx)*fy;}
+  return ct; }
 const LODS=5; // strides 1,2,4,8,16 (2..32 m)
-export async function decodeTile(raw){
+export async function decodeTile(raw,look){
   const buf=await gunzip(raw),sec=sections(buf),u8=new Uint8Array(buf);
   const H=decodeHGT(u8,sec.HGT.off);
   let cls=null,tone=null;
@@ -85,10 +89,59 @@ export async function decodeTile(raw){
     for(let k=0;k<65536;k++) shade[k]=Math.round(255*(1-Math.exp(-1.5*A[k])));
   }catch(x){}
   else if(cls) for(let y=0;y<256;y++) for(let x=0;x<256;x++){const c=cls[y*1024+x*2]; shade[y*256+x]=c===0?190:c===11?215:0;}
-  // class + tone interleaved for the splat texture
-  const ct=new Uint8Array(524288); for(let y=0,k=0;y<512;y++) for(let x=0;x<512;x++,k++){ct[k*2]=cls[k]; const tx=x*.5-.25,ty=y*.5-.25,x0=Math.max(0,Math.floor(tx)),y0=Math.max(0,Math.floor(ty)),x1=Math.min(255,x0+1),y1=Math.min(255,y0+1),fx=Math.max(0,tx-x0),fy=Math.max(0,ty-y0);
-    ct[k*2+1]=(tone[y0*256+x0]*(1-fx)+tone[y0*256+x1]*fx)*(1-fy)+(tone[y1*256+x0]*(1-fx)+tone[y1*256+x1]*fx)*fy;}
-  return {buf,sec:Object.fromEntries(Object.entries(sec).map(([k,s])=>[k,[s.off,s.len]])),H,R,nor,info,water,ct,shade};
+  const ct=splat(cls,tone);
+  const nc=look?overgrow(cls,look[0],look[1]):null;
+  return {buf,nc,sec:Object.fromEntries(Object.entries(sec).map(([k,s])=>[k,[s.off,s.len]])),H,R,nor,info,water,ct,shade};
+}
+// ------------------------------------------------------------------ the ground of the new look
+// Nobody has mown since spring. overgrow() turns the measured cover of a tile into that: tall grass, dirt along the pavement, trails, reeds at the water.
+// Brenda Lane is drawn by hand, the rest of town follows rules. Runs in the worker with the tile, so driving stays smooth.
+// centre line of Brenda Lane and the dirt footpaths beside it (world metres)
+export const ROAD = [3045.6, -823.5, 3054.9, -828, 3066.8, -835.1, 3075.5, -843.3, 3081, -852.9, 3084.8, -867, 3085.4, -877, 3083.8, -891.3, 3081.2, -907.5, 3081.3, -918.5, 3085.4, -933.5, 3092.7, -946.8, 3101.4, -956.5, 3115.2, -970.2, 3131.2, -986.4, 3148.5, -1004, 3155.6, -1012.6];
+const HW = 3.1, R0 = 78, R1 = 104;
+const PATHS = [[3103, -960, 3101, -972, 3103, -985, 3107, -993], [3068, -834, 3078, -829, 3089, -820], [3090, -819, 3098, -832, 3107, -847], [3034, -911, 3050, -930, 3070, -944, 3091, -949], [3146, -1000, 3148, -986, 3152, -971]]; // worn by feet, made up
+/** the walled yard the game starts in (see game/home.js): kept mown, with a few trodden lines */
+export const YARD = [3062.5, -810.5, 3088, -836, 3119, -805, 3104.5, -790.5, 3096.5, -798.5, 3085.5, -787.5];
+export const inYard = (x, z) => { if (x < 3062 || x > 3119.5 || z < -836.5 || z > -787) return false; let c = false; for (let i = 0, n = YARD.length, j = n - 2; i < n; j = i, i += 2) if ((YARD[i + 1] > z) !== (YARD[j + 1] > z) && x < (YARD[j] - YARD[i]) * (z - YARD[i + 1]) / (YARD[j + 1] - YARD[i + 1]) + YARD[i]) c = !c; return c; };
+const TROD = [[3083, -823, 3078, -817, 3074.7, -814.6, 3071, -812], [3075, -814, 3076.5, -810.5, 3079, -811.5], [3087, -825, 3095, -825, 3099, -820, 3098, -812, 3093, -802]];
+const seg = (P, x, z) => { let m = 1e12; for (let i = 0; i + 3 < P.length; i += 2) { const ax = P[i], az = P[i + 1], dx = P[i + 2] - ax, dz = P[i + 3] - az; let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const ex = ax + dx * t - x, ez = az + dz * t - z, d = ex * ex + ez * ez; if (d < m) m = d; } return Math.sqrt(m); };
+/** metres from the middle of the street */
+export const road = (x, z) => x < 2930 || x > 3270 || z < -1130 || z > -705 ? 1e3 : seg(ROAD, x, z);
+const hsh = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z); let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (hsh(i, j) * (1 - u) + hsh(i + 1, j) * u) * (1 - v) + (hsh(i, j + 1) * (1 - u) + hsh(i + 1, j + 1) * u) * v; };
+/** Brenda Lane. c = the measured class (see palette.js), d = metres from the middle of the street */
+function brenda(c, x, z, d) {
+  const n = vn(x * .21, z * .21), m = vn(x * .055 + 9, z * .055), e = d - HW; if (inYard(x, z)) { for (const P of TROD) if (seg(P, x, z) < .5 + n * .7) return 6; return c === 2 ? 1 : c; } for (const P of PATHS) if (seg(P, x, z) < .62 + n * .5) return 6;
+  if (e < .55 + n * 1.5) return n > .72 ? 5 : 6; // the worn shoulder
+  if (c === 0 || c === 11 || c === 14) return e < 4 + m * 9 || m > .74 ? 2 : c; // rough grass creeps in under the trees beside the street
+  if (n > .80 && m > .42) return 6; return m < .20 ? 1 : 2; }
+// the walled places of the clans: x, z, angle, half length, half width. Somebody still cuts the grass in there
+const KEPT = [[2342, 1110, .1, 19, 16], [2662, 126, .35, 23, 18], [314, -774, 0, 21, 17], [2193, -470, 0, 25, 19], [-74, 294, .2, 20, 16], [3718, 854, -.15, 23, 17], [2158, 1778, .4, 20, 16], [1170, -790, .1, 23, 18]].map(k => [...k, Math.cos(k[2]), Math.sin(k[2])]);
+const kept = (F, x, z) => { for (const [a, b, , l, w, c, s] of F) { const p = x - a, q = z - b; if (p > 34 || p < -34 || q > 34 || q < -34) continue; if (Math.abs(p * c + q * s) < l + 1 && Math.abs(q * c - p * s) < w + 1) return true; } return false; };
+/** metres to the closest cell of a kind, two sweeps */
+function far2(cls, is) { const D = new Float32Array(262144); for (let k = 0; k < 262144; k++) D[k] = is[cls[k] & 15] ? 0 : 60;
+  for (let y = 0, k = 0; y < 512; y++) for (let x = 0; x < 512; x++, k++) { let d = D[k]; if (!d) continue; if (x) d = Math.min(d, D[k - 1] + 1); if (y) { d = Math.min(d, D[k - 512] + 1); if (x) d = Math.min(d, D[k - 513] + 1.414); if (x < 511) d = Math.min(d, D[k - 511] + 1.414); } D[k] = d; }
+  for (let y = 511, k = 262143; y >= 0; y--) for (let x = 511; x >= 0; x--, k--) { let d = D[k]; if (!d) continue; if (x < 511) d = Math.min(d, D[k + 1] + 1); if (y < 511) { d = Math.min(d, D[k + 512] + 1); if (x < 511) d = Math.min(d, D[k + 513] + 1.414); if (x) d = Math.min(d, D[k + 511] + 1.414); } D[k] = d; } return D; }
+const PAVED = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], WETC = [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], GROWS = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1];
+/** vn(x * f + ox, z * f + oz) for one tile, with every lattice point hashed only once */
+const vnT = (x0, z0, f, ox, oz) => { const i0 = Math.floor(x0 * f + ox) - 1, j0 = Math.floor(z0 * f + oz) - 1, w = Math.ceil(516 * f) + 4, G = new Float64Array(w * w); for (let b = 0, k = 0; b < w; b++) for (let a = 0; a < w; a++, k++) G[k] = hsh(i0 + a, j0 + b);
+  return (x, z) => { x = x * f + ox - i0; z = z * f + oz - j0; const i = x | 0, j = z | 0, k = j * w + i; let u = x - i, v = z - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (G[k] * (1 - u) + G[k + 1] * u) * (1 - v) + (G[k + w] * (1 - u) + G[k + w + 1] * u) * v; }; };
+/** the 512 x 512 cover classes of the tile with centre cx, cz as the new look sees them */
+export function overgrow(cls, cx, cz) {
+  const a = new Uint8Array(262144), x0 = cx - 256, z0 = cz - 256, P = far2(cls, PAVED), W = far2(cls, WETC), own = cx + 256 > 2930 && cx - 256 < 3270 && cz + 256 > -1130 && cz - 256 < -705;
+  const N1 = vnT(x0, z0, .21, 0, 0), N2 = vnT(x0, z0, .055, 9, 0), N3 = vnT(x0, z0, .019, 3.7, 8.1), forts = KEPT.filter(f => Math.abs(f[0] - cx) < 292 && Math.abs(f[1] - cz) < 292), walled = forts.length > 0;
+  for (let j = 0, k = 0; j < 512; j++) for (let q = 0; q < 512; q++, k++) {
+    const c = cls[k] & 15; a[k] = c; if (!GROWS[c]) continue; const x = x0 + q + .5, z = z0 + j + .5;
+    if (own && x > 2930 && x < 3270 && z > -1130 && z < -705) { const d = road(x, z); if (d < R0 || d < R1 && hsh(x | 0, z | 0) > (d - R0) / (R1 - R0)) { a[k] = brenda(c, x, z, d); continue; } }
+    const e = P[k], w = W[k], n = N1(x, z), m = N2(x, z), wood = c === 0 || c === 11 || c === 14;
+    if (w < 1.1 + m * 3.4 && n > .30) { a[k] = 9; continue; } // reeds where the grass meets the water
+    if (walled && kept(forts, x, z)) { a[k] = e < .7 ? 6 : wood || c === 15 ? c : 1; continue; }
+    if (e < .40 + n * 1.35) { a[k] = n > .74 ? 5 : 6; continue; } // the worn shoulder
+    if (wood) { if (e < 2.5 + m * 9 || m > .82 && c !== 11) a[k] = 2; continue; } // rough grass creeps in under the trees
+    if (c === 15) { a[k] = n > .5 ? 14 : 2; continue; }
+    const t = N3(x, z) - .5; if (t < .022 && t > -.022) { const gx = N3(x + 1, z) - .5 - t, gz = N3(x, z + 1) - .5 - t; if (Math.abs(t) < Math.hypot(gx, gz) * (.34 + n * .62)) { a[k] = 6; continue; } } // trails: the dead like to walk in line
+    a[k] = n > .84 && m > .46 ? 6 : m < .20 ? 1 : 2; }
+  return a;
 }
 /** ground texture sheets -> RGBA (albedo+height) and RG normal arrays */
 export async function decodeTex(albBuf,hBuf,S,n){
