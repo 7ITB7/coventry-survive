@@ -1,6 +1,8 @@
 // Interiors: walkable, furnished rooms generated at the real building's place. Notes: out/game/NOTES_interior.md
 // layout(b,tile,env) is pure (no three.js, no DOM): frame -> rooms -> openings -> furniture -> reachability; emit() writes the merged meshes.
 // Local frame of a building: x = to the right when entering, y = up from the floor, d = depth from the front wall (three: z = -d).
+import {GLK,lookU} from '../look.js';
+import {GRIME,sunbeams} from './mood.js';
 const LAY='oak pine lino ctile carpet concrete plank paint floral stripe bead panel ceil acou trim wood fabric rug counter metal brick block corr hay quilt atlasA atlasB decal dirt vct door tools'.split(' ');
 const L={}; LAY.forEach((n,i)=>L[n]=i);
 const MEAN=[[0.394,0.225,0.091],[0.386,0.192,0.061],[0.357,0.31,0.219],[0.582,0.567,0.511],[0.456,0.456,0.456],[0.32,0.313,0.283],[0.205,0.166,0.121],[0.584,0.582,0.571],[0.703,0.643,0.516],[0.59,0.584,0.564],[0.577,0.577,0.577],[0.171,0.073,0.023],[0.634,0.619,0.583],[0.621,0.621,0.601],[0.579,0.579,0.579],[0.523,0.49,0.447],[0.487,0.487,0.487],[0.111,0.057,0.039],[0.596,0.583,0.557],[0.545,0.544,0.544],[0.263,0.136,0.097],[0.601,0.588,0.544],[0.515,0.515,0.514],[0.121,0.083,0.027],[0.394,0.346,0.276],[0.252,0.236,0.2],[0.341,0.273,0.223],[0.231,0.22,0.188],[0.125,0.092,0.056],[0.54,0.513,0.425],[0.58,0.58,0.58],[0.38,0.237,0.112]];
@@ -568,19 +570,23 @@ function breakable(I,gm,gk,pos,Lc,dirty){
    if(D[1]<0){const t=-O[1]/D[1];if(t>0&&t<B.t)B={t,k:'floor',n:[0,1,0]};}else if(D[1]>0){const t=(I.H-O[1])/D[1];if(t>0&&t<B.t&&!I.vault)B={t,k:'ceil',n:[0,-1,0]};}
    if(!B.k)return null;B.x=X+fx*B.t;B.y=Y+fy*B.t;B.z=Z+fz*B.t;B.N=N3(...B.n);return B;}};return S;}
 
-const EXP={value:1};
+const EXP={value:1},RUIN={value:.8}; // how far gone this building is: the base and schools are kept, the rest differ
 function material(ctx,tex,dec){const{THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,transparent:dec,depthWrite:!dec});m.name=dec?'interior-decals':'interior';if(dec){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-2;}
- m.onBeforeCompile=s=>{Object.assign(s.uniforms,{iA:{value:tex},iSky:u.uSkyCol,iSunC:u.uSunCol,iSun:u.uSun,iNight:u.uNight,iExp:EXP});
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,{covLook:lookU.covLook,uNz:{value:ctx.noise||null},iRuin:RUIN,iA:{value:tex},iSky:u.uSkyCol,iSunC:u.uSunCol,iSun:u.uSun,iNight:u.uNight,iExp:EXP});
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-attribute vec4 aCol; attribute vec4 aExt; varying vec2 iUv; varying vec4 iCol; flat varying vec4 iExt;`).replace('#include <begin_vertex>',`#include <begin_vertex>
-iUv=uv; iCol=vec4(aCol.rgb*aCol.rgb*4.,aCol.a*aCol.a*${LMAX.toFixed(1)}); iExt=aExt;`);
+attribute vec4 aCol; attribute vec4 aExt; varying vec2 iUv; varying vec4 iCol; flat varying vec4 iExt; varying vec3 iPos; varying vec3 iNl; flat varying vec2 iSd;`).replace('#include <begin_vertex>',`#include <begin_vertex>
+iUv=uv; iCol=vec4(aCol.rgb*aCol.rgb*4.,aCol.a*aCol.a*${LMAX.toFixed(1)}); iExt=aExt; iPos=position; iNl=normal; iSd=fract(modelMatrix[3].xz*vec2(.01371,.02113));`);
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-precision highp sampler2DArray; uniform sampler2DArray iA; uniform vec3 iSky,iSunC,iSun; uniform float iNight,iExp; varying vec2 iUv; varying vec4 iCol; flat varying vec4 iExt; vec4 iT;`)
-  .replace('#include <map_fragment>',`iT=texture(iA,vec3(iUv,iExt.x)); diffuseColor.rgb=iT.rgb*iCol.rgb; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.86);${dec?'diffuseColor.a=iT.a*iExt.z/255.; if(iExt.w>.5) diffuseColor.a=clamp(iT.a*.55+.05,0.,.6);':''}`)
-  .replace('#include <roughnessmap_fragment>',`float iG=iExt.y/255.; float roughnessFactor=clamp(1.02-iG*mix(.75,1.,iT.a),.08,1.);`)
+precision highp sampler2DArray;
+${GLK}
+uniform sampler2D uNz; varying vec3 iPos; varying vec3 iNl; flat varying vec2 iSd; float iWet=0.;
+${GRIME(L)}
+uniform sampler2DArray iA; uniform vec3 iSky,iSunC,iSun; uniform float iNight,iExp; varying vec2 iUv; varying vec4 iCol; flat varying vec4 iExt; vec4 iT; float iLit(float l){ return covLook.x>.5?l*mix(.40,.98,smoothstep(.10,1.15,l)):l; }`)
+  .replace('#include <map_fragment>',`iT=texture(iA,vec3(iUv,iExt.x)); diffuseColor.rgb=iT.rgb*iCol.rgb; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.86);${dec?'':' if(covLook.x>.5){ diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.86); diffuseColor.rgb=grime(diffuseColor.rgb,iPos,normalize(iNl),iExt.x,iSd,iCol.a,iWet); }'}${dec?'diffuseColor.a=iT.a*iExt.z/255.; if(iExt.w>.5) diffuseColor.a=clamp(iT.a*.55+.05,0.,.6);':''}`)
+  .replace('#include <roughnessmap_fragment>',`float iG=iExt.y/255.; float roughnessFactor=clamp(1.02-iG*mix(.75,1.,iT.a)*(covLook.x>.5?.55:1.),.08,1.);`)
   .replace('#include <normal_fragment_maps>',dec||ctx.quality<1?'':`{ float hx=texture(iA,vec3(iUv+dFdx(iUv),iExt.x)).a-iT.a, hy=texture(iA,vec3(iUv+dFdy(iUv),iExt.x)).a-iT.a; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition); vec3 r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); float k=iExt.z*(.022/90.)*smoothstep(9.,2.,length(vViewPosition)); vec3 g=sign(dt)*(hx*r1+hy*r2)*k; normal=normalize(abs(dt)*normal-g); }`)
   .replace('#include <aomap_fragment>',`{ // light that came in through the windows: baked level x present sky, plus some sun thrown back by the floor
-  float l=iCol.a, y=dot(iSky,vec3(.3,.55,.15)); vec3 e=mix(vec3(y)*vec3(1.09,1.,.86),iSky,clamp(l*.9,0.,.75))*6.2+iSunC*max(iSun.y,.05)*vec3(.50,.46,.39); e*=mix(.82,.75,iNight)*pow(max(iExp,.5),-.85);
+  float l=iLit(iCol.a), y=dot(iSky,vec3(.3,.55,.15)); vec3 e=mix(vec3(y)*vec3(1.09,1.,.86),iSky,clamp(l*.9,0.,.75))*6.2+iSunC*max(iSun.y,.05)*vec3(.50,.46,.39); e*=mix(.82,.75,iNight)*pow(max(iExp,.5),-.85);
   reflectedLight.indirectDiffuse=diffuseColor.rgb*RECIPROCAL_PI*e*l; float sp=clamp(l*.55,0.,.8); reflectedLight.indirectSpecular*=sp;${dec?'':' if(iExt.w>1.5) reflectedLight.indirectDiffuse=iT.rgb*(iSky+iSunC*max(iSun.y,0.)*.35)*.85;'}${dec?' if(iExt.w>.5){ reflectedLight.indirectDiffuse=diffuseColor.rgb*RECIPROCAL_PI*iSky*.9; }':''} }`);};
  m.customProgramCacheKey=()=>'interior'+import.meta.url+(dec?'D':'')+(ctx.quality<1?'0':'1');return m;}
 
@@ -609,14 +615,15 @@ export default function createInteriors(ctx){
   await prep();let ms=0,mx=0,t0=performance.now();const lap=()=>{const d=performance.now()-t0;ms+=d;if(d>mx)mx=d;},tick=async()=>{if(performance.now()-t0<5)return;lap();await idle();t0=performance.now();};
   const area=b.area||b.p.reduce((s,q)=>s+(q.l||8)*(q.w||8),0);const steps=layoutSteps(b,tile,{seed,hint:hintFor(b,tile,area),height:ctx.height});let q;while(!(q=steps.next()).done)await tick();const I=q.value;lap();st.layout=ms;await idle();t0=performance.now();
   const{m,k}=await emit(I,tick);const isL=id=>looted&&(looted.has?looted.has(id):looted.includes&&looted.includes(id));for(const g of m.groups)if(g.id>=0&&I.spots[g.id]&&isL(I.spots[g.id].id))m.swing(g);await tick();
-  const G=new THREE.Group();G.name='interior';G.position.set(I.ox,I.fy,I.oz);G.rotation.y=-I.h;const gm=geo(m);lap();await idle();t0=performance.now();const M=new THREE.Mesh(gm,mat),K=new THREE.Mesh(geo(k),matD);M.castShadow=M.receiveShadow=true;K.receiveShadow=true;M.renderOrder=-20;M.onBeforeRender=()=>{EXP.value=ctx.renderer.toneMappingExposure;};K.renderOrder=2;M.frustumCulled=K.frustumCulled=false;G.add(M,K);G.updateMatrixWorld(true);ctx.scene.add(G);
+  const G=new THREE.Group();G.name='interior';G.position.set(I.ox,I.fy,I.oz);G.rotation.y=-I.h;const gm=geo(m);lap();await idle();t0=performance.now();const M=new THREE.Mesh(gm,mat),K=new THREE.Mesh(geo(k),matD);M.castShadow=M.receiveShadow=true;K.receiveShadow=true;M.renderOrder=-20;M.onBeforeRender=()=>{EXP.value=ctx.renderer.toneMappingExposure;};K.renderOrder=2;M.frustumCulled=K.frustumCulled=false;G.add(M,K);const SB=sunbeams(ctx,I.rooms.flatMap(R=>R.wins).filter(w=>w.s));if(SB)G.add(SB);G.updateMatrixWorld(true);ctx.scene.add(G);
   const unmask=mask(I,tile);ctx.renderer.shadowMap.needsUpdate=true;lap();st.ms=ms;st.max=mx;st.tris=(m.ni+k.ni)/3;st.verts=m.n+k.n;
+  {const q=(hash(b.id+'ruin')%1000)/1000,G0=ctx.app&&ctx.app.game&&ctx.app.game.G;RUIN.value=G0&&G0.base&&G0.base.id===b.id?.12:b.c==='school'?.25:q<.22?.42:.62+.38*q;}
   const e=I.W2(I.entryL[0],I.entryL[1]),x=I.W2(I.fd.u,.35),solid=solidOf(I),byId=new Map(I.spots.map((s,i)=>[s.id,i]));const Lc=(X,Z)=>{const dx=X-I.ox,dz=Z-I.oz;return[dx*I.rx+dz*I.rz,dx*I.hx+dz*I.hz];};let dead=false;
   const O={W:I.W,D:I.D,group:G,kind:I.kind,plan:I.plan,floorY:I.fy,height:I.H,solid,floor:()=>I.fy,entry:{x:e[0],z:e[1],h:I.h},exit:{x:x[0],z:x[1]},spots:I.spots.map(s=>({...s,opened:!!isL(s.id)})),spawnPoints:I.spawn,dark:I.dark,windows:I.rooms.flatMap(R=>R.wins.map(w=>{const p=I.W2(w.x,w.d);return{x:p[0],y:I.fy+(w.y0+w.y1)/2,z:p[1],w:w.w,h:w.y1-w.y0,room:R.i};})),
    rooms:I.rooms.map(R=>{const c=I.W2((R.x0+R.x1)/2,(R.d0+R.d1)/2);return{name:R.n,type:R.t,x0:R.x0,z0:R.d0,x1:R.x1,z1:R.d1,x:c[0],z:c[1],light:I.B[R.i],contains(X,Z){const p=Lc(X,Z);return p[0]>=R.x0&&p[0]<=R.x1&&p[1]>=R.d0&&p[1]<=R.d1;}};}),roomAt(X,Z){return O.rooms.find(R=>R.contains(X,Z))||null;},toLocal:Lc,toWorld:(a,d)=>I.W2(a,d),stats:{...st},
    setOpened(id){const i=byId.get(id);if(i===undefined||dead)return false;O.spots[i].opened=true;const P=gm.attributes.position,Q=gm.attributes.normal;let any=false;for(const g of m.groups)if(g.id===i&&!g.open){m.swing(g);P.array.set(m.pos.subarray(g.v0*3,g.v1*3),g.v0*3);Q.array.set(m.nrm.subarray(g.v0*4,g.v1*4),g.v0*4);P.addUpdateRange(g.v0*3,(g.v1-g.v0)*3);Q.addUpdateRange(g.v0*4,(g.v1-g.v0)*4);any=true;}if(any){P.needsUpdate=Q.needsUpdate=true;ctx.renderer.shadowMap.needsUpdate=true;}return any;},
    smash:breakable(I,gm,K.geometry,m.pos,Lc,()=>{ctx.renderer.shadowMap.needsUpdate=true;}),
-   dispose(){if(dead)return;dead=true;unmask();live.delete(O);G.parent&&G.parent.remove(G);gm.dispose();K.geometry.dispose();ctx.renderer.shadowMap.needsUpdate=true;}};
+   dispose(){if(dead)return;dead=true;unmask();live.delete(O);G.parent&&G.parent.remove(G);gm.dispose();K.geometry.dispose();if(SB)SB.userData.free();ctx.renderer.shadowMap.needsUpdate=true;}};
   // only what doors need stays in memory
   gm.attributes.position.onUpload(function(){this.clearUpdateRanges();});gm.attributes.normal.onUpload(function(){this.clearUpdateRanges();});m.uv=m.col=m.ext=m.rm=m.ao=m.idx=null;live.add(O);return O;}
  return{build,ready:()=>prep(),stats:()=>({...st,live:live.size}),live,dispose(){for(const o of[...live])o.dispose();mat&&mat.dispose();matD&&matD.dispose();tex&&tex.dispose();}};
