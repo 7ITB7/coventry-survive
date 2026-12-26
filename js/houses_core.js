@@ -1,5 +1,7 @@
 // Request handler shared by the worker and the main-thread fallback.
 import {Gen,LAYERS,footprints,parseHGT,makeEnv} from './houses_gen.js'
+import {install} from './houses_dress.js'
+install(Gen)
 const T=new Map(),G=new Gen(),dec=new TextDecoder()
 function pack(B){const s=B.slice();let a=1e9,b=1e9,c=1e9,d=-1e9,e=-1e9,f=-1e9;for(let i=0;i<s.pos.length;i+=3){const x=s.pos[i],y=s.pos[i+1],z=s.pos[i+2];if(x<a)a=x;if(x>d)d=x;if(y<b)b=y;if(y>e)e=y;if(z<c)c=z;if(z>f)f=z}
  s.sphere=[(a+d)/2,(b+e)/2,(c+f)/2,Math.hypot(d-a,e-b,f-c)/2];return s}
@@ -15,7 +17,7 @@ export function handle(m){
  if(m.op=='lod'){// whole tile merged, one index range per building
   G.B.reset();const n=t.b.length,ranges=new Uint32Array(n*2),anch={};for(let i=0;i<n;i++){t.env.b=t.b[i];const a=G.B.ni;safe(t.b[i],m.lod,t);if(m.lod==2&&t.over&&t.over[t.b[i].id]&&t.over[t.b[i].id].sign)anch[i]=G.S.anchor;ranges[i*2]=a;ranges[i*2+1]=G.B.ni-a}
   const s=pack(G.B);s.ranges=ranges;s.anch=anch;return[s,[...buffers(s),ranges.buffer]]}
- if(m.op=='one'){G.B.reset();t.env.b=t.b[m.i];safe(t.b[m.i],0,t);const s=pack(G.B);s.info=m.dbg?{S:{yr:G.S.yr,wall:G.S.wall,col:G.S.col,w:G.S.w,ff:G.S.ff,nf:G.S.nf,sh:G.S.sh}}:null;return[s,buffers(s)]}
+ if(m.op=='one'){G.B.reset();t.env.b=t.b[m.i];safe(t.b[m.i],0,t);const s=pack(G.B);s.yard=G.Y||[];s.info=m.dbg?{S:{yr:G.S.yr,wall:G.S.wall,col:G.S.col,w:G.S.w,ff:G.S.ff,nf:G.S.nf,sh:G.S.sh}}:null;return[s,buffers(s)]}
 }
 function safe(b,lod,t){const v=G.B.nv,i=G.B.ni;try{G.build(b,lod,t.env,t.over)}catch(e){G.B.nv=v;G.B.ni=i;console.warn('house',b.id,String(e.stack).slice(0,300))}}
 

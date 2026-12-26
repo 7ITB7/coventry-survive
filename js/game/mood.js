@@ -1,0 +1,39 @@
+// What a year of leaks, wind and strangers does to the inside of a house (new look only): water stains, peeling wallpaper, dirt on the floor, dust on the
+// furniture, and the sun that falls in through the windows as beams with dust dancing in them.
+import * as THREE from '../../lib/three.module.js';
+import { lookU } from '../look.js';
+/** c = color of the surface, p = metres in the building (x across, y up from the floor, z = -depth), n = its normal there, la = layer, sd = the building's own number. Needs uNz */
+export const GRIME = L => `
+uniform float iRuin;
+vec3 grime(vec3 c,vec3 p,vec3 n,float la,vec2 sd,float l,out float wet){ wet=0.; float y=p.y; bool flr=n.y>.8&&y<.05,cei=n.y<-.8&&y>2.; vec2 q=flr||cei?p.xz:vec2(p.x*abs(n.z)+p.z*abs(n.x)+dot(n.xz,vec2(5.3,11.7)),y);
+ float a1=texture2D(uNz,q*.105+sd).r,a2=texture2D(uNz,q*.43+sd.yx*1.7).g,a3=texture2D(uNz,q*2.1).b;
+ if(flr){ float k=smoothstep(.40,.72,a1*.55+a2*.45),d=smoothstep(.50,.80,a2*.6+a3*.4); c*=mix(vec3(1.),vec3(.44,.37,.28),k*.85*iRuin); c=mix(c,vec3(.23,.195,.145),(.16+.34*d)*(.3+.7*iRuin)); c*=.80+.34*a3; wet=k; }
+ else if(cei){ float r=a1*.62+a2*.38-(1.-iRuin)*.085,ring=smoothstep(.030,.0,abs(r-.575))+.7*smoothstep(.018,.0,abs(r-.535)); c*=.80+.22*a2; c=mix(c,c*vec3(.62,.45,.26),smoothstep(.545,.62,r)*.75); c*=1.-ring*.38; bool pl=la==${L.ceil}.||la==${L.paint}.||la==${L.bead}.; if(pl){ float h=smoothstep(.672,.682,r); c=mix(c,vec3(.115,.082,.052)*(.45+.75*step(.32,fract(p.z*11.)))*(.7+.6*a3),h); c*=1.-.45*smoothstep(.020,.0,abs(r-.668)); }
+  else if(la==${L.acou}.){ vec2 g=floor(q/.61),qt=(g+.5)*.61,e=abs(fract(q/.61)-.5); float rt=texture2D(uNz,qt*.105+sd).r*.62+texture2D(uNz,qt*.43+sd.yx*1.7).g*.38-(1.-iRuin)*.085; if(rt>.605) c=mix(vec3(.015,.014,.013),c*.8,step(.47,max(e.x,e.y))); } }
+ else if(abs(n.y)<.3&&(la==${L.paint}.||la==${L.floral}.||la==${L.stripe}.||la==${L.panel}.||la==${L.bead}.||la==${L.brick}.||la==${L.block}.||la==${L.corr}.||la==${L.plank}.)){
+  float s1=texture2D(uNz,vec2(q.x*.83,y*.060)+sd).r,s2=texture2D(uNz,vec2(q.x*2.9,y*.10)+sd).g,st=smoothstep(.46,.74,s1*.68+s2*.32)*smoothstep(.3,2.3,y)*(.35+.65*iRuin); c*=mix(vec3(1.),la==${L.corr}.?vec3(.55,.30,.15):vec3(.52,.42,.27),st*.72);
+  float dm=smoothstep(.95,.0,y+(a2-.5)*1.1); c*=mix(vec3(1.),vec3(.47,.44,.33),dm*.62*(.35+.65*iRuin)); c*=.84+.26*a2;
+  if(la==${L.paint}.||la==${L.floral}.||la==${L.stripe}.){ float pe=a1*.34+a2*.46+a3*.20+.045*smoothstep(.8,2.4,y)-(1.-iRuin)*.095,k=smoothstep(.594,.600,pe); c=mix(c,mix(vec3(.36,.32,.25),vec3(.145,.105,.068)*(.5+.7*step(.3,fract(y*13.))),smoothstep(.660,.668,pe))*(.72+.5*a3),k); c*=1.-.50*smoothstep(.012,.0,abs(pe-.590))+.22*smoothstep(.010,.0,abs(pe-.606)); } }
+ else { c*=.84; c=mix(c,vec3(.27,.245,.205),(.34*smoothstep(.55,.95,n.y)+.07)*(.45+.9*a2)); }
+ return c; }
+`;
+const N = 5, VERT = `attribute vec3 aP; attribute vec4 aW; uniform vec3 uSun; varying vec3 vB; varying float vF; varying vec3 vWp;
+// aP = point in the window, aW = its normal (xz), how far along the beam, across
+void main(){ vec3 S=(vec4(uSun,0.)*modelMatrix).xyz; float up=max(S.y,.10),t=min(aP.y/up,7.5)*aW.z; vec3 p=aP-S*t; vF=smoothstep(.04,.30,dot(S.xz,aW.xy))*smoothstep(.03,.16,uSun.y); vB=vec3(uv,aW.z); vec4 w=modelMatrix*vec4(p,1.); vWp=w.xyz; gl_Position=vF>0.?projectionMatrix*viewMatrix*w:vec4(2.,2.,2.,1.); }`;
+const DUST = VERT.replace('attribute vec4 aW;', 'attribute vec4 aW; attribute vec3 aR; uniform float uTime;').replace('vec3 p=aP-S*t;', 'vec3 p=aP-S*t+vec3(sin(uTime*(.11+.1*aR.x)+aR.y*40.),sin(uTime*(.07+.08*aR.y)+aR.z*40.)*.7,cos(uTime*(.09+.1*aR.z)+aR.x*40.))*.16;').replace('vB=vec3(uv,aW.z);', 'vB=aR;').replace('vec4(2.,2.,2.,1.); }', 'vec4(2.,2.,2.,1.); gl_PointSize=clamp(5.5*(.5+aR.x)/max(gl_Position.w,.3),1.,7.); }');
+/** beams of sun, the bright patch where they land, and dust. L = [{x,d,s,w,y0,y1}] windows in the building's frame. Follows the sun by itself */
+export function sunbeams(ctx, L) {
+  const P = [], W = [], U = [], I = [], F = { P: [], W: [], U: [], I: [] }, D = { P: [], W: [], R: [] }, NM = { f: [0, 1], b: [0, -1], l: [-1, 0], r: [1, 0] }, G = new THREE.Group(); G.name = 'sunbeams';
+  for (const w of L) { const n = NM[w.s]; if (!n) continue; const hw = w.w / 2 - .07, y0 = w.y0 + .06, y1 = w.y1 - .06, pt = (u, y) => w.s === 'f' || w.s === 'b' ? [w.x + u, y, -w.d] : [w.x, y, -w.d + u], add = (T, a, b, s0, s1, ua, ub) => { const k = T.P.length / 3; for (const [q, s, u] of [[a, s0, ua], [b, s0, ub], [b, s1, ub], [a, s1, ua]]) { T.P.push(...q); T.W.push(n[0], n[1], s, 0); T.U.push(...u); } T.I.push(k, k + 1, k + 2, k, k + 2, k + 3); }, B = { P, W, U, I };
+    for (let i = 0; i < N; i++) { const e = (i + .5) / N, u = -hw + 2 * hw * e, y = y0 + (y1 - y0) * e; add(B, pt(u, y0), pt(u, y1), 0, 1, [e, 0], [e, 1]); add(B, pt(-hw, y), pt(hw, y), 0, 1, [0, e], [1, e]); }
+    const k = F.P.length / 3; for (const [u, y, a, b] of [[-hw, y0, 0, 0], [hw, y0, 1, 0], [hw, y1, 1, 1], [-hw, y1, 0, 1]]) { F.P.push(...pt(u, y)); F.W.push(n[0], n[1], 1, 0); F.U.push(a, b); } F.I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    for (let i = 0; i < 46; i++) { const r = Math.random; D.P.push(...pt((r() * 2 - 1) * hw, y0 + r() * (y1 - y0))); D.W.push(n[0], n[1], r() * .96, 0); D.R.push(r(), r(), r()); } }
+  if (!P.length) return null;
+  const un = { uSun: ctx.u.uSun, uSunCol: ctx.u.uSunCol, uTime: ctx.u.uTime, uNz: { value: ctx.noise || null }, covLook: lookU.covLook }, geo = T => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T.P, 3)); g.setAttribute('aP', new THREE.Float32BufferAttribute(T.P, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(T.W, 4)); if (T.U) g.setAttribute('uv', new THREE.Float32BufferAttribute(T.U, 2)); if (T.I) g.setIndex(T.I); return g; }, base = { uniforms: un, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false };
+  const sun = 'uniform vec3 uSunCol; uniform vec4 covLook; vec3 sunTint(){ float m=max(uSunCol.r,max(uSunCol.g,uSunCol.b)); return uSunCol/max(m,1e-3)*clamp(m*.6,0.,1.)*step(.5,covLook.x); }\n';
+  const beam = new THREE.Mesh(geo({ P, W, U, I }), new THREE.ShaderMaterial({ ...base, vertexShader: VERT, fragmentShader: sun + `uniform sampler2D uNz; uniform float uTime; varying vec3 vB; varying float vF; varying vec3 vWp; void main(){ vec2 e=min(vB.xy,1.-vB.xy); float a=smoothstep(0.,.16,e.x)*smoothstep(0.,.16,e.y)*(1.-vB.z*.80)*smoothstep(.15,1.2,distance(vWp,cameraPosition)); float n=texture2D(uNz,vWp.xz*.33+vec2(uTime*.006,vWp.y*.21)).r*.6+texture2D(uNz,vWp.zy*.9-vec2(0.,uTime*.011)).g*.4; gl_FragColor=vec4(sunTint()*vF*a*(.35+1.3*n)*.052,1.); }` }));
+  const patch = new THREE.Mesh(geo(F), new THREE.ShaderMaterial({ ...base, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, vertexShader: VERT.replace('vec3 p=aP-S*t;', 'vec3 p=aP-S*t; p.y=max(p.y,.016);'), fragmentShader: sun + 'varying vec3 vB; varying float vF; varying vec3 vWp; void main(){ vec2 e=min(vB.xy,1.-vB.xy),m=abs(vB.xy-vec2(.5)); float a=smoothstep(0.,.07,e.x)*smoothstep(0.,.07,e.y)*smoothstep(.012,.030,m.x)*smoothstep(.014,.034,m.y); gl_FragColor=vec4(sunTint()*vF*a*.30,1.); }' }));
+  const dg = geo(D); dg.setAttribute('aR', new THREE.Float32BufferAttribute(D.R, 3)); const dust = new THREE.Points(dg, new THREE.ShaderMaterial({ ...base, vertexShader: DUST, fragmentShader: sun + 'uniform float uTime; varying vec3 vB; varying float vF; varying vec3 vWp; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(sunTint()*vF*smoothstep(.5,.1,d)*(.35+.65*sin(uTime*(.5+vB.y)+vB.z*30.)*.5+.3)*.42,1.); }' }));
+  for (const m of [patch, beam, dust]) { m.frustumCulled = false; m.renderOrder = 6; m.castShadow = m.receiveShadow = false; G.add(m); }
+  G.userData.free = () => { for (const m of [patch, beam, dust]) { m.geometry.dispose(); m.material.dispose(); } }; return G;
+}

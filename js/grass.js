@@ -64,7 +64,7 @@ export default async function create(ctx) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FP).replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`
   vec2 gdx=dFdx(vG.xy), gdy=dFdy(vG.xy); vec4 t; { vec2 px=vec2(4.,2.); vec2 g=vG.xy*px, f=fract(g); float in_=min(.3,.0025+max(length(gdx*vec2(2048.,1024.)),length(gdy*vec2(2048.,1024.)))/512.);
-    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } vec3 pq=vec3(0.); float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); if(vFl.y>8.5){ vec2 m=fract(vG.xy*vec2(4.,2.))-.5; float k=fract(vFl.x*13.7); vec2 hs=k<.42?vec2(.30,.42):k<.66?vec2(.47,.34):k<.86?vec2(.42,.33):vec2(.36,.27); m+=(vec2(sin(m.y*19.+vFl.x*9.),sin(m.x*17.+vFl.x*31.)))*(k>.86?.05:.008); vec2 dd=hs-abs(m); a=clamp(min(dd.x,dd.y)*60.+.42,0.,1.); pq=vec3(1.,m); } { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); a*=1.+max(l,0.)*.28; }
+    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } vec3 pq=vec3(0.); float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); float lwn=step(vFl.y,1.5)*(1.-step(.5,vG.w)),bld=1.; if(lwn>.5){ float x=fract(vG.x*4.)*46.+vFl.x*7.,i=floor(x),r=fract(sin(i*12.99+floor(vFl.x*97.)*7.7)*43758.5),r2=fract(r*17.3),v=vG.z,H=.52+.48*r,f=x-i-.5-(r2-.5)*.7*v*v; a=.42+(.40*sqrt(max(0.,1.-v/H))-abs(f))*2.2*step(v,H); bld=.80+.42*r2; } if(vFl.y>8.5){ vec2 m=fract(vG.xy*vec2(4.,2.))-.5; float k=fract(vFl.x*13.7); vec2 hs=k<.42?vec2(.30,.42):k<.66?vec2(.47,.34):k<.86?vec2(.42,.33):vec2(.36,.27); m+=(vec2(sin(m.y*19.+vFl.x*9.),sin(m.x*17.+vFl.x*31.)))*(k>.86?.05:.008); vec2 dd=hs-abs(m); a=clamp(min(dd.x,dd.y)*60.+.42,0.,1.); pq=vec3(1.,m); } { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); a*=1.+max(l,0.)*.28; }
   if(uA2CG>.5){ a=clamp((a-.42)/max(fwidth(a),.08)+.5,0.,1.); if(a<.03) discard; diffuseColor.a=a; } else if(a<.42) discard;
   float d=t.r*t.r*4.; gLeaf=1.-t.b*.6; vec3 col;
   if(pq.x>.5){ // paper, a newspaper, a flat box, a rag
@@ -77,8 +77,8 @@ export default async function create(ctx) {
     float fresh=uFallG*step(.35,fract(vFl.x*7.9)); if(vFl.y>7.5) fresh=uFallG; col=mix(sm,mix(sm,fa,.85),fresh)*(.25+.8*d); gLeaf=.4;
   } else {
     vec3 dry=mix(vec3(.190,.150,.082),vec3(.235,.180,.100),max(uFallG,uWinG)); float dr=clamp(max(smoothstep(.25,.9,t.b),uWinG*.8)+uFallG*.25*step(1.5,vFl.y),0.,1.);
-    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?.66+.20*d:mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d);
-    col*=mix(vFl.y<1.5?.84:.42,vFl.y<1.5?1.04:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
+    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?mix(.96,1.24,covLook.x)*bld:mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d);
+    col*=mix(vFl.y<1.5?.70:.42,vFl.y<1.5?1.22:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
     col=mix(col,vec3(.74,.77,.82),uSnowG*.35*smoothstep(.4,.9,t.g)*step(1.5,vFl.y));
   }
   diffuseColor.rgb*=col;`)
