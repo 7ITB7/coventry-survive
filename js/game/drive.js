@@ -153,7 +153,7 @@ export default function createDrive(L) {
     { const soft = C.g > 9 ? .65 : C.m > 3.5 ? 1.25 : 1, lat = clamp(q.w * q.v, -11, 11), sh = abs(q.v) * (offr ? .010 : .0016) + (nf ? .02 : 0), ph = q.dist = (q.dist || 0) + av * dt; const f = (x, v, to, k, c) => v + ((to - x) * k - v * c) * dt; const d2 = min(dt, .034); void d2; q.bpv = f(q.bp, q.bpv, clamp(q.ax, -12, 9) * .0052 * soft, 90, 9); q.bp = clamp(q.bp + q.bpv * dt, -.1, .1); q.brv = f(q.br, q.brv, -lat * .0068 * soft, 80, 8); q.br = clamp(q.br + q.brv * dt, -.12, .12); q.byv = f(q.by, q.byv, (sin(ph * 2.3) + sin(ph * 5.1 + 1)) * min(.018, sh * .12), 120, 10); q.by = clamp(q.by + q.byv * dt, -.14, .08); if (q.on && av < 1) q.br += sin(clock * 61) * .0006; }
     // damage from whatever it was
     q.scr -= dt; if (hard > 2.6) { const f = min(hard, 34); hurt(q, (f - 2.4) ** 1.24 * 1.75 / (C.m > 5 ? 2.2 : C.m > 2.9 ? 1.35 : 1), hx, hz, mine, f); } else if (hard > .7 && !(q.scr > 0)) { q.scr = .3; g.snd.play('hit_metal', { vol: .3, rate: .8, dist: mine ? 0 : hyp(q.x - S.x, q.z - S.z) }); L.brk.fx.sparks(hx, q.y + .5, hz, 3, L.brk.fx.colors.EMBER, 2.4); }
-    people(q, dt, mine); r.fuel = max(0, r.fuel - (av / (C.m > 3 ? 190 : 300) + (q.on ? .004 : 0)) * dt); if (!r.fuel && !q.dry) { q.dry = 1; q.on = 0; if (mine) g.hud.toast('Out of gas.'); } if (r.hp <= 0 && !(q.burn > 0)) ignite(q, mine);
+    people(q, dt, mine); sweep(q, dt); r.fuel = max(0, r.fuel - (av / (C.m > 3 ? 190 : 300) + (q.on ? .004 : 0)) * dt); if (!r.fuel && !q.dry) { q.dry = 1; q.on = 0; if (mine) g.hud.toast('Out of gas.'); } if (r.hp <= 0 && !(q.burn > 0)) ignite(q, mine);
     show(q, dt, mine, thrE, top, n); if (q.burn > 0) flames(q, dt, mine);
   }
   /** two boxes: my corners in the other car, and its corners in mine */
@@ -172,6 +172,14 @@ export default function createDrive(L) {
     for (const z of g.zs) { if (z.st === 'dead' || z.inn || (z.air || 0) > 2) continue; const dx = z.x - q.x, dz = z.z - q.z, u = (dx * s + dz * c) * d, w = dx * -c + dz * s; if (u < -q.hl || u > lim || abs(w) > wd) continue; const big = z.kind === 'brute' || z.boss; if (av < 3.2) { const k = (wd - abs(w)) * (sign(w) || 1); z.x += -c * k * .5; z.z += s * k * .5; continue; } if (z.runT > clock) continue; z.runT = clock + .5; const side = sign(w || R() - .5) * .5; g.damage(z, (30 + av * 11) * (C.m > 3 ? 1.6 : 1), false, (s * d - c * side) * 1.7, (c * d + s * side) * 1.7, true); const f = big ? .72 : clamp(1 - .16 / C.m, .8, .99); q.vx *= f; q.vz *= f; q.r.hp = max(0, q.r.hp - (big ? 9 : .7) / max(1, C.m * .5)); q.byv += .25; if (mine) { q.o.setHP(q.r.hp / 100); g.shake(big ? .6 : .28); g.buzz(big ? 50 : 22); cab?.splat(w / q.hw); } snd('hit_blunt', q.x, q.z, { rate: .85 }); }
     for (const b of L.beasts) { if (b.st === 'dead' || (b.up || 0) > 1) continue; const dx = b.x - q.x, dz = b.z - q.z, u = (dx * s + dz * c) * d, w = dx * -c + dz * s; if (av < 4 || u < 0 || u > lim || abs(w) > wd) continue; const k = b.w?.hp || 40; g.damage(b, 20 + av * 9, false, s * d, c * d, true); q.vx *= clamp(1 - k / 900 / C.m, .8, 1); q.vz *= clamp(1 - k / 900 / C.m, .8, 1); if (b.st === 'dead') b.meat = b.w?.meat || 0; q.r.hp = max(0, q.r.hp - k * .05); if (mine) { q.o.setHP(q.r.hp / 100); g.shake(.5); cab?.splat(w / q.hw); } snd('hit_blunt', q.x, q.z); }
     if (av > 4 && !q.air) { const k = L.crime.ram(q.x, q.z, s * d, c * d, av, q.hw, q.hl + .3 + av * dt, 1); q.vx *= k; q.vz *= k; }
+  }
+  /** nobody stands in the middle of your car: whoever was hit flies off to the side or goes under it, whoever is still up gets shoved out of the way */
+  function sweep(q, dt) {
+    const s = sin(q.h), c = -cos(q.h), hl = q.hl + .12, hw = q.hw + .10; for (const A of [g.zs, men, L.beasts]) for (const z of A) {
+      if (z.inn || z.rd || z.net || z.mate || z.thing || (z.air || 0) > 2) continue; const dx = z.x - q.x, dz = z.z - q.z, u = dx * s + dz * c, w = dx * -c + dz * s; if (abs(u) > hl || abs(w) > hw || !z.under && abs((z.y ?? q.y) - q.y) > 1.8) { if (z.under) { z.under = 0; z.y = T.floor(z.x, z.z) ?? q.y; } continue; }
+      if (z.st === 'dead') { if (z.off == null) z.off = abs(w) > q.hw * .34 ? sign(w) : 0; if (z.off) { const m = clamp(z.off * (hw + .3) - w, -13 * dt, 13 * dt); z.x -= c * m; z.z += s * m; } else { z.under = 1; z.y = q.y - 1.8; } }
+      else { const du = hl + .04 - abs(u), dw = hw + .04 - abs(w); if (du < dw) { z.x += s * sign(u) * du; z.z += c * sign(u) * du; } else { z.x -= c * sign(w) * dw; z.z += s * sign(w) * dw; } }
+    }
   }
   /** n points of damage to the car. f = how hard the blow was, 0 when it was no blow */
   function hurt(q, n, x, z, mine, f = 0) {
