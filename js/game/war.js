@@ -1,6 +1,6 @@
 // Survive mode: what everybody is fighting for. The cure sits in eight samples, one behind each clan's wall, and eight places in town keep whoever holds them alive.
 // The clans move on their own: they take places, steal samples and fall out with each other. createWar(L) -> war. State lives in G.war.
-import { ITEMS } from './data.js';
+import { ITEMS, many } from './data.js';
 import { FACTIONS } from './people_data.js';
 const hyp = Math.hypot, R = Math.random, pick = a => a[R() * a.length | 0], clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 /** what each clan wants with its sample, and what it would take for it */
@@ -14,7 +14,7 @@ export const SITES = [
   { id: 'clinic', n: 'The field hospital', at: [1094, 1490, 8], own: null, prop: 'bed', day: { bandage: 2, pills: 1 }, perk: 'Bandages every day, and you heal faster' }, { id: 'field', n: 'The big field', at: [3146, -294, 9], own: 'farm', prop: 'planter', day: { corn: 4, apple: 2 }, perk: 'Food every day' },
   { id: 'armory', n: 'The old armory', at: [138, 634, 8], own: 'quiet', prop: 'stash', day: { ammo9: 20, ammo556: 20 }, perk: 'Ammunition every day' }, { id: 'depot', n: 'The bus depot', at: [1554, 1926, 9], own: 'riders', prop: 'workbench', day: { scrap: 4, wood: 5, nails: 12 }, perk: 'Building supplies every day' }
 ];
-const ORDER = Object.keys(CLANS), nice = k => k === 'me' ? 'You' : FACTIONS[k]?.n || 'Nobody', cost = o => Object.entries(o).map(([k, n]) => `${n} ${ITEMS[k].n.toLowerCase()}`).join(', ');
+const ORDER = Object.keys(CLANS), nice = k => k === 'me' ? 'You' : FACTIONS[k]?.n || 'Nobody', cost = o => Object.entries(o).map(([k, n]) => many(k, n)).join(', ');
 
 export default function createWar(L) {
   const { g, ctx, men, person, drop0, T, S } = L, { THREE } = ctx, G = () => g.G, Q = () => L.quests, W = () => G().war; let tick = 60, live = new Map(), raid = null;
@@ -53,7 +53,7 @@ export default function createWar(L) {
     const t = ORDER.filter(k => w.cure[k] !== a && w.cure[k] !== 'lost' && w.cure[k] !== 'me' && w.cure[k] !== 'shelter'), k = pick(t); if (k && w.str[a] * (.5 + R()) > w.str[w.cure[k]] * (.8 + R())) { const b = w.cure[k]; if (a === 'quiet' && R() < .3 && left() > 6) { w.cure[k] = 'lost'; news(`The Quiet got hold of a sample and poured it into the lake. That leaves ${left()}.`, 1); } else { w.cure[k] = a; news(`${nice(a)} stole a sample from ${nice(b)}. They have ${holds(a).length} now.`, 1); } w.feud[a] = b; w.feud[b] = a; }
   }
   let clock = 0, slow = 0; function step(dt) { const w = W(); if (!w?.open) return; clock += dt; for (const q of live.values()) q.f.wave(clock); if ((slow -= dt) <= 0) { slow = .5; syncSites(); } if (w.th) { const s = site(w.th.s), a = w.at[s.id], near = hyp(a.x - S.x, a.z - S.z) < 60; w.th.t -= dt; if (w.th.t < 6 && near && !Q().busy() && !g.inside) { const by = w.th.by; w.th = null; siteFight(s, by, 1); } else if (w.th.t <= 0) { const by = w.th.by, ok = R() < .25 + (G().crew || 0) * .12; w.th = null; if (ok) { w.str[by] = Math.max(5, w.str[by] - 8); news(`Your people held ${s.n.toLowerCase()} against ${nice(by)}.`, 1); } else { w.own[s.id] = by; news(`${nice(by)} took ${s.n.toLowerCase()} from you.`, 1); g.hud.toast(`You lost ${s.n.toLowerCase()}.`); } } } if ((tick -= dt) <= 0) { tick = 85 + R() * 50; if (!g.dead) turn(); } }
-  function day() { const w = W(); if (!w?.open) return; const q = G(), b = q.base ? q.stash : q.bag, out = []; for (const s of ours()) for (const [k, n] of Object.entries(s.day)) { b[k] = (b[k] || 0) + n; out.push(`${n} ${ITEMS[k].n.toLowerCase()}`); } if (out.length) g.later(6, () => g.hud.toast(`Your places sent ${out.slice(0, 4).join(', ')}${out.length > 4 ? ' and more' : ''}.`)); if (ours().some(s => s.id === 'clinic')) q.hp = 100; }
+  function day() { const w = W(); if (!w?.open) return; const q = G(), b = q.base ? q.stash : q.bag, out = []; for (const s of ours()) for (const [k, n] of Object.entries(s.day)) { b[k] = (b[k] || 0) + n; out.push(many(k, n)); } if (out.length) g.later(6, () => g.hud.toast(`Your places sent ${out.slice(0, 4).join(', ')}${out.length > 4 ? ' and more' : ''}.`)); if (ours().some(s => s.id === 'clinic')) q.hp = 100; }
   function marks() { const w = W(); if (!w?.open) return []; return SITES.filter(s => w.at[s.id]).map(s => ({ ...w.at[s.id], t: s.n, c: tint(w.own[s.id]), far: 1, site: 1, k: 'site', id: s.id, own: w.own[s.id], hot: w.th?.s === s.id })); }
   /** areas on the map, one color per clan */
   function areas() { const w = W(); if (!w?.open) return []; const O = Object.entries(FACTIONS).filter(([k]) => CLANS[k]).map(([k, f]) => ({ x: f.x, z: f.z, r: 420 + w.str[k] * 6, c: f.tint })); for (const s of SITES) if (w.own[s.id] && w.at[s.id]) O.push({ ...w.at[s.id], r: 360, c: tint(w.own[s.id]) }); return O; }

@@ -1,9 +1,13 @@
 // Survive mode: items, weapons, loot, recipes, build list and the story steps. Plain data, no engine code.
+/** "3 fire bottles", "2 jars of honey", "4 wood" */
+const MASS = new Set(['jerky', 'squash', 'meat', 'steak', 'peanut', 'cereal', 'syrup', 'jam', 'corn', 'stew', 'dogfood', 'soup', 'grilled', 'water', 'coffee', 'juice', 'whiskey', 'tape', 'wood', 'scrap', 'cloth', 'rope', 'powder', 'leather']);
+export const many = (k, n) => { const s = ITEMS[k].n.toLowerCase(); return `${n} ${n === 1 || MASS.has(k) || /s$/.test(s) && !/ of /.test(s) ? s : / of /.test(s) ? s.replace(' of', 's of') : s + (/ch$/.test(s) ? 'es' : 's')}`; };
 export const ITEMS = {
   beans: { n: 'Canned beans', k: 'food', w: 1, food: 34 }, soup: { n: 'Canned soup', k: 'food', w: 1, food: 26, water: 10 }, bar: { n: 'Granola bar', k: 'food', w: .3, food: 14 }, jerky: { n: 'Jerky', k: 'food', w: .3, food: 18, water: -4 }, apple: { n: 'Apple', k: 'food', w: .3, food: 10, water: 8 }, squash: { n: 'Garden squash', k: 'food', w: .8, food: 24, water: 6 },
   meat: { n: 'Raw meat', k: 'food', w: .7, food: 9, water: -3 }, steak: { n: 'Cooked meat', k: 'food', w: .6, food: 48 },
   peanut: { n: 'Peanut butter', k: 'food', w: .7, food: 42, water: -5 }, chips: { n: 'Bag of chips', k: 'food', w: .2, food: 12, water: -5 }, cereal: { n: 'Dry cereal', k: 'food', w: .5, food: 22 }, tuna: { n: 'Can of tuna', k: 'food', w: .4, food: 24 }, candy: { n: 'Candy bar', k: 'food', w: .1, food: 9, sta: 25 }, honey: { n: 'Jar of honey', k: 'food', w: .6, food: 28, hp: 8 }, syrup: { n: 'Maple syrup', k: 'food', w: .8, food: 26, sta: 30 }, jam: { n: 'Homemade jam', k: 'food', w: .5, food: 20, water: 4 }, corn: { n: 'Sweet corn', k: 'food', w: .4, food: 14, water: 5 }, stew: { n: 'Hunter stew', k: 'food', w: .8, food: 62, water: 18, hp: 12 }, mre: { n: 'Army ration', k: 'food', w: .7, food: 60 },
   dogfood: { n: 'Dog food', k: 'food', w: 1, dogs: 60 },
+  fish: { n: 'Fish fillet', k: 'food', w: .5, food: 11, hp: -4 }, grilled: { n: 'Grilled fish', k: 'food', w: .4, food: 38, hp: 6 }, worms: { n: 'Worms', k: 'bait', w: .02 }, finger: { n: 'Finger', k: 'bait', w: .05 },
   water: { n: 'Bottled water', k: 'drink', w: .8, water: 38 }, soda: { n: 'Can of soda', k: 'drink', w: .5, water: 22, food: 5 }, rain: { n: 'Jar of rainwater', k: 'drink', w: .8, water: 30 }, coffee: { n: 'Cold coffee', k: 'drink', w: .4, water: 14, pep: 60 }, energy: { n: 'Energy drink', k: 'drink', w: .4, water: 16, pep: 110 }, juice: { n: 'Apple cider', k: 'drink', w: .8, water: 30, food: 8 }, whiskey: { n: 'Whiskey', k: 'drink', w: .7, water: -6, hp: 16 },
   bandage: { n: 'Bandage', k: 'med', w: .2, hp: 32 }, kit: { n: 'First aid kit', k: 'med', w: 1, hp: 75 }, pills: { n: 'Painkillers', k: 'med', w: .1, hp: 14 }, vitamins: { n: 'Vitamins', k: 'med', w: .1, hp: 6, vita: 1 }, adrenaline: { n: 'Adrenaline shot', k: 'med', w: .1, hp: 45, sta: 100, pep: 45 },
   vest: { n: 'Armored vest', k: 'gear', w: 3 }, boots: { n: 'Trail boots', k: 'gear', w: 1 }, pack: { n: 'Hiking pack', k: 'gear', w: .5 }, tape: { n: 'Duct tape', k: 'gear', w: .3 },
@@ -77,7 +81,7 @@ export const RARE = { fire: ['carbine', 'ammo556'], north: ['scoped', 'ammo30'] 
 // attic extras by building class: hunting gear turns up in houses and barns, never in schools or churches
 export const NO_GUNS = /school|church/;
 export const RECIPES = [
-  { id: 'steak', n: 'Cooked meat', need: { meat: 1 }, get: { steak: 1 }, fire: 1 },
+  { id: 'steak', n: 'Cooked meat', need: { meat: 1 }, get: { steak: 1 }, fire: 1 }, { id: 'grilled', n: 'Grilled fish', need: { fish: 1 }, get: { grilled: 1 }, fire: 1 }, { id: 'rod', n: 'Fishing rod', need: { wood: 2, cloth: 1, nails: 2 }, get: {}, once: 'rod' },
   { id: 'bandage', n: 'Bandage', need: { cloth: 2 }, get: { bandage: 1 } }, { id: 'nails', n: 'Nails', need: { scrap: 1 }, get: { nails: 6 } }, { id: 'arrow', n: 'Arrows', need: { wood: 1, scrap: 1 }, get: { arrow: 5 } },
   { id: 'spear', n: 'Spear', need: { wood: 2, scrap: 1, cloth: 1 }, weapon: 'spear' }, { id: 'axe', n: 'Wood axe', need: { wood: 2, scrap: 4 }, weapon: 'axe', bench: 1 }, { id: 'machete', n: 'Machete', need: { scrap: 5, cloth: 1 }, weapon: 'machete', bench: 1 },
   { id: 'stew', n: 'Hunter stew', need: { meat: 2, corn: 1, water: 1 }, get: { stew: 2 }, fire: 1 }, { id: 'spikebat', n: 'Spiked bat', need: { nails: 12, wood: 3, tape: 1 }, weapon: 'spikebat' },
