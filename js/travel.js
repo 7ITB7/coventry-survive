@@ -229,6 +229,7 @@ export default function create(app) {
       W.x = t.x; W.z = t.z; W.vx = W.vz = 0; W.h = t.heading ?? W.h; W.p = t.pitch ?? 0; let lk = null;
       if (state.mode === 'walk' && t.snap !== false) { const f = frontage(t); if (f) { const r = nav.nearest(f.x, f.z, 5, q => q === f.s), hw = r ? r.hw : 2, a = f.h + (f.dir ? -1 : 1) * Math.PI / 2; W.x = f.x + Math.sin(a) * hw; W.z = f.z - Math.cos(a) * hw; lk = f.look; if (!lk && t.heading == null) W.h = f.h; } } else if (state.mode === 'fly' && t.up == null) { W.z += Math.cos(W.h) * Y.talt * 1.4; W.x -= Math.sin(W.h) * Y.talt * 1.4; W.p = -.55; }
       if (lk) W.h = Math.atan2(lk.x - W.x, -(lk.z - W.z)); state.x = W.x; state.z = W.z; probe(); W.y = state.mode === 'walk' ? floor(W.x, W.z) : H(W.x, W.z) ?? W.y; if (t.up != null) Y.alt = Y.talt = Math.max(.5, t.up); }
+    if (state.mode !== 'drive') state.choices = state.cross = null; // the junction signs belong to the pickup: on foot they go away
     tick = 9; update(0); emit('mode', state.mode); emit('goto', t); return true;
   }
   function probe() { // slow lookups: street under foot, next to the shore
