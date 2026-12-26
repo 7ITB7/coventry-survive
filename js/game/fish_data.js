@@ -56,7 +56,7 @@ export const FISHTALK = {
 
 /** good water: [name, x, z, radius, what is there more often, text] */
 export const HOLES = [
-  ['The Shallows', 690, -640, 46, ['perch', 'bluegill'], 'Kids learn here. So do the fish'],
+  ['The Shallows', 690, -640, 46, ['perch', 'bluegill'], 'Beginners learn here. So do the fish'],
   ['Lily Corner', 1500, 760, 60, ['large', 'pickerel'], 'Weeds, shade and big mouths'],
   ['The Drop-Off', 560, -330, 60, ['walleye', 'small'], 'The bottom stops being there'],
   ['Party Rock', 640, 330, 58, ['small', 'crappie'], 'There is still music in the rock, people say'],
