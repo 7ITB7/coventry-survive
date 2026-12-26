@@ -48,11 +48,11 @@ export function patchShaders(){
   SC.tonemapping_pars_fragment=SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
   const mat3 I=mat3(vec3(0.856627153315983,0.137318972929847,0.11189821299995),vec3(0.0951212405381588,0.761241990602591,0.0767994186031903),vec3(0.0482516061458583,0.101439036467562,0.811302368396859));
   const mat3 O=mat3(vec3(1.1271005818144368,-0.1413297634984383,-0.14132976349843826),vec3(-0.11060664309660323,1.157823702216272,-0.11060664309660294),vec3(-0.016493938717834573,-0.016493938717834257,1.2519364065950405));
-  color*=toneMappingExposure*(1.+.42*covLook.x*(1.-.75*covLook.w)); color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
+  color*=toneMappingExposure*(1.+.42*covLook.x*(1.-1.30*covLook.w)); color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
   color=agxDefaultContrastApprox(color); float l=dot(color,vec3(.2126,.7152,.0722)); color=pow(max(color,0.),vec3(1.09))*1.03; l=dot(color,vec3(.2126,.7152,.0722)); color=l+(color-l)*1.13;
   color=O*color; color=pow(max(vec3(0.),color),vec3(2.2)); color=clamp(LINEAR_REC2020_TO_LINEAR_SRGB*color,0.,1.);
   if(covLook.x>.5){ // film: olive greens, teal in the shade, amber in the light, a soft shoulder
-   float g=max(0.,color.g-max(color.r,color.b)); color+=vec3(.46,-.10,-.04)*g; float b=max(0.,color.b-max(color.r,color.g)); color+=vec3(-.02,.36,-.10)*b;
+   float g=max(0.,color.g-max(color.r,color.b)); color+=vec3(.46,-.10,-.04)*g; float b=max(0.,color.b-max(color.r,color.g)); color+=vec3(-.02,.36,-.10)*b*(1.-.72*covLook.w);
    l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.10,0.); color*=mix(vec3(.90,1.02,1.03),vec3(1.07,1.0,.89),smoothstep(.02,.42,l)); color+=vec3(.002,.0075,.0085)*(1.-smoothstep(0.,.12,l))*smoothstep(.0,.02,l);
    color=mix(color,color*color*(3.-2.*color),.22); return clamp(color,0.,1.); }
   // the painted look: richer color, cool lifted shade, warm light

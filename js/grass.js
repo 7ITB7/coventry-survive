@@ -1,6 +1,6 @@
 // grass.js - near-camera ground vegetation (lawn, meadow, wetland, forest floor, fallen leaves). Placement follows SPL cover classes, deterministic. See out/NOTES_tree-render.md
 import { CLS, SEASONS, srgb } from './palette.js';
-import { LK, GLK, bake, zone, vn } from './look.js';
+import { LK, GLK, vn } from './look.js';
 const DRYT = { 0: [.190, .158, .058], 1: [.330, .235, .092], 2: [.230, .180, .068], 4: [.150, .125, .040], 5: [.105, .098, .030], 6: [.130, .110, .040] };
 const REC = 12, CS = 8;                                 // instance floats, cell size (m)
 //             lawn R, tall R, litter R, density
@@ -19,7 +19,7 @@ void main() {
   float R=iC.w<.5?uRG.x:iC.w<1.5?uRG.y:uRG.z; vec3 base=iA.xyz; float d=distance(base.xz,uCamG.xz);
   float e=R*(.5+.5*fract(rnd*17.3)); float s=1.-smoothstep(e*.82,e,d);
   float c=cos(iA.w), sn=sin(iA.w); vec3 p=position; vec3 transformed; float v=uv.y;
-  if(flat_>.5){ vec2 q=vec2(p.x*c+p.z*sn,-p.x*sn+p.z*c)*iB.x*s; transformed=base+vec3(q.x,.012+.03*rnd-(q.x*iC.x+q.y*iC.y),q.y); s*=1.-smoothstep(.2,.6,uSnowG); if(s<.01) transformed.y=-9e5; vNg=normalize(vec3(iC.x,1.,iC.y)); }
+  if(flat_>.5){ vec2 q=vec2(p.x*c+p.z*sn,-p.x*sn+p.z*c)*iB.x*s; transformed=base+vec3(q.x,.012+.03*rnd+(iC.w>3.5||fract(iC.w)>.1?.055:0.)-(q.x*iC.x+q.y*iC.y),q.y); s*=1.-smoothstep(.2,.6,uSnowG); if(s<.01) transformed.y=-9e5; vNg=normalize(vec3(iC.x,1.,iC.y)); }
   else {
     float snowH=uSnowG*.12; float h=iB.y*s*(1.-uWinG*.15); if(cell<1.5||(cell>3.5&&cell<4.5)) h*=1.-smoothstep(.15,.7,uSnowG); if(cell>4.5&&cell<5.5) h*=1.-uWinG;
     if(h<.012) transformed=vec3(0.,-9e5,0.); else {
@@ -29,7 +29,7 @@ void main() {
     vNg=normalize(vec3(iC.x,1.,iC.y)+(normal.x*vec3(c,0.,-sn)+normal.z*vec3(sn,0.,c))*(cell<1.5?.07:.22));
   }
   vec2 cuv=vec2(mod(cell,4.),floor(cell/4.)); float u=fract(rnd*9.7)>.5?uv.x:1.-uv.x;
-  vG=vec4((cuv.x+mix(.004,.996,u))*.25, 1.-(cuv.y+1.-mix(.004,.996,v))*.5, v, flat_); vFl=vec2(rnd,iC.w>2.5?8.:tl_>.5?2.:cell);
+  vG=vec4((cuv.x+mix(.004,.996,u))*.25, 1.-(cuv.y+1.-mix(.004,.996,v))*.5, v, flat_); vFl=vec2(rnd,iC.w>3.5?9.:iC.w>2.5?8.:tl_>.5?2.:cell);
   vec3 t=uTintG[ti]; { float lw=cell<1.5?.35:1.; vCol=t*mix(vec3(1.),(.86+.28*fract(rnd*5.3))*mix(vec3(.93,1.,1.05),vec3(1.10,1.0,.85),fract(rnd*3.1)),lw); }
 `;
 const FP = GLK + /* glsl */`
@@ -64,10 +64,14 @@ export default async function create(ctx) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FP).replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`
   vec2 gdx=dFdx(vG.xy), gdy=dFdy(vG.xy); vec4 t; { vec2 px=vec2(4.,2.); vec2 g=vG.xy*px, f=fract(g); float in_=min(.3,.0025+max(length(gdx*vec2(2048.,1024.)),length(gdy*vec2(2048.,1024.)))/512.);
-    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); a*=1.+max(l,0.)*.28; }
+    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } vec3 pq=vec3(0.); float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); if(vFl.y>8.5){ vec2 m=fract(vG.xy*vec2(4.,2.))-.5; float k=fract(vFl.x*13.7); vec2 hs=k<.42?vec2(.30,.42):k<.66?vec2(.47,.34):k<.86?vec2(.42,.33):vec2(.36,.27); m+=(vec2(sin(m.y*19.+vFl.x*9.),sin(m.x*17.+vFl.x*31.)))*(k>.86?.05:.008); vec2 dd=hs-abs(m); a=clamp(min(dd.x,dd.y)*60.+.42,0.,1.); pq=vec3(1.,m); } { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); a*=1.+max(l,0.)*.28; }
   if(uA2CG>.5){ a=clamp((a-.42)/max(fwidth(a),.08)+.5,0.,1.); if(a<.03) discard; diffuseColor.a=a; } else if(a<.42) discard;
   float d=t.r*t.r*4.; gLeaf=1.-t.b*.6; vec3 col;
-  if(vG.w>.5){ // leaf litter: every leaf its own colour
+  if(pq.x>.5){ // paper, a newspaper, a flat box, a rag
+    vec2 m=pq.yz; float k=fract(vFl.x*13.7); col=k<.42?vec3(.47,.44,.37):k<.66?vec3(.36,.34,.295):k<.86?vec3(.255,.180,.105):vec3(.115,.135,.150); float tx=0.;
+    if(k<.42) tx=step(.30,fract(m.y*21.))*step(abs(m.x),.23)*step(abs(m.y),.36)*step(.16,fract(sin(floor(m.y*21.)*7.1+vFl.x*40.)*43.7)-abs(m.x)*.5); else if(k<.66) tx=step(.34,fract(m.y*26.))*step(.10,fract(m.x*5.+.05))*step(abs(m.y),.40)*(1.-step(.10,m.y)*step(m.y,.34)*step(m.x,-.02)*.0); else if(k<.86) tx=1.5*(1.-smoothstep(.0,.012,abs(abs(m.x)-.21)));
+    col*=1.-.42*tx*smoothstep(.02,.004,max(length(gdx),length(gdy))*4.); col*=.82+.30*fract(vFl.x*31.)+.25*(t.g-.5); gLeaf=.2;
+  } else if(vG.w>.5){ // leaf litter: every leaf its own colour
     vec3 sm=mix(vec3(.080,.055,.034),vec3(.170,.120,.072),t.g);
     float lg=vFl.y>7.5?fract(t.g*7.3+vFl.x):t.g; vec3 fa=lg<.22?vec3(.225,.060,.036):lg<.45?vec3(.330,.135,.030):lg<.68?vec3(.360,.235,.050):lg<.86?vec3(.190,.105,.050):vec3(.140,.120,.040);
     float fresh=uFallG*step(.35,fract(vFl.x*7.9)); if(vFl.y>7.5) fresh=uFallG; col=mix(sm,mix(sm,fa,.85),fresh)*(.25+.8*d); gLeaf=.4;
@@ -111,10 +115,9 @@ export default async function create(ctx) {
 
   const tiles = new Map(), cells = new Map(); let dirty = true;
   const key = (i, j) => i + '_' + j;
-  const zc = new Map(); // the zone's own ground cover, per tile
-  function clsAt(x, z) { const i = Math.floor((x + 7680) / 512), j = Math.floor((z + 7168) / 512), T = tiles.get(key(i, j)); if (!T) return 255; return (LK.x && T.z || T.c)[Math.min(511, Math.floor(z + 7168 - j * 512)) * 512 + Math.min(511, Math.floor(x + 7680 - i * 512))]; }
+  function clsAt(x, z) { const i = Math.floor((x + 7680) / 512), j = Math.floor((z + 7168) / 512), T = tiles.get(key(i, j)); if (!T) return 255; return (LK.x && T.t.nc || T.c)[Math.min(511, Math.floor(z + 7168 - j * 512)) * 512 + Math.min(511, Math.floor(x + 7680 - i * 512))]; }
   const HARD = c => c === 4 || c === 10 || c === 13 || c === 8 || c === 5;
-  const tmp = new Float32Array(REC * 4096);
+  const tmp = new Float32Array(REC * 4096), n0 = (x, z) => vnoise(x * .31, z * .31, 41);
   /** plants of one 8 m cell: Float32 records, uprights first. x,z relative to the cell corner */
   function gen(ci, cj) {
     const X0 = ci * CS, Z0 = cj * CS; let nu = 0; const fl = [], tl = []; let any = false;
@@ -127,16 +130,19 @@ export default async function create(ctx) {
     const N = Math.round(CS / .36 * Math.sqrt(dens)), st = CS / N;
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       const k = (ci * 131 + a) | 0, l = (cj * 137 + b) | 0, r1 = hash(k, l, 1 + ci), r2 = hash(k, l, 2 + cj), r3 = hash(k, l, 3 + ci), r4 = hash(k, l, 4 + cj), x = (a + r1) * st, z = (b + r2) * st, wx = X0 + x, wz = Z0 + z, c = clsAt(wx, wz);
-      if (c === 255) continue; any = true; if (HARD(c) || c === 6 || c === 7) continue;
+      if (c === 255) continue; any = true; if (LK.x && (c === 4 || c === 10) && season !== 'winter') { // worn out pavement of the new look
+        const g = vn(wx * .11, wz * .11); if (LK.y > .5 && r3 < (g > .58 ? .026 : .0045)) { add(x, z, .34 + .34 * r4, 0, 7, r4, 7, 4, true); continue; }
+        const ed = !HARD(clsAt(wx + 1.1, wz)) || !HARD(clsAt(wx - 1.1, wz)) || !HARD(clsAt(wx, wz + 1.1)) || !HARD(clsAt(wx, wz - 1.1)), w = ed ? .16 : c === 10 ? .024 : .0025 + .012 * (n0(wx, wz) > .70); if (r3 < w) add(x, z, .16 + .20 * r4, (ed ? .11 : .07) + .19 * r4 * r4, r2 < .3 ? 3 : 2, r4, r2 < .5 ? 1 : 0, 0); else if (ed && r3 > .945) add(x, z, .7 + .4 * r4, 0, 7, r4, 7, 2.2, true); continue; }
+      if (HARD(c) || c === 6 || c === 7) continue;
       const e = .42; if (HARD(clsAt(wx + e, wz)) || HARD(clsAt(wx - e, wz)) || HARD(clsAt(wx, wz + e)) || HARD(clsAt(wx, wz - e))) continue;
       const verge = (c === 1 || c === 0 || c === 2 || c === 14) && (clsAt(wx + 1.7, wz) === 4 || clsAt(wx - 1.7, wz) === 4 || clsAt(wx, wz + 1.7) === 4 || clsAt(wx, wz - 1.7) === 4);
       const nz = vnoise(wx * .13, wz * .13, 11), n2 = vnoise(wx * .45, wz * .45, 12);
       if (c === 1 || c === 12) { const golf = c === 12; add(x, z, .5 + .22 * r4, (golf ? .035 : verge ? .10 + .09 * r3 : .055 + .045 * r3 + .035 * n2), r3 * 7.7 % 1 < .22 + .3 * (n2 > .6) && !golf ? 1 : 0, r4, golf ? 3 : 0, 0); if (r3 < .13 && !golf) add(x, z, .8, 0, 7, r2, 7, 3, true); }
-      else if (c === 2 && LK.x && zone(wx, wz) > .5) { // tall dry grass in clumps, with bare patches between
-        const full = LK.y > .5, cl = vn(wx * .55, wz * .55), hh = .30 + .42 * nz + .22 * cl, k1 = full ? .60 : .34; if (cl < .16) { if (r3 < .2) add(x, z, .5, .12 + .1 * r4, 0, r4, 0, 1); }
+      else if (c === 2 && LK.x) { // tall dry grass in clumps, with bare patches between
+        const full = LK.y > .5, cl = vn(wx * .55, wz * .55), hh = .30 + .42 * nz + .22 * cl, k1 = full ? .60 : .34; if (cl < .16) { if (r3 < .2) add(x, z, .34, .12 + .1 * r4, 2, r4, 0, 1); }
         else if (r3 < k1) add(x, z, .62 + .34 * r4, hh * (.72 + .5 * r4), r4 < .22 ? 9 : 8, r4, r2 < .72 ? 1 : 0, 1);
         else if (r3 < k1 + (full ? .16 : .09)) add(x, z, .62 + .3 * r4, hh * (1.15 + .55 * r4), nz > .5 && r4 < .4 ? 3 : 2, r4, 1, 1);
-        else if (r3 < k1 + .24) add(x, z, .55, .14 + .12 * r4, 0, r4, 0, 0); }
+        else if (r3 < k1 + .24) add(x, z, .42, .15 + .13 * r4, 2, r4, 0, 0); }
       else if (c === 2) { if (r3 < .34) add(x, z, .75 + .3 * r4, (verge ? .35 : .5) + .45 * nz + .22 * r4, nz > .55 && r4 < .35 ? 3 : 2, r4, 1, 1); else add(x, z, .55, .16 + .2 * r4, 0, r4, 1, 0); }
       else if (c === 3) { if (r3 < .3) add(x, z, .5, .12 + .12 * r4, 0, r4, 1, 0); }
       else if (c === 9) { if (r3 < .46) add(x, z, .8 + .3 * r4, nz > .5 ? 1.15 + .6 * r4 : .6 + .5 * r4, nz > .5 ? 6 : 2, r4, 2, 1); else if (r3 < .75) add(x, z, .6, .3 + .3 * r4, 0, r4, 2, 0); }
@@ -179,8 +185,10 @@ export default async function create(ctx) {
     stats.up = up.n; stats.lawn = lawn.n; stats.flat = flat.n; stats.tris = up.n * up.tri + lawn.n * lawn.tri + flat.n * flat.tri;
   }
   return {
-    addTile(t) { const s = t.sec && t.sec.SPL; if (!s || s.len < 262144) return; const c = new Uint8Array(s.buf, s.off, 262144), T = { c, get z() { return this._z === undefined ? this._z = bake(t, i => c[i] & 15) : this._z; } }; tiles.set(key(t.i, t.j), T); drop(t.i, t.j, 1); dirty = true; },
+    addTile(t) { const s = t.sec && t.sec.SPL; if (!s || s.len < 262144) return; const T = { c: new Uint8Array(s.buf, s.off, 262144), t }; tiles.set(key(t.i, t.j), T); drop(t.i, t.j, 1); dirty = true; },
     removeTile(t) { tiles.delete(key(t.i, t.j)); drop(t.i, t.j, 1); dirty = true; },
+    /** the ground cover of a tile has changed */
+    retile(t) { drop(t.i, t.j, 1); dirty = true; },
     update, stats, material: mat,
     setQuality(v) { q = Math.max(0, Math.min(3, v | 0)); const dn = QUAL[q][3] !== Q[3]; Q = QUAL[q]; if (dn) cells.clear(); dirty = true; },
     setSeason(s) { applySeason(s); dirty = true; },

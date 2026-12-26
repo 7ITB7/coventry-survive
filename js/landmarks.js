@@ -117,6 +117,18 @@ class Signs {
   uv(id) { const r = this.m.get(id); return r ? [r[0] / this.W, 1 - (r[1] + r[3]) / this.H, (r[0] + r[2]) / this.W, 1 - r[1] / this.H] : [0, 0, 0, 0]; }
 }
 import { MODELS, setH } from './landmarks_models.js';
+import { GLK } from './look.js';
+
+// the new look: rain streaks, dirt that splashes up from the ground, paint that comes off the boards, moss and sun on the roofs
+const WEAR = `if(covLook.x>.5&&uSnow<.5){ vec3 wn=normalize(vLn),c=diffuseColor.rgb; bool rf=abs(wn.y)>.30; vec2 tg=normalize(vec2(-wn.z,wn.x)+1e-5),q=rf?vLw.xz:vec2(dot(vLw.xz,tg),vLw.y); float gz=step(11.5,lmL)*step(lmL,19.5),lu=dot(c,vec3(.3,.6,.1));
+ float s1=texture2D(uNz,rf?q*.31:vec2(q.x*.62,q.y*.040)).r,s2=texture2D(uNz,q*.105+.3).g,s3=covLook.y>.5?texture2D(uNz,q*.83).b:.5;
+ if(rf&&wn.y>0.){ c*=1.+(s2-.5)*.75+(s1-.5)*.45; c=mix(c,vec3(.115,.115,.050),smoothstep(.56,.72,s2*.7+s3*.3)*.55); }
+ else { float dirt=clamp((s1-.47)*2.3+(s2-.5)*1.5+.10,0.,1.),low=smoothstep(1.15,.02,vLg+(s1-.5)*1.1)*step(-.4,vLg); c=mix(c,c*vec3(.60,.52,.41),dirt*.66*(1.-gz*.5)); c=mix(c,vec3(.150,.118,.080)*(.6+lu),low*.62);
+  float bd=step(.5,lmL)*step(lmL,1.5)+step(3.5,lmL)*step(lmL,4.5)+step(6.5,lmL)*step(lmL,7.5)+step(22.5,lmL)+step(lmL,.5); if(bd>.5&&lu>.16&&covLook.y>.5){ float pe=smoothstep(.565,.60,s2*.50+s3*.34+s1*.16+.05*low); c=mix(c,vec3(.200,.168,.135)*(.55+.9*lmT.r)*(.8+.5*s3),pe*.86); }
+  if(lmL>1.5&&lmL<2.5) c=mix(vec3(lu),c,.80)*(1.+(s2-.5)*.7); }
+ if(gz>.5) c=mix(c,vec3(.24,.21,.16),.10+.22*s2);
+ diffuseColor.rgb=max(c,vec3(0.)); }
+`;
 
 export default async function create(ctx) {
   const T = ctx.THREE; THREE_ = T; const base = ctx.base || './', u = ctx.u || {};
@@ -126,17 +138,17 @@ export default async function create(ctx) {
   const S0 = 512, S = (ctx.quality ?? 2) < 1 ? 256 : 512, N = 24, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true }), buf = new Uint8Array(S * S * 4 * N);
   for (let i = 0; i < N; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.drawImage(img, (i % 4) * S0, Math.floor(i / 4) * S0, S0, S0, 0, 0, S, S); buf.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }
   const arr = new T.DataArrayTexture(buf, S, S, N); arr.format = T.RGBAFormat; arr.colorSpace = T.SRGBColorSpace; arr.wrapS = arr.wrapT = T.RepeatWrapping; arr.minFilter = T.LinearMipmapLinearFilter; arr.magFilter = T.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = 8; arr.needsUpdate = true;
-  const U = { uLmk: { value: arr }, uSnow: u.uSnow || { value: 0 }, uNight: u.uNight || { value: 0 }, uSkyCol: u.uSkyCol || { value: new T.Color('#9fb7d0') }, uTime: u.uTime || { value: 0 } };
+  const U = { uLmk: { value: arr }, uSnow: u.uSnow || { value: 0 }, uNight: u.uNight || { value: 0 }, uSkyCol: u.uSkyCol || { value: new T.Color('#9fb7d0') }, uTime: u.uTime || { value: 0 }, uNz: { value: ctx.noise || null } };
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); mat.defines = { COV_BREAK: 1 };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aL;varying vec3 vLm;varying vec3 vLn;varying vec3 vLw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLm=vec3(uv,aL);vLn=normalize(mat3(modelMatrix)*normal);vLw=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uLmk;uniform float uSnow,uNight;uniform vec3 uSkyCol;varying vec3 vLm;varying vec3 vLn;varying vec3 vLw;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aL,aG;varying vec3 vLm;varying vec3 vLn;varying vec3 vLw;varying float vLg;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLm=vec3(uv,aL);vLn=normalize(mat3(modelMatrix)*normal);vLw=(modelMatrix*vec4(position,1.)).xyz;vLg=position.y-aG;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray;uniform sampler2DArray uLmk;uniform float uSnow,uNight;uniform vec3 uSkyCol;varying vec3 vLm;varying vec3 vLn;varying vec3 vLw;varying float vLg;uniform sampler2D uNz;\n' + GLK)
       .replace('#include <map_fragment>', 'float lmL=floor(vLm.z+.5);vec4 lmT=texture(uLmk,vec3(vLm.xy,lmL));diffuseColor.rgb*=lmT.rgb;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat lmS=uSnow*smoothstep(.3,.62,vLn.y)*(1.-step(21.5,lmL)*step(lmL,22.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),lmS*.94);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + WEAR + 'float lmS=uSnow*smoothstep(.3,.62,vLn.y)*(1.-step(21.5,lmL)*step(lmL,22.5));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.80,.84,.90),lmS*.94);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat lmG=step(11.5,lmL)*step(lmL,19.5)*(1.-step(16.5,lmL)*step(lmL,17.5))*(1.-smoothstep(.05,.16,dot(lmT.rgb,vec3(.33))));if(lmG>0.){vec3 lv=normalize(cameraPosition-vLw);float lf=pow(1.-abs(dot(lv,normalize(vLn))),3.);totalEmissiveRadiance+=lmG*uSkyCol*(.07+.6*lf)*(1.-.8*uNight);float lh=fract(sin(dot(floor(vLw/2.6),vec3(12.9,78.2,37.7)))*43758.5);totalEmissiveRadiance+=lmG*uNight*step(.45,lh)*vec3(1.,.66,.30)*(.35+.5*lh);}');
   };
-  mat.customProgramCacheKey = () => 'lmk1';
+  mat.customProgramCacheKey = () => 'lmk2';
   // ---- signs
   const signs = new Signs(T); for (let k = 0; k < 4; k++) signs.flag('flag' + k, k); { const L = [], seen = new Map(); for (const m of data.models) if (m.sign) (Array.isArray(m.sign) ? m.sign : [m.sign]).forEach((s, i) => L.push([m.id + '#' + i, s, s.asp || 3])); L.sort((a, b) => (a[2] < 1.6 ? 0 : 1) - (b[2] < 1.6 ? 0 : 1)); for (const [id, s, asp] of L) { const k = JSON.stringify([s, asp]), o = seen.get(k); if (o) signs.m.set(id, signs.m.get(o)); else { signs.add(id, s, asp); seen.set(k, id); } } } MODELS._signs?.(signs);
   const stex = signs.tex(), smat = new T.MeshLambertMaterial({ map: stex, side: T.DoubleSide }), fmat = new T.MeshLambertMaterial({ map: stex, side: T.DoubleSide });
@@ -149,16 +161,17 @@ export default async function create(ctx) {
   let q = ctx.quality ?? 2; const idle = ctx.idle || (() => new Promise(r => setTimeout(r, 0))); const live = new Set();
   function height(x, z, y) { const h = ctx.height ? ctx.height(x, z) : null; return h == null || !isFinite(h) ? y : h; }
   async function addTile(tile) {
-    const list = byTile.get(tile.i + '_' + tile.j); if (!list) return; const st = tile.user.lmk = { ms: [], dead: false }; live.add(tile); const K = new Kit(); K.water = []; let t0 = performance.now();
+    const list = byTile.get(tile.i + '_' + tile.j); if (!list) return; const st = tile.user.lmk = { ms: [], dead: false }; live.add(tile); const base0 = [], K = new Kit(); K.water = []; let t0 = performance.now();
     for (const m of list) {
       const fn = MODELS[m.k]; if (!fn) continue; if (m.q > q) continue; const gy = m.fix ? m.y : height(m.x, m.z, m.y ?? 0);
       K.m = [1, 0, 0, 0, 0]; K.st.length = 0; K.push(m.x - tile.cx, gy, m.z - tile.cz, m.f != null ? PI / 2 - m.f : (m.ry || 0));
       const hl = (x, z) => height(m.x + x * K0[0] + z * K0[1], m.z - x * K0[1] + z * K0[0], gy) - gy, K0 = K.m; setH(hl);
-      try { fn(K, m, { L, WHITE, ROOF, GRAN, rnd, q, sid: i => m.id + '#' + (i || 0), h: hl, hw: (x, z, y) => height(x, z, y ?? gy) - gy, cx: tile.cx, cz: tile.cz }); } catch (e) { console.warn('landmark', m.id, e); }
+      const v0 = K.p.length / 3; try { fn(K, m, { L, WHITE, ROOF, GRAN, rnd, q, sid: i => m.id + '#' + (i || 0), h: hl, hw: (x, z, y) => height(x, z, y ?? gy) - gy, cx: tile.cx, cz: tile.cz }); } catch (e) { console.warn('landmark', m.id, e); }
+      for (let v = K.p.length / 3 - v0; v > 0; v--) base0.push(gy);
       if (performance.now() - t0 > 6) { await idle(); if (st.dead) return; t0 = performance.now(); }
     }
     const mk = (p, n, t, idx, ex, mt, sh, order) => { const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new T.Float32BufferAttribute(t, 2)); for (const k in ex) G.setAttribute(k, new T.Float32BufferAttribute(ex[k][0], ex[k][1])); G.setIndex(p.length / 3 > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1)); G.computeBoundingSphere(); const o = new T.Mesh(G, mt); o.castShadow = sh; o.receiveShadow = true; o.matrixAutoUpdate = false; if (order) o.renderOrder = order; tile.group.add(o); st.ms.push(o); return o; };
-    if (K.i.length) mk(K.p, K.n, K.t, K.i, { color: [K.c, 3], aL: [K.l, 1] }, mat, true);
+    if (K.i.length) mk(K.p, K.n, K.t, K.i, { color: [K.c, 3], aL: [K.l, 1], aG: [base0, 1] }, mat, true);
     if (K.signs) { const p = [], n = [], t = [], I = []; for (const s of K.signs) { const r = signs.uv(s.id), b = p.length / 3; s.P.forEach((v, i) => { p.push(...v); n.push(...s.n); t.push(i == 0 || i == 3 ? r[0] : r[2], i < 2 ? r[1] : r[3]); }); I.push(b, b + 1, b + 2, b, b + 2, b + 3); } mk(p, n, t, I, {}, smat, false); }
     if (K.flags) { const p = [], n = [], t = [], W = [], I = []; for (const [x, y, z, s, k] of K.flags) { const r = signs.uv('flag' + k); const M = 8, b = p.length / 3; for (let i = 0; i <= M; i++) for (const e of [0, 1]) { const a = i / M; p.push(x + a * s * 1.8, y - (1 - e) * s, z); n.push(0, .2, 1); t.push(r[0] + (r[2] - r[0]) * a, e ? r[3] : r[1]); W.push(a); if (i < M && !e) I.push(b + i * 2, b + i * 2 + 2, b + i * 2 + 3, b + i * 2, b + i * 2 + 3, b + i * 2 + 1); } } const o = mk(p, n, t, I, { aW: [W, 1] }, fmat, true); }
     if (K.water.length) { const p = [], n = [], t = [], W = [], I = []; for (const w of K.water) { const b = p.length / 3; w.P.forEach((v, i) => { p.push(...v); n.push(...(w.n || [0, 1, 0])); t.push(...w.uv[i]); W.push(w.a[i]); }); for (let i = 1; i < w.P.length - 1; i++) I.push(b, b + i, b + i + 1); } mk(p, n, t, I, { aW: [W, 1] }, wmat, false, 5); }
