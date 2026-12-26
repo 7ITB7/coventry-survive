@@ -57,9 +57,9 @@ export const FISHTALK = {
 /** good water: [name, x, z, radius, what is there more often, text] */
 export const HOLES = [
   ['The Shallows', 690, -640, 46, ['perch', 'bluegill'], 'Kids learn here. So do the fish'],
-  ['Lily Corner', 1610, 700, 60, ['large', 'pickerel'], 'Weeds, shade and big mouths'],
+  ['Lily Corner', 1500, 760, 60, ['large', 'pickerel'], 'Weeds, shade and big mouths'],
   ['The Drop-Off', 560, -330, 60, ['walleye', 'small'], 'The bottom stops being there'],
   ['Party Rock', 640, 330, 58, ['small', 'crappie'], 'There is still music in the rock, people say'],
   ['The Quiet End', 2090, 1030, 60, ['large', 'eel'], 'Nobody talks here. Not even the frogs'],
-  ['Ferry Grave', 1180, 640, 70, ['walleye', 'three', 'carp'], 'Eight people went down here']
+  ['Ferry Grave', 1700, 930, 70, ['walleye', 'three', 'carp'], 'Eight people went down here']
 ];

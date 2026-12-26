@@ -4,7 +4,7 @@
 //   messages: hello, welcome, no, load, ready, go [seconds, round], s (where I am, many times a second), h (you are hit), x (explosion), f (fire), t (something thrown), r (rocket),
 //   b (things that broke), die, c (a crate was taken), again, bye
 import connect, { NETV, newCode, cleanCode, awake } from './net.js';
-import { ITEMS, WEAPONS } from './data.js';
+import { ITEMS, WEAPONS, many } from './data.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, R = Math.random, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), nameOk = s => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 12);
 export const GOAL = 10, ARENAS = [{ id: 'main', n: 'Main Street', x: 2720, z: 915 }, { id: 'brenda', n: 'Brenda Lane', x: 3082, z: -880 }, { id: 'lake', n: 'The lake', x: 2300, z: 1075 }, { id: 'farm', n: 'The farms', x: 2670, z: 230 }, { id: 'mill', n: 'Mill Brook Park', x: 2845, z: 1085 }];
@@ -166,7 +166,7 @@ export default function createVersus(L) {
   // ------------------------------------------------------------------ crates with something better in them
   function crates(dt) { for (const c of m.crates) { if (c.t > 0) { if ((c.t -= dt) <= 0) c.t = 0; else continue; } if (!c.o && !g.inside && ctx.exact(c.x, c.z) && live()) { const y = T.floor(c.x, c.z); c.o = [g.props.crates?.({ x: c.x, z: c.z, a: c.i }) || g.props.itemDrop('bag', { x: c.x, z: c.z }), g.props.beacon({ x: c.x, y, z: c.z, color: '#f2b81f', h: 26, r: .5 })]; } } }
   function empty(c) { c.t = 50; for (const o of c.o || []) o.dispose(); c.o = null; }
-  function open(c) { empty(c); m.link.send('c', c.i); const L0 = []; for (const [k, n] of c.c) { if (k === 'vest') { G().vest = 100; L0.push('a vest, already on'); } else if (k[0] === '!') { const id = k.slice(1); if (!G().wp.some(w => w.id === id)) { G().wp.push({ id, dur: 0 }); G().mag[id] = WEAPONS[id].mag; L0.push(WEAPONS[id].n); g.equip(id); } } else { G().bag[k] = (G().bag[k] || 0) + n; L0.push(`${n} ${ITEMS[k].n.toLowerCase()}`); } } g.snd.play('pickup_weapon'); g.hud.found(L0, false, 'You got '); g.hud.refresh(); }
+  function open(c) { empty(c); m.link.send('c', c.i); const L0 = []; for (const [k, n] of c.c) { if (k === 'vest') { G().vest = 100; L0.push('a vest, already on'); } else if (k[0] === '!') { const id = k.slice(1); if (!G().wp.some(w => w.id === id)) { G().wp.push({ id, dur: 0 }); G().mag[id] = WEAPONS[id].mag; L0.push(WEAPONS[id].n); g.equip(id); } } else { G().bag[k] = (G().bag[k] || 0) + n; L0.push(many(k, n)); } } g.snd.play('pickup_weapon'); g.hud.found(L0, false, 'You got '); g.hud.refresh(); }
   function actions() { if (!live() || g.dead) return []; for (const c of m.crates) if (c.o) { const v = hyp(c.x - S.x, c.z - S.z) > 9, b = c.o[1]; if (b?.group) b.group.visible = v; else if (b?.m) b.m.visible = v; } const c = m.crates.find(c => c.o && hyp(c.x - S.x, c.z - S.z) < 2.8); return c && !L.riding() ? [{ t: 'Open the crate', f: () => open(c), main: 1 }] : []; }
 
   // ------------------------------------------------------------------ every frame, even while a menu is open

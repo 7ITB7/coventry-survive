@@ -1,4 +1,7 @@
 // Survive mode: items, weapons, loot, recipes, build list and the story steps. Plain data, no engine code.
+/** "3 fire bottles", "2 jars of honey", "4 wood" */
+const MASS = new Set(['jerky', 'squash', 'meat', 'steak', 'peanut', 'cereal', 'syrup', 'jam', 'corn', 'stew', 'dogfood', 'soup', 'grilled', 'water', 'coffee', 'juice', 'whiskey', 'tape', 'wood', 'scrap', 'cloth', 'rope', 'powder', 'leather']);
+export const many = (k, n) => { const s = ITEMS[k].n.toLowerCase(); return `${n} ${n === 1 || MASS.has(k) || /s$/.test(s) && !/ of /.test(s) ? s : / of /.test(s) ? s.replace(' of', 's of') : s + (/ch$/.test(s) ? 'es' : 's')}`; };
 export const ITEMS = {
   beans: { n: 'Canned beans', k: 'food', w: 1, food: 34 }, soup: { n: 'Canned soup', k: 'food', w: 1, food: 26, water: 10 }, bar: { n: 'Granola bar', k: 'food', w: .3, food: 14 }, jerky: { n: 'Jerky', k: 'food', w: .3, food: 18, water: -4 }, apple: { n: 'Apple', k: 'food', w: .3, food: 10, water: 8 }, squash: { n: 'Garden squash', k: 'food', w: .8, food: 24, water: 6 },
   meat: { n: 'Raw meat', k: 'food', w: .7, food: 9, water: -3 }, steak: { n: 'Cooked meat', k: 'food', w: .6, food: 48 },

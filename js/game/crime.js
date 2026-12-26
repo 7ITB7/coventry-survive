@@ -3,7 +3,7 @@
 // G.crime = { heat: 0 to 5, dead: { key: day }, again: { key: how often }, rev: [{ n, at, c, f }], bury: [[name, day, yours]], loot: { fort: day }, sore: { giver: day } }
 //   keys: n:dottie a neighbor, q:dutch somebody with a star, b:lake who runs a clan, t:lake its trader, g:lake2 a guard post, c:lake1 a resident
 // Rae and the dogs only go down. Nobody can be hurt on the school grounds.
-import { ITEMS, WEAPONS } from './data.js';
+import { ITEMS, WEAPONS, many } from './data.js';
 import { FACTIONS } from './people_data.js';
 import { HOOD } from './story.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, hyp = Math.hypot, R = Math.random, pick = a => a[R() * a.length | 0], dist = (a, b) => hyp(a.x - b.x, a.z - b.z), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), cap = s => s[0].toUpperCase() + s.slice(1);
@@ -112,7 +112,7 @@ export default function createCrime(L) {
   /** the hands come down again */
   function slip(p) { p.hands = 0; if (!alive(p)) return; if (p.wit) { p.st = 'flee'; p.mad = 40; p.see = 40; return; } p.pure ??= 0; if (clock - p.held < 5.4) { p.st = 'flee'; p.mad = 10; p.see = 10; p.free = clock + 12; return; } bolt(p, .35); }
   function rob(p) {
-    p.hands = 0; p.robbed = 1; p.free = clock + 12; calmT = 0; const got = [], put = (k, n) => { const m = g.add(k, n); if (m) got.push(`${m > 1 ? m + ' ' : ''}${ITEMS[k].n.toLowerCase()}`); }, n = p.role === 'trader' ? 5 : p.qg || p.nb ? 3 : 2 + (R() * 2 | 0), B = [...POCKET]; for (let i = 0; i < n && B.length; i++) put(...B.splice(R() * B.length | 0, 1)[0]);
+    p.hands = 0; p.robbed = 1; p.free = clock + 12; calmT = 0; const got = [], put = (k, n) => { const m = g.add(k, n); if (m) got.push(m > 1 ? many(k, m) : ITEMS[k].n.toLowerCase()); }, n = p.role === 'trader' ? 5 : p.qg || p.nb ? 3 : 2 + (R() * 2 | 0), B = [...POCKET]; for (let i = 0; i < n && B.length; i++) put(...B.splice(R() * B.length | 0, 1)[0]);
     if (p.wp && R() < .5 && !G().wp.some(w => w.id === p.wp)) { got.push(g.addWeapon(p.wp).toLowerCase()); p.wp = null; L.P.hold(p.id, null); } g.snd.play('pickup'); g.hud.found(got, false, 'You took ');
     if (p.nb) { const h = G().hood[p.nb]; F().like(p.nb, -34); if (h) h.robbed = G().day; for (const [o] of F().nbs()) if (o !== p.nb) F().like(o, -5); } if (p.qg) C().sore[p.qg] = G().day + 1; if (p.fac && !FACTIONS[p.fac].peace) addRep(p.fac, p.role === 'trader' ? -30 : -15); crime(p, .4); bolt(p, .45); g.hud.refresh(); g.save();
   }
@@ -150,7 +150,7 @@ export default function createCrime(L) {
 
   // ------------------------------------------------------------------ a fort with nobody left in it
   function emptyFort() { const f = L.inFort(S.x, S.z); if (!f || f.id === 'home' || !f.f || f.f.hid || f.f.peace || !f.men || men.some(p => p.fort === f.id && p.st !== 'dead' && /guard|boss/.test(p.role))) return null; const [l, w] = f.f.r, [x, z] = L.ring(f.f).M(l - 11, w - 4); return hyp(x - S.x, z - S.z) < 3.6 ? f : null; }
-  function strip(f) { const c = C(), F0 = f.f, got = [], put = (k, n) => { const m = g.add(k, n); if (m) got.push(`${m} ${ITEMS[k].n.toLowerCase()}`); }; c.loot[f.id] = G().day; const gun = F0.guns.find(k => !G().wp.some(w => w.id === k)); if (gun) got.push(g.addWeapon(gun).toLowerCase()); for (const [k, n] of [['ammo30', 18], ['ammo9', 30], ['shells', 12], ['kit', 1], ['molotov', 2], ['gas', 1]]) put(k, n); g.snd.play('pickup'); g.hud.found(got.slice(0, 6), got.length < 4, 'You cleaned them out: '); if (G().war?.str[f.id] != null) G().war.str[f.id] = Math.max(4, G().war.str[f.id] - 20); g.hud.refresh(); g.save(true); }
+  function strip(f) { const c = C(), F0 = f.f, got = [], put = (k, n) => { const m = g.add(k, n); if (m) got.push(many(k, m)); }; c.loot[f.id] = G().day; const gun = F0.guns.find(k => !G().wp.some(w => w.id === k)); if (gun) got.push(g.addWeapon(gun).toLowerCase()); for (const [k, n] of [['ammo30', 18], ['ammo9', 30], ['shells', 12], ['kit', 1], ['molotov', 2], ['gas', 1]]) put(k, n); g.snd.play('pickup'); g.hud.found(got.slice(0, 6), got.length < 4, 'You cleaned them out: '); if (G().war?.str[f.id] != null) G().war.str[f.id] = Math.max(4, G().war.str[f.id] - 20); g.hud.refresh(); g.save(true); }
 
   function actions() {
     if (!out() || L.riding()) return []; const A = []; let b = null, bd = 2.7; for (const p of men) if (p.hands > 0 && p.st !== 'dead') { const d = dist(p, S); if (d < bd) { bd = d; b = p; } } if (b) { if (!b.robbed) A.push({ t: 'Take what they have', f: () => rob(b), main: 1 }); A.push({ t: b.wit ? 'Tell them to keep quiet' : 'Let them go', f: () => letGo(b) }); return A; }
