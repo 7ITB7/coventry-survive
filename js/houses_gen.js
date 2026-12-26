@@ -8,7 +8,7 @@ const SZ={clap:[3.2,1.6],clapold:[3.2,1.6],shake:[2.032,2.032],brick:[2.032,2.03
 const MEAN={clap:.892,clapold:.85,shake:.731,brick:[.529,.387,.332],stone:[.472,.453,.419],concrete:[.626,.621,.596],stucco:.881,barn:.708,batten:.88,ribmetal:.87,asphalt:.524,tab3:.516,seam:.793,flatroof:[.61,.605,.594],deck:[.649,.636,.612],trim:.931,granite:[.613,.606,.592],wrib:.708,store:.868,barndoor:.821,shutter:.888}
 export const SU=LAYERS.map(n=>SZ[n]?1/SZ[n][0]:1),SV=LAYERS.map(n=>SZ[n]?1/SZ[n][1]:1)
 export const TSCALE=2.4           // tint byte 255 = 2.4 x the texture value (sRGB)
-export const F_NOSNOW=1,F_GRIME=2,F_ROOF=4,F_LAMP=8,F_WARMOFF=16,F_BROKEN=32 // the last one is set by the game when a pane is shot out
+export const F_NOSNOW=1,F_GRIME=2,F_ROOF=4,F_LAMP=8,F_WARMOFF=16,F_SHOP=64,F_BROKEN=32 // the last one is set by the game when a pane is shot out
 const hex=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255]
 /** tint bytes so that layer `n` averages to colour h */
 export function tint(n,h,k=1){const c=typeof h=='string'?hex(h):h,m=MEAN[n]??.925,o=[0,0,0];for(let i=0;i<3;i++)o[i]=Math.max(0,Math.min(255,Math.round(c[i]*k/(m[i]??m)/TSCALE*255)));return o}
@@ -74,13 +74,13 @@ export class Gen{
   this.lod=lod;this.b=b;this.env=env;this.o=o||null
   this.P=b._P?b._P.map(p=>({...p})):(fac?this.facParts(b,fac):b.p).map(mkPart);this.r=rnd((b.sty|0)*7919+13)
   this.po=(b.po||[]).map(p=>({...p,ca:Math.cos(p.a||0),sa:Math.sin(p.a||0)}))
-  this.spec();this.S.fac=fac;if(!b._P){this.sift();b._P=this.P.map(p=>({...p}))}this.prep();this.levels();this.front();if(fac)this.facPlace()
+  this.spec();this.S.fac=fac;this.mood&&this.mood(lod);if(!b._P){this.sift();b._P=this.P.map(p=>({...p}))}this.prep();this.levels();this.front();if(fac)this.facPlace()
   for(let i=0;i<this.P.length;i++)this.part(this.P[i],i)
   for(const c of b.ch||[])this.chimney(c)
   for(const t of b.tw||[])this.tower(t)
   for(const d of b.dr||[])this.dormer(d)
   if(lod<2){for(const p of this.po)this.porch(p);for(const s of b.sp||[])this.solar(s)}
-  if(lod<1)this.extras()
+  if(lod<1){this.extras();this.yard&&this.yard()}
   return true}
  solid(x,z,skip,m=.12,op=true){let h=-Infinity;for(const q of this.P)if(q!==skip&&!q.pent&&(op||!q.op)){const v=roofAt(q,x,z,m);if(v>h&&!(q.base&&q.base>this.b.y1+2.2))h=v}return h}
  /** does body o hide the wall at u? Flush walls: exactly one of the two is kept (lower index wins ties). Returns an elevation */
@@ -189,7 +189,8 @@ export class Gen{
  /** frame quad: rectangle on a wall frame at outward offset w. F={x,z,tx,tz,nx,nz} */
  fq(F,u0,v0,u1,v1,w,l,c,ao=1,fl=0,lift=0,seed=0,unit=false,flip=false){const x0=F.x+F.tx*u0+F.nx*w,z0=F.z+F.tz*u0+F.nz*w,x1=F.x+F.tx*u1+F.nx*w,z1=F.z+F.tz*u1+F.nz*w
   const su=SU[l],sv=SV[l],y0=v0-this.b.y,y1=v1-this.b.y;let uv=unit?[0,0,1,0,1,1,0,1]:[u0*su,y0*sv,u1*su,y0*sv,u1*su,y1*sv,u0*su,y1*sv];if(flip)uv=[1,0,0,0,0,1,1,1]
-  this.q4(l,c,[F.nx,0,F.nz],[x0,v0,z0,x1,v0,z1,x1,v1,z1,x0,v1,z0],uv,ao,fl,lift,seed)}
+  this.q4(l,c,[F.nx,0,F.nz],[x0,v0,z0,x1,v0,z1,x1,v1,z1,x0,v1,z0],uv,ao,fl,lift,seed)
+  if(unit&&this.lod<1&&l>=L.w66&&l<=L.storm){const B=this.B,ff=F.ff??v0-.75,sh=F.sh||2.7,y=v0<ff-.35?v0-1.2:ff+Math.floor((v0-ff+.35)/sh)*sh;for(let i=B.nv-4;i<B.nv;i++)B.ext[i*4+3]=clamp(Math.round((B.pos[i*3+1]-y)*16)+1,1,255)}} // glass knows how high above the floor it is
  /** box on a frame. faces: string of f(ront) l r t b k(back) */
  bx(F,u0,v0,w0,u1,v1,w1,l,c,faces='flrtb',ao=1,fl=0){const P=(u,v,w)=>[F.x+F.tx*u+F.nx*w,v,F.z+F.tz*u+F.nz*w],su=SU[l],sv=SV[l],B=this.b.y
   const Q=(n,a,b,c2,d,uv,k)=>this.q4(l,c,n,[...a,...b,...c2,...d],uv,typeof k=='number'?k:k,fl)
@@ -346,7 +347,7 @@ export class Gen{
   for(let i=0;i<n;i++)for(const w of[0,-wd]){const u=F.len*i/(n-1),p=this.fpt(F,u,w),g=this.env.ground(p[0],p[1]),s=q.l>9?.16:.07;this.bx(F,u-s,g-.2,w-s,u+s,(q.t=='flat'?q.r-.4:q.e+.1),w+s,L.trim,S.tc,'flrk',[.75,1])}}
 
  // ------------------------------------------------------------ walls
- wall(q,F,Fs){const S=this.S,b=this.b,lod=this.lod,len=F.len,c=b.c;if(len<.3)return
+ wall(q,F,Fs){const S=this.S,b=this.b,lod=this.lod,len=F.len,c=b.c,nv0=this.B.nv;F.ff=q.ff;F.sh=q.sh;if(len<.3)return
   const gm=F.g(len/2),g0=F.g(.1),g1=F.g(len-.1),gmax=Math.max(gm,g0,g1),gmin=Math.min(gm,g0,g1)
   F.role=F.dot>.72?'front':F.dot<-.72?'back':'side'
   if(F.k===S.fk&&q===S.fq||F.role=='front'&&!S.anchor){const p=this.fpt(F,len/2,0);S.anchor=[p[0],p[1],F.nx,F.nz,len,q.ff+(S.st&&FAC[S.st]&&(S.st=='bays'||S.st=='mbays')?1.5:0),F.k>1?Math.max(q.eave,q.ff+3.6):F.top(len/2),this.env.ground(...this.fpt(F,len/2,5))]}
@@ -391,7 +392,7 @@ export class Gen{
    else if(lod<1){const ma=Math.max(ya0,ta-.55),mb=Math.max(yb0,tb-.55),na=Math.min(ya0+.5,ma),nb=Math.min(yb0+.5,mb);strip(ml,mc,ua,ub,[ya0,na,ma,ta],[yb0,nb,mb,tb],[.88*ka,ka,ka,ea*ka],[.88*kb,kb,kb,ea*kb],0,F_GRIME)}
    else strip(ml,mc,ua,ub,[ya0,ta],[yb0,tb],[1,.9],[1,.9],0,F_GRIME)}
   if(lod<1)this.trimWall(q,F,cov)
-  if(lod<2){this.openings(q,F,Fs)}
+  if(lod<2){this.openings(q,F,Fs);if(lod<1&&this.dress)this.dress(q,F);if(this.climb)this.climb(q,F,nv0)}
   else this.farOpenings(q,F)}
  trimWall(q,F,cov){const S=this.S,len=F.len,c=this.b.c,t=L.trim;if(S.wall=='brick'||S.wall=='stone'||c=='industrial'||c=='school'||S.wall=='stucco'||S.wall=='ribmetal')return
   const cb=S.wall=='batten'||S.wall=='shake'&&S.k1<.5||c=='shed'?.09:.115,sill=F.sill
@@ -424,11 +425,12 @@ export class Gen{
   if(lod>0){if(!opt.bare)this.fq(F,u-w/2-.1,v0-.07,u+w/2+.1,v0+h+.12,.02,L.trim,tc,.95,F_NOSNOW,2)
    this.fq(F,u-w/2,v0,u+w/2,v0+h,.03,lay,c,1,F_NOSNOW,4,sd,true)
    if(sh)for(const s of[-1,1])this.fq(F,u+s*(w/2+.1+sw/2)-sw/2,v0-.03,u+s*(w/2+.1+sw/2)+sw/2,v0+h+.05,.02,L.shutter,S.sc,1,F_NOSNOW,3,0,true);return true}
-  this.fq(F,u-w/2,v0,u+w/2,v0+h,.010,lay,c,[1,1,.78,.78],F_NOSNOW,1,sd,true)
+  this.fq(F,u-w/2,v0,u+w/2,v0+h,.010,lay,c,[1,1,.78,.78],F_NOSNOW|(this.whole&&!this.whole(v0)?F_BROKEN:0),1,sd,true)
   if(!opt.bare){const t=L.trim,a=.09,d=.034;this.bx(F,u-w/2-a,v0-.01,0,u-w/2,v0+h,d,t,tc,'flr');this.bx(F,u+w/2,v0-.01,0,u+w/2+a,v0+h,d,t,tc,'flr')
    this.bx(F,u-w/2-a-.012,v0+h,0,u+w/2+a+.012,v0+h+.115,d+.012,t,tc,'flrtb',.92);if(S.old||opt.cap)this.bx(F,u-w/2-a-.04,v0+h+.115,0,u+w/2+a+.04,v0+h+.145,.075,t,tc,'flrtb')
    this.bx(F,u-w/2-a-.02,v0-.055,0,u+w/2+a+.02,v0,.072,br?L.granite:t,br?tint('granite','#a9a59b'):tc,'flrtb')}
-  if(sh)for(const s of[-1,1]){const x=u+s*(w/2+.1+sw/2);this.bx(F,x-sw/2,v0-.04,0,x+sw/2,v0+h+.06,.03,L.trim,S.sc.map(v=>v*.95),'lrtb',.9);this.fq(F,x-sw/2,v0-.04,x+sw/2,v0+h+.06,.031,L.shutter,S.sc,1,F_NOSNOW,1,0,true)}
+  if(sh)for(const s of[-1,1]){const x=u+s*(w/2+.1+sw/2);if(this.shutX&&this.shutX(F,x,v0-.04,sw,h+.10))continue;this.bx(F,x-sw/2,v0-.04,0,x+sw/2,v0+h+.06,.03,L.trim,S.sc.map(v=>v*.95),'lrtb',.9);this.fq(F,x-sw/2,v0-.04,x+sw/2,v0+h+.06,.031,L.shutter,S.sc,1,F_NOSNOW,1,0,true)}
+  if(this.winX)this.winX(F,u,v0,w,h)
   return true}
  pku(q,F){const b=F.k==2?q.w/2-q.ins[0]:q.w/2-q.ins[1];return q.t=='gable'?(F.k==2?b-q.ro*q.w:b+q.ro*q.w):b}
  vent(F,u,v,w,h){const S=this.S;if(!this.fits(F,u-w/2-.05,v-.05,u+w/2+.05,v+h+.05))return;const c=S.lum<.45&&S.k2<.5?S.wc:S.tc;if(this.lod<1)this.bx(F,u-w/2-.06,v-.06,0,u+w/2+.06,v+h+.06,.025,L.trim,c,'flrtb');this.fq(F,u-w/2,v,u+w/2,v+h,.03,L.shutter,c,.8,F_NOSNOW,2,0,true)}
@@ -589,7 +591,7 @@ export class Gen{
    if(F.role=='back'&&this.door(F,len*.3,q.ff,{l:L.door6,c:tint('door6','#8a8a84'),style:'plain'})&&len>9)this.gdoor(F,len*.7,q.ff,2.6,2.4,L.gar3,S.gc)
    const m=Math.max(1,Math.round(len/3.4));for(let f=0;f<q.nf;f++)for(let i=0;i<m;i++)if(c=='civic'||f>0||this.r()<.45)this.std(F,len*(i+.5)/m,this.fl(q,f),Math.min(2.2,sh-.4),{shut:c=='civic'&&S.wall!='brick'})}
   this.attic(q,F)}
- storeFront(F,u,fy,w,h){const S=this.S,c=tint('store',S.k0<.5?'#3a3c3e':'#8d8f90');if(!this.fits(F,u-w/2-.05,fy,u+w/2+.05,fy+h+.1,null))return false;this.occ(F,u-w/2-.1,fy-.1,u+w/2+.1,fy+h+.15);if(this.lod<1)this.bx(F,u-w/2-.07,fy-.03,0,u+w/2+.07,fy+h+.07,.03,L.trim,c,'flrtb');this.fq(F,u-w/2,fy,u+w/2,fy+h,.034,L.store,c,[1,1,.8,.8],F_NOSNOW,2,(this.seed()&240)|(S.k3<.5?7:15),true);return true}
+ storeFront(F,u,fy,w,h){const S=this.S,c=tint('store',S.k0<.5?'#3a3c3e':'#8d8f90');if(!this.fits(F,u-w/2-.05,fy,u+w/2+.05,fy+h+.1,null))return false;this.occ(F,u-w/2-.1,fy-.1,u+w/2+.1,fy+h+.15);if(this.lod<1)this.bx(F,u-w/2-.07,fy-.03,0,u+w/2+.07,fy+h+.07,.03,L.trim,c,'flrtb');this.fq(F,u-w/2,fy,u+w/2,fy+h,.034,L.store,c,[1,1,.8,.8],F_NOSNOW|F_SHOP,2,(this.seed()&192)|(S.k3<.5?3:11)|((S.k4*4|0)&3)<<4,true);if(this.lod<1&&this.shut)this.shut(F,u-w/2,fy+.1,u+w/2,fy+h);return true}
  canopyOver(F,u,y,w,d){const S=this.S;this.bx(F,u-w/2,y,0,u+w/2,y+.28,d,L.trim,S.tc,'flrtb',[.75,1])}
  churchWall(q,F){const S=this.S,len=F.len,h0=Math.min(2.7,q.eave-q.ff-1.3);if(F.role=='front'&&!S.frontDone){S.frontDone=true;this.door(F,len/2,q.ff,{w:1.7,style:'pediment'})}
   const n=Math.max(1,Math.round(len/3.3));for(let i=0;i<n;i++){const u=len*(i+.5)/n,h=F.k>1?Math.min(3.4,F.top(u)-q.ff-1.5):h0;if(h>.8)this.win(F,u,q.ff+.9,'w1212',1.05,h,{shut:false,cap:true})}this.attic(q,F)}
@@ -741,7 +743,9 @@ Object.assign(Gen.prototype,{
   S.ft=[];for(const f of fc.ft){const x=this.b.x+f.x,z=this.b.z+f.z,nx=Math.cos(f.a),nz=Math.sin(f.a);let b=null;for(const[q,F]of W){if(F.nx*nx+F.nz*nz<.93)continue;const u=(x-F.x)*F.tx+(z-F.z)*F.tz,w=Math.abs((x-F.x)*F.nx+(z-F.z)*F.nz);if(w>(f.tol||2.2)||u<.2||u>F.len-.2)continue;const c=this.covAt(q,F,u)>S.ff+1.4?6:0,d=w+c;if(!b||d<b[0])b=[d,q,F.ei??F.k,u]}if(b)S.ft.push({f,q:b[1],k:b[2],u:b[3]})}},
  polyEdges(q){const P=q.pts,n=P.length/2;let A=0;for(let i=0,j=n-1;i<n;j=i++)A+=P[j*2]*P[i*2+1]-P[i*2]*P[j*2+1];const o=[];for(let i=0;i<n;i++)o.push(A>0?i:n-1-i);const pt=i=>[P[o[(i+n)%n]*2],P[o[(i+n)%n]*2+1]],R=[];for(let i=0;i<n;i++){const a=pt(i),b=pt(i+1),dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.05)continue;const nx=dz/len,nz=-dx/len;R.push({x:b[0],z:b[1],nx,nz,tx:nz,tz:-nx,len,k:9,ei:100+i,q})}return R},
  hole(F,u0,v0,u1,v1,full){F.occ.push([u0-.12,u1+.12,v0-.1,v1+.1]);if(full)(F.gap=F.gap||[]).push([u0-.12,u1+.12,v0,v1])},
- pane(F,u0,v0,u1,v1,lay,c){const l=this.lod;this.fq(F,u0,v0,u1,v1,l?.03:.012,L[lay],typeof c=='string'?tint(lay,c):c,l?1:[1,1,.8,.8],F_NOSNOW,l?4:1,this.fseed(),true)},
+ /** what is behind store glass: 4 bits picture (mostly none, some shades and blinds), 2 bits kind of store, 2 bits chance */
+ shopSeed(){const S=this.S,r=this.fseed(),k=S.st&&S.st.shop?(S.k4*4|0)&3:2;return(r<168?3:r<200?11:r<222?7:r<238?15:14)|k<<4|(r&3)<<6},
+ pane(F,u0,v0,u1,v1,lay,c){const l=this.lod;this.fq(F,u0,v0,u1,v1,l?.03:.012,L[lay],typeof c=='string'?tint(lay,c):c,l?1:[1,1,.8,.8],F_NOSNOW|(l<1&&this.whole&&(u1-u0)*(v1-v0)>.3&&!this.whole(v0)?F_BROKEN:0)|F_SHOP,l?4:1,this.shopSeed(),true)},
  frame(F,u0,v0,u1,v1,c,a=.07){const t=L.trim,k=tint('trim',c);if(this.lod>0){if(this.lod<2)this.fq(F,u0-a,v0-a*.5,u1+a,v1+a,.02,t,k,.95,F_NOSNOW,2);return}this.bx(F,u0-a,v0,0,u0,v1,.05,t,k,'flr');this.bx(F,u1,v0,0,u1+a,v1,.05,t,k,'flr');this.bx(F,u0-a,v1,0,u1+a,v1+a,.055,t,k,'flrtb',.95)},
  leaf(F,u0,v0,u1,v1,c,ty,m){const l=this.lod,w=u1-u0,z=l?.03:.014,lf=l?4:1;if(ty=='glass'){this.pane(F,u0,v0,u1,v1,'wpic',c);if(l<1){this.bx(F,u0+.03,v0,.0,u1-.03,v0+.22,.035,L.trim,tint('trim',c),'ft',.9);this.bx(F,u0+.08,v0+1.0,.03,u1-.08,v0+1.05,.09,L.trim,tint('trim','#c4c7c8'),'ftb')}return}
   this.fq(F,u0+.015,v0,u1-.015,v1,z,L.trim,tint('trim',c),[1,1,.88,.88],F_NOSNOW,lf);if(l>1)return;const x=m?u0+w*.18:u1-w*.18-.17;if(ty!='solid'){if(l<1)this.bx(F,x-.03,v0+1.12,0,x+.2,v0+1.78,.022,L.trim,tint('trim','#4c5052'),'flrtb');this.fq(F,x,v0+1.15,x+.17,v0+1.75,z+.012,L.wpic,tint('wpic','#4c5052'),1,F_NOSNOW,lf+1,this.fseed(),true)}
@@ -778,7 +782,7 @@ Object.assign(Gen.prototype,{
    for(const[a,c]of this.freeRuns(F,q.ff+.3,q.ff+hh)){const L0=c-a;if(L0<2.2)continue;const n=Math.max(1,Math.round((L0-.6)/(sp.bay||3.3))),bay=(L0-.5)/n,pw=.42,every=Math.max(2,Math.round((sp.door||11)/bay)),off=n>2?(S.k1*Math.min(n,every))|0:0;let k=0
     for(let i=0;i<n;i++){const u=a+.25+(i+.5)*bay,w=bay-pw,dr=isF&&(n==1||i%every==off);if(dr){FT.glz.call(this,F,u,q,{w,h:hh,n:Math.max(2,Math.round(w/.98)),d:w>2.6||w<2.1?1:1,fr,at:w>2.6?Math.round(w/.98)-2:0,mat:1.5});k++}
      else{const v=sp.knee??.5;this.hole(F,u-w/2,q.ff+v,u+w/2,q.ff+hh,false);this.frame(F,u-w/2,q.ff+v,u+w/2,q.ff+hh,fr);const m=Math.max(1,Math.round(w/1.5));if(l>1)this.pane(F,u-w/2,q.ff+v,u+w/2,q.ff+hh,m>1?'wslide':'wpic',fr);else for(let j=0;j<m;j++)this.pane(F,u-w/2+w*j/m,q.ff+v,u-w/2+w*(j+1)/m,q.ff+hh,'wpic',fr)
-      if(l<1){this.bx(F,u-w/2-.08,q.ff+v-.09,0,u+w/2+.08,q.ff+v,.09,br?L.granite:L.trim,br?tint('granite','#a9a59b'):S.tc,'flrtb')}if(sp.kneec)this.fbox(F,a+.25+i*bay,q.ff-.1,a+.25+(i+1)*bay,q.ff+v-.09,.035,'brick',sp.kneec)}
+      if(l<1){this.bx(F,u-w/2-.08,q.ff+v-.09,0,u+w/2+.08,q.ff+v,.09,br?L.granite:L.trim,br?tint('granite','#a9a59b'):S.tc,'flrtb')}if(sp.kneec)this.fbox(F,a+.25+i*bay,q.ff-.1,a+.25+(i+1)*bay,q.ff+v-.09,.035,'brick',sp.kneec);if(l<1&&this.shut)this.shut(F,u-w/2,q.ff+v,u+w/2,q.ff+hh)}
      if(l<1&&i&&!br)this.bx(F,u-bay/2-pw/2+.03,q.ff,0,u-bay/2+pw/2-.03,q.ff+hh+.1,.05,L.trim,S.tc,'flr',[.9,1])}
     did+=L0
     const y0=q.ff+hh+.12,y1=Math.min(y0+(sp.sb||.82),eave-.12);if(y1-y0>.35){this.fbox(F,a+.05,y0,c-.05,y1,.11,'trim',sp.sbc||'#d9d3c4');if(l<1){this.bx(F,a,y1,0,c,y1+.09,.2,L.trim,S.tc,'flrtb');this.bx(F,a,y0-.05,0,c,y0+.03,.14,L.trim,S.tc,'flrtb')}}
