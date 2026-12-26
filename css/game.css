@@ -2,7 +2,7 @@
 #ui{--sd:rgba(22,25,26,.84);--sl:#f4f3ee;--red:#c8372d}
 .sv{position:absolute;inset:0;pointer-events:none;color:var(--sl)}
 .sv>*{position:absolute}
-.survive.maps .sv{visibility:hidden;opacity:0}.survive.maps .sv *{pointer-events:none!important}.survive.maps .toast{top:auto;bottom:calc(var(--b) + 150px)}
+.survive.maps .sv{visibility:hidden;opacity:0}.survive .panel{z-index:20}@media (max-width:599px){.survive .spdo{left:194px;right:auto;top:calc(var(--t) + 42px);transform:none;max-width:104px;white-space:normal;text-align:left;font-size:12px;line-height:1.3}}.survive.maps .sv *{pointer-events:none!important}.survive.maps .toast{top:auto;bottom:calc(var(--b) + 150px)}
 .survive .tools .tool[data-a=search],.survive .modes,.survive .run,.survive .turn,.survive .place,.survive .hint,.survive .trip{display:none!important}
 #ui.survive .tools{top:var(--t)}
 .survive .head .blade{min-height:34px;padding:5px 12px 3px}.survive .head .blade b{font-size:16px}.survive .head .shields{display:none}.survive .head .next{display:none}
