@@ -20,7 +20,7 @@ export default function create(app) {
   const store = readStore(); if (store.hash === nav.hash && store.seen) nav.load(store.seen);
 
   const state = { mode: 'drive', x: 0, y: 0, z: 0, heading: 0, pitch: 0, speed: 0, seg: -1, street: '', ref: '', cross: null, choices: null, going: false, plan: null, eta: 0, surface: 0, altitude: 0, onRoad: false, moving: false };
-  const look = { yaw: 0, pitch: 0, ty: 0, tp: 0, held: 0, zoom: 1, tz: 1, gaze: null }; // offsets from the direction of travel
+  const look = { yaw: 0, pitch: 0, ty: 0, tp: 0, held: 0, zoom: 1, tz: 1, gaze: null, sx: 1, sy: 1 }; // offsets from the direction of travel
   const inp = { jx: 0, jy: 0, up: 0, run: false, keys: new Set(), hold: false };
   let target = clamp(store.mph || 30, 4, 60) * MPH, blend = null, tick = 0, saveT = 0, fov = 0, lastSaved = 0;
 
@@ -273,10 +273,10 @@ export default function create(app) {
       if (hook.zoom) { let last; for (last of drag.p.keys()); if (last !== e.pointerId) return; } // in the game two thumbs are two thumbs, not a pinch: the newest one looks around
       else if (drag.n === 2) { const [a, b] = [...drag.p.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (drag.pinch) { const r = d / drag.pinch; if (state.mode === 'fly') Y.talt = clamp(Y.talt / r, 3, 700); else look.tz = clamp(look.tz * r, 1, 3.5); } drag.pinch = d; return; }
       if (drag.n > 2 && !hook.zoom) return; const k = 1.25 * (cam.fov * D2R) / (el.clientHeight || innerHeight); // the scene follows the finger
-      look.ty -= dx * k; look.tp += dy * k; if (state.mode === 'drive') { look.ty = clamp(look.ty, -2.9, 2.9); look.tp = clamp(look.tp, -1.1, 1.1); } look.held = 2.2;
+      look.ty -= dx * k * look.sx; look.tp += dy * k * look.sy; if (state.mode === 'drive') { look.ty = clamp(look.ty, -2.9, 2.9); look.tp = clamp(look.tp, -1.1, 1.1); } look.held = 2.2;
     });
     const up = e => { const q = drag.p.get(e.pointerId); if (!q) return; drag.p.delete(e.pointerId); drag.n = drag.p.size; drag.pinch = 0; const dx = q.x - q.x0, dy = q.y - q.y0, dt = performance.now() - q.t;
-      if (state.choices && e.type === 'pointerup' && dt < 260 && Math.abs(dx) > 55 && Math.abs(dy) < 45) { look.ty += dx * 1.25 * (cam.fov * D2R) / (el.clientHeight || innerHeight); flick(dx > 0 ? 1 : -1); } else if (e.type === 'pointerup' && dt < 260 && Math.hypot(dx, dy) < 8) emit('tap', { x: e.clientX, y: e.clientY }); };
+      if (state.choices && e.type === 'pointerup' && dt < 260 && Math.abs(dx) > 55 && Math.abs(dy) < 45) { look.ty += dx * look.sx * 1.25 * (cam.fov * D2R) / (el.clientHeight || innerHeight); flick(dx > 0 ? 1 : -1); } else if (e.type === 'pointerup' && dt < 260 && Math.hypot(dx, dy) < 8) emit('tap', { x: e.clientX, y: e.clientY }); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); addEventListener('covrelease', () => { drag.p.clear(); drag.n = drag.pinch = 0; if (look.tz < 1.15) look.tz = 1; });
     el.addEventListener('wheel', e => { e.preventDefault(); const r = Math.exp(-e.deltaY * .0012); if (state.mode === 'fly') Y.talt = clamp(Y.talt / r, 3, 700); else if (!hook.zoom) look.tz = clamp(look.tz * r, 1, 3.5); }, { passive: false });
   }
