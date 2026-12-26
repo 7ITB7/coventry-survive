@@ -69,6 +69,7 @@ export default function createFolk(L) {
     d.hp = Math.min(MATE.hp, d.hp + dt * (base && !inside() && hyp(base.x - m.x, base.z - m.z) < 25 ? 2.4 : .9)); const follow = d.in && !home && !stay;
     lakeLook(dt, d);
     if (me?.boat && follow && !m.inn) return L.boats.mate(m, dt, d);
+    if (me?.car && follow && !m.inn && L.drive.mate(m, dt, d)) { if (bike?.on) unbike(); return; }
     if (me && follow && !m.inn) { if (ride(dt, me)) return; } else if (bike?.on) getOff();
     if (follow && !m.inn && L.moves?.mate(m, dt, pd, () => hold(d.gun))) return;
     if (follow && !m.inn && pd > 42) { const q = spotNear(S.x, S.z, 9, 14); if (q) { m.x = q[0]; m.z = q[1]; m.y = T.floor(m.x, m.z); m.foe = null; m.stuck = 0; } }
@@ -195,5 +196,5 @@ export default function createFolk(L) {
   function giveGun(id) { const d = D(), q = G(), w = q.wp.find(w => w.id === id); if (!w || !d) return; const gun = WEAPONS[id].t === 'gun', k = gun ? 'gun' : 'melee', old = d[k]; q.wp.splice(q.wp.indexOf(w), 1); if (q.gun === id) q.gun = q.wp.find(w => WEAPONS[w.id].t === 'gun')?.id || null; if (q.melee === id) q.melee = q.wp.find(w => WEAPONS[w.id].t === 'melee')?.id || null; if (g.eq === id) g.equip((gun ? q.gun : q.melee) || q.melee || q.gun); if (old && old !== id && !q.wp.some(w => w.id === old)) { q.wp.push({ id: old, dur: WEAPONS[old].dur || 0 }); q.mag[old] ??= 0; if (WEAPONS[old].t === 'gun') q.gun ||= old; else q.melee ||= old; } d[k] = id; if (m) { m.mag = Math.min(30, WEAPONS[d.gun].mag); hold(d.gun); } g.snd.play('pickup_weapon'); }
   /** nobody left on the street to meet */
   const empty = () => !!hood() && !nbs().length;
-  return { empty, update, step, actions, clear, marks, hostile, hoodHurt, talkHood, talkMate, talkDanny, bossOpts, hurtMate, rescue, fall, heal, dressCam, dressStep, sceneCam, relook, lakeFit, lakeActs, giveGun, mode, near, bond, level, feel, like, mood, nbs, day, on, boat, HOOD, settle, syncHood, campSpot, get mate() { return m; }, get name() { return name(); }, hoodHelp: () => nbs().filter(([, h]) => h.help).map(([k]) => k), giver: j => j.nb ? { n: HOOD[j.nb].n, x: hood()?.[j.nb]?.x ?? j.x, z: hood()?.[j.nb]?.z ?? j.z } : FACTIONS[j.fac] };
+  return { empty, rearm() { if (m) m.held = undefined; }, update, step, actions, clear, marks, hostile, hoodHurt, talkHood, talkMate, talkDanny, bossOpts, hurtMate, rescue, fall, heal, dressCam, dressStep, sceneCam, relook, lakeFit, lakeActs, giveGun, mode, near, bond, level, feel, like, mood, nbs, day, on, boat, HOOD, settle, syncHood, campSpot, get mate() { return m; }, get name() { return name(); }, hoodHelp: () => nbs().filter(([, h]) => h.help).map(([k]) => k), giver: j => j.nb ? { n: HOOD[j.nb].n, x: hood()?.[j.nb]?.x ?? j.x, z: hood()?.[j.nb]?.z ?? j.z } : FACTIONS[j.fac] };
 }

@@ -90,7 +90,7 @@ export default function createMoves(L) {
   function findZip() { for (const q of zips) if (q.ok && hyp(q.a.x - W.x, q.a.z - W.z) < 2.6 && W.y < q.a.y) return q; return null; }
   function heading() { const v = hyp(W.vx, W.vz); return v > .6 ? [W.vx / v, W.vz / v] : [sin(S.heading), -cos(S.heading)]; }
   function choose() {
-    if (!G() || g.dead || g.inside || S.mode !== 'walk' || L.quests.dog) return { k: '' }; const r = ride(); if (r?.boat) return { k: 'boost', l: /row|swan/.test(r.boat) ? 'Harder' : 'Boost' }; if (r) return r.fly ? { k: r.alt > 7 ? 'bail' : '', l: 'Jump' } : { k: 'boost', l: r.air ? 'Trick' : 'Boost' };
+    if (!G() || g.dead || g.inside || S.mode !== 'walk' || L.quests.dog) return { k: '' }; const r = ride(); if (r?.boat) return { k: 'boost', l: /row|swan/.test(r.boat) ? 'Harder' : 'Boost' }; if (r?.car) return { k: 'horn', l: r.C.siren ? 'Siren' : 'Horn' }; if (r) return r.fly ? { k: r.alt > 7 ? 'bail' : '', l: 'Jump' } : { k: 'boost', l: r.air ? 'Trick' : 'Boost' };
     if (st === 'glide') return { k: 'drop', l: 'Let go' }; if (st === 'zip' || st === 'grapple') return { k: 'drop', l: 'Let go' }; const [dx, dz] = heading();
     if (st === 'jump' || st === 'fall') { if (gear().glider && air > 4) return { k: 'glide', l: 'Glide' }; const a = gear().grapple && aim(); if (a) return { k: 'grapple', l: 'Grapple', at: a }; return { k: '', l: 'Jump' }; }
     if (st === 'swim') { const c = findOut(dx, dz); return c || { k: '', l: 'Swim' }; } const z = findZip(); if (z) return { k: 'zip', l: 'Zip line', z }; const v = !up && findVault(dx, dz, 1.5); if (v) return v;
@@ -278,7 +278,7 @@ export default function createMoves(L) {
   function step(dt) {
     if ((slow -= dt) <= 0) { slow = .4; props(); const r = ride(); if (r?.fly && G()) { const k = G().gear ||= {}; if (!k.glider) { k.glider = 1; g.hud.toast('There is a glider strapped under the seat. It is yours now.'); } } } climbers(dt);
     if ((actT -= dt) <= 0) { actT = .12; act = choose(); }
-    const q = G(); if (q && !ride() && !g.inside && st === 'ground' && zips.some(z => z.ok && hyp(z.a.x - W.x, z.a.z - W.z) < 9)) hint('zip', 'A zip line. Go to the pole and press the button.'); if (q && ride() && !ride().fly && !ride().boat) hint('bike', 'Hold Boost for speed. In the air, pull back to flip.');
+    const q = G(); if (q && !ride() && !g.inside && st === 'ground' && zips.some(z => z.ok && hyp(z.a.x - W.x, z.a.z - W.z) < 9)) hint('zip', 'A zip line. Go to the pole and press the button.'); if (q && ride() && !ride().fly && !ride().boat && !ride().car) hint('bike', 'Hold Boost for speed. In the air, pull back to flip.');
   }
   /** what the figure should do, or null for ordinary standing and walking. t runs 0..1 through a move */
   const an = n => L.P?.has?.(n) ? n : FALLBACK[n] || 'idle', P0 = { an: 'idle', rate: 1, h: 0, t: 0 };
@@ -288,7 +288,7 @@ export default function createMoves(L) {
     if (!n) return null; face = h ?? face; P0.an = an(n); P0.rate = v; P0.h = h; P0.t = q; P0.grab = M && st === 'vault' ? M.y0 + (M.h || .9) : M && (st === 'climb' || st === 'mantle') ? M.y1 : null; P0.aim = M?.A && st === 'grapple' ? Math.atan2(M.A.y - W.y - 1.5, hyp(M.A.x - W.x, M.A.z - W.z) || .1) : 0; return P0;
   }
   function press(on) { // the one button
-    if (on === held) return; held = on; heldT = 0; if (!on || !G() || g.halt || g.hud.isOpen) return; const r = ride(); if (r && !r.fly) return; const a = act = choose(); actT = .12; if (a.k === 'vault' || a.k === 'climb') { if (st === 'ground' || st === 'swim') path(a); } else if (a.k === 'grapple') grapple(a.at); else if (a.k) doIt(a.k === 'zip' ? 'zip' : a.k);
+    if (on === held) return; held = on; heldT = 0; if (!on || !G() || g.halt || g.hud.isOpen) return; const r = ride(); if (r?.car) return L.drive.horn(true); if (r && !r.fly) return; const a = act = choose(); actT = .12; if (a.k === 'vault' || a.k === 'climb') { if (st === 'ground' || st === 'swim') path(a); } else if (a.k === 'grapple') grapple(a.at); else if (a.k) doIt(a.k === 'zip' ? 'zip' : a.k);
   }
   function press2(on) { // the small one: crouch, slide, hand brake
     if (on === held2) return; held2 = on; if (!on || ride() || !G()) return; if (st === 'ground' && !crouch && hyp(W.vx, W.vz) > 4 && slide()) { hint('slide', 'Slide under trouble. It trips them too.'); return; } if (st === 'ground') setCrouch(!crouch);
@@ -305,7 +305,7 @@ export default function createMoves(L) {
   const api = {
     get state() { return st === 'ground' && crouch ? 'crouch' : st; }, get air() { return air; }, get up() { return up; }, get crouch() { return crouch; }, get quietness() { return quiet; }, get dodging() { return dodge > 0; }, get tired() { return st === 'swim'; }, get swim() { return st === 'swim'; },
     /** off the ground, by standing on something or by flying: doors, people and loot on the ground are out of reach */
-    get off() { return !ride() && (up && air > 1.2 && (onSolid || air > 2.2) || st !== 'ground' && st !== 'roll' && st !== 'slide'); }, get hi() { return !ride() && (up || st !== 'ground' && st !== 'swim'); }, get slowed() { return crouch ? .62 : 1; }, get button() { return act; }, get button2() { const r = ride(); return r && !r.fly && !r.boat ? 'Drift' : ''; }, get holding() { return held; }, /** how deep the feet are in shallow water */
+    get off() { return !ride() && (up && air > 1.2 && (onSolid || air > 2.2) || st !== 'ground' && st !== 'roll' && st !== 'slide'); }, get hi() { return !ride() && (up || st !== 'ground' && st !== 'swim'); }, get slowed() { return crouch ? .62 : 1; }, get button() { return act; }, get button2() { const r = ride(); return r && !r.fly && !r.boat ? 'Drift' : ''; }, get holding() { return held; }, get brake() { return held2 && !!ride(); }, /** how deep the feet are in shallow water */
     get sink() { return st === 'ground' && !up && S.wading ? Math.min(.6, .1 + T.wet(W.x, W.z) * .12) : 0; }, get canCrouch() { return !ride() && !L.quests.dog; }, get holding2() { return held2; },
     get safe() { return !ride() && !g.inside && (up || st !== 'ground' || T.wet(W.x, W.z) > 0) ? safe : null; },
     do: doIt, on(f) { ls.push(f); return () => { const i = ls.indexOf(f); if (i >= 0) ls.splice(i, 1); }; }, zips, ramps, roofs: (x, z) => { const h = top(x, z); return h > LOW + 1 ? h : null; }, top, hits, car: (x, z, r) => car(x, z, r), barrier, lake, level,
