@@ -26,11 +26,15 @@ export function pieces() {
     GATES.forEach((g, k) => { const t = (g.x - ax) * dx + (g.z - az) * dz, d = Math.abs((g.x - ax) * dz - (g.z - az) * dx); if (t > 0 && t < L && d < 1.5) C.push([t - g.w / 2 - EDGE, t + g.w / 2 + EDGE, k]); }); C.sort((p, q) => p[0] - q[0]); let s = 0; const run = (u, v) => { const m = Math.max(1, Math.round((v - u) / 3)); for (let q = 0; q < m; q++) { const [x0, z0] = at(u + (v - u) * q / m), [x1, z1] = at(u + (v - u) * (q + 1) / m); O.push({ x0, z0, x1, z1, hp: 100, f: 1 }); } };
     for (const [u, v, k] of C) { if (u - s > .25) run(s, u); const [x0, z0] = at(u), [x1, z1] = at(v); O.push({ x0, z0, x1, z1, hp: 100, f: 1, gate: 1, g: k }); s = v; } if (L - s > .25) run(s, L); } return O;
 }
+/** the pickup you came with: one of your rides, but it can not be lost. Whatever hits it, parts bring it back */
+export const pickup = (x, z, a, hp = 100, fuel = 34) => ({ k: 'car', c: 'oldpick', truck: 1, own: 1, x: r2(x), z: r2(z), a: r2(a), hp: Math.round(hp), fuel: Math.round(fuel), pc: [.10, .20, .20], ag: 11, sd: .37, fl: 0, ft: 0, ng: 0, at: [Math.round(x), Math.round(z)] });
+/** older games kept it in a place of its own */
+export function ownPickup(G) { const t = G.truck; delete G.truck; if (t && typeof t.x === 'number' && !G.vs && !G.rides.some(r => r.truck)) G.rides.push(pickup(t.x, t.z, t.a || 0, t.hp ?? 100, t.fuel ?? 34)); }
 /** the locker and the yard, for a game that has no base yet. day = when the garden was planted */
 export function moveInto(G) {
   G.kit = 1; G.base = { id: HOUSE, home: 1, name: 'your base', x: 3086, z: -810, y: 184, segs: pieces(), items: GEAR.map(([k, x, z, a]) => ({ k, x, z, a, day: k === 'planter' ? G.day - 1 : G.day })), door: { ...DOOR } };
   // whoever or whatever stands where the wall goes up steps aside
-  const under = p => p && typeof p.x === 'number' && [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]].some(([a, b]) => inYard(p.x + a, p.z + b)); if (under(G)) { G.x = DOOR.x; G.z = DOOR.z; G.h = DOOR.h; } if (under(G.start)) G.start = { ...DOOR }; if (under(G.truck)) Object.assign(G.truck, { x: 3067, z: -833.2, a: .97 }); let k = 0; for (const r of G.rides || []) if (r.air == null && under(r)) { const [, , x, z, a] = RIDES0[k++ % 2]; Object.assign(r, { x: x + (k > 2 ? 1.8 * (k - 2) : 0), z, a }); }
+  const under = p => p && typeof p.x === 'number' && [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]].some(([a, b]) => inYard(p.x + a, p.z + b)); if (under(G)) { G.x = DOOR.x; G.z = DOOR.z; G.h = DOOR.h; } if (under(G.start)) G.start = { ...DOOR }; let k = 0; for (const r of G.rides || []) if (r.air == null && under(r)) { if (r.k === 'car') { Object.assign(r, { x: 3067, z: -833.2, a: .97 }); continue; } const [, , x, z, a] = RIDES0[k++ % 2]; Object.assign(r, { x: x + (k > 2 ? 1.8 * (k - 2) : 0), z, a }); }
   const put = (o, L) => { for (const k in L) o[k] = (o[k] || 0) + L[k]; }; put(G.stash ||= {}, SHELF);
   for (const id of GUNS) { if (!G.wp.some(w => w.id === id)) G.wp.push({ id, dur: 0 }); G.mag[id] = WEAPONS[id].mag; } if (!G.wp.some(w => w.id === 'machete')) G.wp.push({ id: 'machete', dur: WEAPONS.machete.dur }); put(G.bag, AMMO);
   const best = (a, id) => !a || WEAPONS[a].rank < WEAPONS[id].rank ? id : a; G.gun = best(G.gun, 'ar15'); G.melee = best(G.melee, 'machete'); if (G.eq === 'fists') G.eq = G.gun;
@@ -53,7 +57,7 @@ export default function createHome(L) {
   function step(dt) {
     if (wob && o) { wob.t -= dt; o.setBay(wob.i, wob.hp, wob.t > 0 ? Math.sin(wob.t * 55) * wob.t * .12 : 0); if (wob.t <= 0) wob = null; }
     if ((slow -= dt) > 0) return; slow = .3; const F = L.F, b = base(); if (!b || !F) return drop(); const d = hyp(b.x - S.x, b.z - S.z); if (o && last[0]?.e !== b.segs[0]) drop(); if (!o) { if (d < 330 && ctx.exact(b.x, b.z) && ctx.exact(YARD[2], YARD[3]) && ctx.exact(YARD[4], YARD[5]) && !g.inside) build(F); return; } if (d > 430) return drop(); sync();
-    const ride = L.riding(), far = S.mode === 'drive' ? 26 : ride ? 17 : 6.5; for (const q of last) if (q.i < 0 && q.e.hp > 0) { const p = GATES[-1 - q.i], e = hyp(p.x - S.x, p.z - S.z); let z = false; if (e >= 3.5) for (const k of g.zs) if (k.st !== 'dead' && hyp(k.x - p.x, k.z - p.z) < 6) { z = true; break; } o.setGate(-1 - q.i, e < far && !z); }
+    const ride = L.riding(), far = ride?.car ? 26 : ride ? 17 : 6.5; for (const q of last) if (q.i < 0 && q.e.hp > 0) { const p = GATES[-1 - q.i], e = hyp(p.x - S.x, p.z - S.z); let z = false; if (e >= 3.5) for (const k of g.zs) if (k.st !== 'dead' && hyp(k.x - p.x, k.z - p.z) < 6) { z = true; break; } o.setGate(-1 - q.i, e < far && !z); }
   }
   return { step, sync, hit, blast, clear: drop, felled: () => base() ? FELLED : [], get on() { return !!o; }, inside: (x, z) => !!base() && inYard(x, z) };
 }

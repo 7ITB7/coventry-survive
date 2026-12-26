@@ -293,7 +293,7 @@ void main(){ if(vA<=.001)discard; vec4 o; if(vI<.5){ float r=length(v),a=atan(v.
   function eject(){ const e=cur.meta.eject;if(!e){ej.t=9;return;}ej.t=0;ej.p.set(e[0],e[1],e[2]).applyMatrix4(B[0]);ej.v.set(.85+Math.random()*.3,1.05+Math.random()*.25,.25+Math.random()*.2);ej.r=Math.random()*6; }
   return api;
 }
-// ---------- base building, truck, loot, markers
+// ---------- base building, loot, markers
 const FX_FRAG=`#include <common>
 float hs(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+1.),f.x),f.y);} float fb(vec2 p){return ns(p)*.55+ns(p*2.1+3.)*.3+ns(p*4.3+7.)*.15;}\n`;
 /** quads facing the camera (kind: 0 flame, 1 halo, 2 ember); inst=[x,y,z,w,h,kind] */
@@ -312,7 +312,6 @@ const hash=(x,z)=>{const s=Math.sin(x*12.9898+z*78.233)*43758.5453;return s-Math
 export function createWorld(ctx,{add=true}={}){
   const A=assets(ctx),live=new Set(),time={value:0},Umat=gearMaterial(ctx),mats=[Umat]; const variant=(f)=>{const m=gearMaterial(ctx,f.o||{});f.set(m.userData.un,m);mats.push(m);return m;}; let mOff,mOk,mBad,mLoot;
   const off=()=>mOff||(mOff=variant({set:u=>{u.uTint.value.set(1,1,1,.985);}})),okM=()=>mOk||(mOk=variant({o:{transparent:true},set:(u,m)=>{u.uTint.value.set(.5,.8,.55,0);u.uAdd.value.set(.02,.16,.05);m.opacity=.55;}})),badM=()=>mBad||(mBad=variant({o:{transparent:true},set:(u,m)=>{u.uTint.value.set(.9,.35,.3,0);u.uAdd.value.set(.22,.02,.01);m.opacity=.55;}})),loot=()=>mLoot||(mLoot=variant({set(){}}));
-  const glassM=new THREE.MeshStandardMaterial({color:0x0c1211,roughness:.06,metalness:0,transparent:true,opacity:.42,side:THREE.DoubleSide,depthWrite:false}); mats.push(glassM);
   const byState=new Map(); const geo=(name,s=0)=>{ let a=byState.get(name); const M=A.world[name]; if(!a){a=M.rng.map((r,i)=>{if(i===0)return M.g;const g=new THREE.BufferGeometry();for(const k in M.g.attributes)g.setAttribute(k,M.g.attributes[k]);g.setIndex(M.g.index);g.boundingBox=M.g.boundingBox;g.boundingSphere=M.g.boundingSphere;g.setDrawRange(r[0],r[1]);return g;});byState.set(name,a);} return a[Math.min(s,a.length-1)]; };
   const dirty=()=>{ctx.renderer.shadowMap.needsUpdate=true;};
   const stOf=h=>h>.66?0:h>.33?1:2;
@@ -343,8 +342,6 @@ export function createWorld(ctx,{add=true}={}){
     lamp(p={}){ let on=p.on!==false; const o=simple('lamp',p,s=>{const h=A.world.lamp.meta.heads;const f=fxMesh(ctx,h.map(q=>[q[0],q[1],q[2],1.5,1.5,1]).concat(h.map(q=>[q[0],q[1],q[2]+.02,.5,.42,1])),{t:time,col:'#ffe2ae'});f.userData.own=f.userData.ownMat=true;s.object3D.add(f);s.meshes.push(f);s.glow=f;f.visible=on;if(p.light){s.light=new THREE.SpotLight('#ffe6bd',on?26:0,22,.85,.6,1.7);s.light.position.set(0,1.85,.1);s.light.target.position.set(0,.2,5);s.object3D.add(s.light,s.light.target);}}); o.matOf=()=>on?Umat:off(); if(!on)o.refresh(); o.setOn=v=>{on=!!v;if(o.glow)o.glow.visible=on;if(o.light)o.light.intensity=on?26:0;o.refresh();return o;}; return o; },
     /** boards over a window: x,y,z = middle of the sill on the wall, a = heading the wall faces, w and h = window size */
     boards(p){ const o=simple('boards',p); o.object3D.scale.set((p.w||1)/1.0,p.h||1,1); return o; },
-    /** pickup truck; a = driving direction; set({hp}) 0..1 */
-    car(p={}){ const o=shell(s=>{const m=s.mesh(geo('car',s.state)),g=s.mesh(geo('car_glass',s.state),false,glassM);g.renderOrder=8;s.onState=st=>{m.geometry=geo('car',st);g.geometry=geo('car_glass',st);};},p); place(o.object3D,p,true); const G=o.object3D,h=ctx.height; if(h&&p.y===undefined){const s=Math.sin(p.a||0),c=-Math.cos(p.a||0),f=h(G.position.x+s*1.7,G.position.z+c*1.7),b=h(G.position.x-s*1.52,G.position.z-c*1.52),l=h(G.position.x+c*.8,G.position.z-s*.8),r=h(G.position.x-c*.8,G.position.z+s*.8); if(f!=null&&b!=null&&l!=null&&r!=null){G.position.y=(f*1.52+b*1.7)/3.22;G.rotation.order='YXZ';G.rotation.x=Math.atan2(f-b,3.22);G.rotation.z=Math.atan2(r-l,1.6);}} o.set=q=>{if(q.hp!==undefined)o.setHP(q.hp);return o;}; return o; },
     /** kind: bag food meds ammo fuel wood parts weapon */
     itemDrop(kind,p={}){ const k='drop_'+({ammunition:'ammo',medicine:'meds',med:'meds',scrap:'parts',gun:'weapon'}[kind]||kind); const o=shell(s=>{s.mesh(geo(A.world[k]?k:'drop_bag'));},p); o.kind=kind; place(o.object3D,p); if(p.a===undefined)o.object3D.rotation.y=hash(p.x||0,p.z||0)*6.28; o.matOf=()=>loot(); o.refresh(); return o; },
     /** soft vertical shaft: {x,y,z,color,h,r}; setColor, setVisible */

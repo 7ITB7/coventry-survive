@@ -117,7 +117,7 @@ export const STEPS = [
   { id: 'base', t: 'Claim a base', s: 'Stand by any building and tap Make this my base' },
   { id: 'wall', t: 'Put up 4 wall sections', s: 'Garages, sheds and barns have wood and nails' },
   { id: 'hood', t: 'Meet a neighbor', s: 'A few people nearby are still holding on', spot: 1 },
-  { id: 'gas', t: 'Get gas', s: 'Take the truck to the gas station on Main Street', p: 'gas', item: 'gas', n: 2 },
+  { id: 'gas', t: 'Get gas', s: 'Take your pickup to the gas station on Main Street', p: 'gas', item: 'gas', n: 2 },
   { id: 'radio', t: 'Get the emergency radio', s: 'It is in the fire station at 1755 Main Street', p: 'fire', item: 'radio' },
   { id: 'meds', t: 'Get antibiotics', s: 'Try the pharmacy shelf at the corner store on South Street, across the lake', p: 'pharmacy', item: 'antibiotics' },
   { id: 'dose', t: 'Deliver the antibiotics', s: 'Talk to whoever runs the place', spot: 1 },

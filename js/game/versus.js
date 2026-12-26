@@ -70,7 +70,7 @@ export default function createVersus(L) {
   /** the game to start with: everything both phones have to agree on comes out of the setup */
   function fresh(o) {
     const s = o.setup, a = ARENAS.find(q => q.id === s.arena) || ARENAS[0], b = s.turn + (o.me ? Math.PI : 0), x = a.x + Math.sin(b) * 60, z = a.z - Math.cos(b) * 60;
-    return { vs: 1, seed: s.seed, hours: 15.5, day: 1, kit: 1, food: 100, water: 100, hp: 100, x: r2(x), z: r2(z), h: r3(Math.atan2(a.x - x, -(a.z - z))), truck: { x: 1e6, z: 1e6, a: 0, hp: 100, fuel: 0 }, rides: [], got: {}, line: 1, pop: 6012, qs: { done: {}, at: {}, st: {}, fame: 0 }, me: o.me && same(s.looks) ? { ...LOOK2 } : s.looks[o.me] || undefined, fp: o.fp };
+    return { vs: 1, seed: s.seed, hours: 15.5, day: 1, kit: 1, food: 100, water: 100, hp: 100, x: r2(x), z: r2(z), h: r3(Math.atan2(a.x - x, -(a.z - z))), rides: [], got: {}, line: 1, pop: 6012, qs: { done: {}, at: {}, st: {}, fame: 0 }, me: o.me && same(s.looks) ? { ...LOOK2 } : s.looks[o.me] || undefined, fp: o.fp };
   }
   const same = l => !l[0] && !l[1] || JSON.stringify(l[0] || null) === JSON.stringify(l[1] || null), lookOf = i => i && same(m.setup.looks) ? { ...LOOK2 } : m.setup.looks[i] || null;
   function arm() { const q = G(); q.wp = KIT.wp.map(id => ({ id, dur: WEAPONS[id].dur || 0 })); q.bag = { ...KIT.bag }; q.mag = {}; for (const id of KIT.wp) if (WEAPONS[id].t === 'gun') q.mag[id] = WEAPONS[id].mag; q.gun = 'ar15'; q.melee = 'machete'; q.hp = q.sta = 100; delete q.vest; }
