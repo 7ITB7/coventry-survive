@@ -21,7 +21,7 @@ export default function create(app) {
   const T = app.travel, S = T.state, nav = T.nav, root = document.getElementById('ui'), base = app.base ?? app.ctx?.base ?? '';
   if (new URLSearchParams(location.search).get('noui')) { root.hidden = true; return { update() { } }; }
   fetch(base + 'css/overpass.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new FontFace('Overpass', b, { weight: '100 900' }).load()).then(f => { document.fonts.add(f); map?.chainsReady(); }).catch(() => { });
-  const set = Object.assign({ hours: app.hours ?? app.time ?? 10, season: app.season ?? app.ctx?.season ?? 'summer', weather: app.weather ?? 'clear', quality: 'auto', look: app.look || 0, side: false }, readStore().set, { lv: 2 });
+  const set = Object.assign({ hours: app.hours ?? app.time ?? 10, season: app.season ?? app.ctx?.season ?? 'summer', weather: app.weather ?? 'clear', quality: 'auto', look: app.look || 0, side: false, ud: 0, lr: 0 }, readStore().set, { lv: 2 });
 
   root.innerHTML = `
   <div class="hud">
@@ -168,12 +168,13 @@ export default function create(app) {
       <div class="set"><p>Season</p>${seg('season', seasons)}</div><div class="set"><p>Weather</p>${seg('weather', sk)}</div>
       <div class="set"><p>Look</p>${seg('look', LOOKS)}<small style="color:var(--steel)">New is film-like. Light is the same with less grass and detail, for older phones.</small></div>
       <div class="set"><p>Picture quality</p>${seg('quality', quals)}</div>
+      <div class="set"><p>Slide your thumb up to</p>${seg('ud', [[0, 'Look down'], [1, 'Look up']])}</div><div class="set"><p>Slide your thumb right to</p>${seg('lr', [[0, 'Look left'], [1, 'Look right']])}</div>
       ${sw('fps', 'Show speed', 'Frames per second and sharpness, to compare looks', !!set.fps)}${sw('sound', 'Sound', 'Wind, birds, tires and footsteps', audio.enabled)}${sw('side', 'Driveways and parking lots', 'Offer them as turns while driving', T.sideRoads)}
       <button class="row" data-m="photo"><div>Hide the controls<small>Just the picture</small></div></button>${document.fullscreenEnabled || root.requestFullscreen ? '<button class="row" data-m="full"><div>Full screen</div></button>' : ''}
       <button class="row" data-m="about"><div>About this model<small>What is real, what is made up, and credits</small></div></button>
       <button class="row" data-m="reset"><div>Clear the streets I have driven</div></button>`; const r = $('input[type=range]', E.menu); r.style.setProperty('--p', (set.hours - 5) / 17 * 100 + '%');
   }
-  const apply = { hours: v => app.setTime?.(v), season: v => app.setSeason?.(v), weather: v => app.setWeather?.(v), quality: v => app.setQuality?.(v), look: v => app.setLook?.(+v) }, store = () => writeStore({ set });
+  const apply = { hours: v => app.setTime?.(v), season: v => app.setSeason?.(v), weather: v => app.setWeather?.(v), quality: v => app.setQuality?.(v), look: v => app.setLook?.(+v), ud: v => T.look.sy = +v ? -1 : 1, lr: v => T.look.sx = +v ? -1 : 1 }, store = () => writeStore({ set }); apply.ud(set.ud); apply.lr(set.lr); // which way the view goes when a thumb slides over the picture
   E.menu.addEventListener('input', e => { if (e.target.type !== 'range') return; const v = +e.target.value; set.hours = v; audio.env.hours = v; e.target.style.setProperty('--p', (v - 5) / 17 * 100 + '%'); $('.clk', E.menu).textContent = clock(v); apply.hours(v); });
   E.menu.addEventListener('change', store);
   E.menu.addEventListener('click', e => {
