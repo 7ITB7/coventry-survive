@@ -335,7 +335,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
       for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
         const ci = ((q >> 1) * 4 + r) * 8 + (q & 1) * 4 + c; cs[ci] = w; let lo = 1e9, hi = -1e9;
         for (let i = cell[ci]; i < cell[ci + 1]; i++) {
-          const h = Math.max(HMIN, Hh[i] * .2); let rr = Math.max(.3, Rr[i] * .1), bb = Bc[i] / 255, bx = 0; let k = K[i] > 8 ? 0 : K[i];
+          const h = Hh[i] ? Math.max(HMIN, Hh[i] * .2) : .01; let rr = Math.max(.3, Rr[i] * .1), bb = Bc[i] / 255, bx = 0; let k = K[i] > 8 ? 0 : K[i];
           const lx = X[i] / 65535 * 512 - 256, lz = Z[i] / 65535 * 512 - 256; let y = ctx.height ? ctx.height(tile.cx + lx, tile.cz + lz) : 0; if (y == null || y !== y) { y = 0; T.needY = true; }
           const gi = ((Z[i] >> 10) + 1) * G + (X[i] >> 10) + 1; let sa = 0, sh = 0, se = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const j = gi + a * G + b; sa += ca[j]; sh += ch[j]; se += ce[j]; }
           const rd = roadDist(lx + 256, lz + 256, rr); if (rd < 90) { if (h > 7.2) { bb = Math.max(bb, (4.9 + (rd < 1 ? .6 : 0)) / h); bx = .72; } else rr = Math.max(.4, Math.min(rr, rd * .85)); }

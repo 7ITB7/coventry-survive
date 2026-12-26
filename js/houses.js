@@ -4,6 +4,7 @@ import {SKYFN,DOMFN,clouds,skyU} from './sky.js'
 import {IVY} from './ivy.js'
 import {ROOMS} from './rooms.js'
 import {createYard} from './yard.js'
+import {createGarden} from './garden.js'
 import {streetThings} from './street.js'
 import {LAYERS,L,TSCALE,F_NOSNOW,F_GRIME,F_ROOF,F_LAMP,F_BROKEN,F_SHOP,footprints} from './houses_gen.js'
 const mkArr=(ctx,d,S,srgb)=>{const {THREE}=ctx,t=new THREE.DataArrayTexture(d,S,S,LAYERS.length);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(ctx.quality>1?8:4,ctx.renderer.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t}
@@ -31,7 +32,8 @@ ${IVY}${ROOMS}`)
   .replace('#include <map_fragment>',`
 { float hSv=dot(vViewPosition,hT); vec2 hDu=vec2(dFdx(hUv.x),dFdy(hUv.x)),hDs=vec2(dFdx(hSv),dFdy(hSv)); float lay=hExt.x; int fl=int(hExt.y+.5); vec4 a=texture(hA,vec3(hUv,lay)); hBt=texture(hB,vec3(hUv,lay)); hRough=a.a; hGlass=hBt.a; hGlow=vec3(0.); float sd=hExt.z;
   vec3 c=a.rgb*mix(vec3(1.),hCol.rgb,hBt.b);
-  if((fl&${F_GRIME|F_ROOF})!=0){ // slow, large-scale unevenness so repeats never read as a pattern
+  bool kept=(fl&128)!=0; // somebody looks after this one: no peeling, no dirt
+  if((fl&${F_GRIME|F_ROOF})!=0||kept){ // slow, large-scale unevenness so repeats never read as a pattern
     vec2 q=(fl&${F_ROOF})!=0?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float n1=texture(hA,vec3(q*.047,${L.stucco}.)).r, n2=texture(hA,vec3(q.yx*.013+.37,${L.concrete}.)).r;
     float g=(n1-.75)*1.1+(n2-.34)*1.3; c*=1.+clamp(g,-.16,.14)*((fl&${F_ROOF})!=0?1.:.6); }
   if(hGlass>.004){ // rooms, blinds and curtains behind the pane, shifted by parallax
@@ -48,8 +50,8 @@ ${IVY}${ROOMS}`)
     if((fl&${F_BROKEN})!=0){ // shot out: teeth of glass round a dark room, and no shine in the hole
       vec2 q=hUv-.5-(vec2(hh(sd+1.),hh(sd+2.))-.5)*.16; float an=atan(q.y,q.x)/6.2832+.5, e1=abs(fract(an*7.+hh(sd))*2.-1.), e2=abs(fract(an*17.+hh(sd+4.))*2.-1.), k=.33+.17*e1+.07*e2, r=length(q*vec2(1.,.94)); float open=1.-smoothstep(k-.008,k+.008,r), rim=smoothstep(.022,.0,abs(r-k-.012));
       c=mix(c+rim*.22,c*0.+room*mix(vec3(.13,.12,.11),vec3(.95),deep),open*step(.3,hGlass)); hGlow*=1.-.7*open; hGlass*=1.-open; } }
-  if(vZn>.01&&covLook.y<.5&&(fl&${F_ROOF})!=0){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hh(dot(hCol.rgb,vec3(17.3,41.7,9.1)))>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*vZn); }
-  if(vZn>.01&&covLook.y>.5&&hGlass<.5){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
+  if(vZn>.01&&covLook.y<.5&&(fl&${F_ROOF})!=0&&!kept){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hh(dot(hCol.rgb,vec3(17.3,41.7,9.1)))>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*vZn); }
+  if(vZn>.01&&covLook.y>.5&&hGlass<.5&&!kept){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
     bool roof=(fl&${F_ROOF})!=0; float hk=hh(dot(hCol.rgb,vec3(17.3,41.7,9.1))); vec2 q=roof?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float s1=texture(hA,vec3(vec2(q.x*.42,q.y*.036),${L.stucco}.)).r, s2=texture(hA,vec3(q*.115+.2,${L.concrete}.)).r; float k=vZn;
     if(roof){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hk>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*k); c*=1.+k*(clamp((s2-.34)*2.2,-.30,.24)+(s1-.75)*.8); }
     else if((fl&${F_GRIME})!=0){ vec2 tg=normalize(vec2(-hWN.z,hWN.x)+1e-5); q=vec2(dot(hWP.xz,tg),hWP.y); float z1=texture2D(uNz,vec2(q.x*.62,q.y*.040)+hk).r,z2=texture2D(uNz,q*.105+hk*7.).g,z3=texture2D(uNz,q*.83).b,lu=dot(c,vec3(.3,.6,.1)),ao=smoothstep(.95,.50,hCol.a);
@@ -100,7 +102,7 @@ export default async function create(ctx){
   g.setAttribute('position',A(r.pos,3));const nb=new THREE.InterleavedBuffer(r.nrm,4);g.setAttribute('normal',new THREE.InterleavedBufferAttribute(nb,3,0,true));g.setAttribute('aLift',new THREE.InterleavedBufferAttribute(nb,1,3,false))
   g.setAttribute('uv',A(r.uv,2));g.setAttribute('aCol',A(r.col,4,true));g.setAttribute('aExt',A(r.ext,4,false));g.setIndex(A(r.idx,1));const s=r.sphere;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(s[0],s[1],s[2]),s[3]+.5);return g}
  const mesh=(g,t,shadow)=>{const m=new THREE.Mesh(g,mat);m.castShadow=shadow;m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();t.tile.group.add(m);return m}
- const yard=ctx.yard=createYard(ctx),drop=m=>{if(!m)return;m.parent&&m.parent.remove(m);m.geometry.dispose();if(m.yard){yard.remove(m.yard);m.yard=null}}
+ const yard=ctx.yard=createYard(ctx),garden=createGarden(ctx),drop=m=>{if(!m)return;m.parent&&m.parent.remove(m);m.geometry.dispose();if(m.yard){yard.remove(m.yard);m.yard=null}}
  // merged tile mesh whose buildings can be switched off individually (degenerate index ranges)
  const setVis=(L,i,on)=>{if(!L||L.vis[i]==on)return;L.vis[i]=on;const a=L.ranges[i*2],n=L.ranges[i*2+1];if(!n)return;const ix=L.mesh.geometry.index;if(on)ix.array.set(L.src.subarray(a,a+n),a);else ix.array.fill(0,a,a+n);ix.addUpdateRange(a,n);ix.needsUpdate=true;L.count+=on?n:-n;L.mesh.visible=L.count>0}
  const merged=(r,t,sh)=>{const g=geo(r);g.index.onUploadCallback=function(){this.clearUpdateRanges()};return{mesh:mesh(g,t,sh),src:r.idx.slice(),ranges:r.ranges,vis:new Uint8Array(r.ranges.length/2).fill(1),count:r.idx.length}}
@@ -143,7 +145,7 @@ export default async function create(ctx){
  let pend=false
  return{addTile,
   removeTile(tile){const t=tile.user.houses;if(!t)return;t.dead=true;tiles.delete(t.key);if(t.street)yard.remove(t.street);for(const m of t.l0.values())if(m)drop(m);t.l0.clear();drop(t.l1&&t.l1.mesh);drop(t.l2&&t.l2.mesh);t.l1=t.l2=null;if(t.signs){t.signs.material.map.dispose();t.signs.material.dispose();drop(t.signs)}tile.user.houses=null;post({op:'drop',key:t.key})},
-  yard,update(dt,c){yard.update(dt||0,c);clock+=dt||0;const mv=Math.abs(c.x-last.x)+Math.abs(c.z-last.z)+Math.abs(c.y-last.y);if(mv<1.5&&!pend)return;if(clock<.05&&mv<1e6)return;clock=0;last.copy(c);pend=!!scan(c)},
+  yard,garden,update(dt,c){yard.update(dt||0,c);garden.update(c);garden.hide(flat.has(garden.id));clock+=dt||0;const mv=Math.abs(c.x-last.x)+Math.abs(c.z-last.z)+Math.abs(c.y-last.y);if(mv<1.5&&!pend)return;if(clock<.05&&mv<1e6)return;clock=0;last.copy(c);pend=!!scan(c)},
   setQuality(v){q=v;last.x=1e9;yard.setQuality(v)},setSeason(){},
   stats(){let a=0,b=0,d=0,n=0;for(const t of tiles.values()){for(const m of t.l0.values())if(m){a+=m.geometry.index.count/3;n++}if(t.l1)b+=t.l1.count/3;if(t.l2)d+=t.l2.count/3}return{lod0:a,near:n,lod1:b,lod2:d,tiles:tiles.size,inflight,worker:!!wk}},
-  collide,solid,material:mat,tiles,flat,level,async restore(tile){const t=tile.user.houses;if(!t)return;this.removeTile(tile);await addTile(tile)},dispose(){wk&&wk.terminate();tA.dispose();tB.dispose();mat.dispose();yard.dispose()}}}
+  collide,solid,material:mat,tiles,flat,level,async restore(tile){const t=tile.user.houses;if(!t)return;this.removeTile(tile);await addTile(tile)},dispose(){wk&&wk.terminate();tA.dispose();tB.dispose();mat.dispose();yard.dispose();garden.dispose()}}}

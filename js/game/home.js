@@ -3,19 +3,24 @@
 // so the dead can break it and you can mend it, add to it and stand on it like on any other base.
 import { WEAPONS } from './data.js';
 import { YARD, inYard } from '../look.js';
+import { place, OUT, IN, LEFT } from '../homeplan.js';
 import { COL } from './smash_gfx.js';
 const hyp = Math.hypot, r2 = v => +v.toFixed(2);
 export const HOUSE = 'd65ae958';
 const GATES = [{ x: 3080.4, z: -828.4, w: 6 }, { x: 3095.8, z: -828.2, w: 3.2 }], EDGE = .42, NW = -.785, SE = 2.356;
-export const DOOR = { x: 3074, z: -812.2, h: .52 };
+const at = (k, u, w, a) => { const [x, z] = place(u, w); return [k, x, z, a]; }, [DX, DZ] = place(.4, 10.3);
+export const DOOR = { x: DX, z: DZ, h: +IN.toFixed(2) };
+/** the pickup waits in the garage with its nose out */
+export const BAY = { x: place(-8.1, -4.3)[0], z: place(-8.1, -4.3)[1], a: +OUT.toFixed(3) };
 /** trees that came down for the yard and for a clear view of the gate */
 const FELLED = [[3083.4, -834.8, .2], [3079.7, -812.9, .08], [3082.3, -817.2, .08], [3092.7, -821.8, .07], [3069.3, -808.2, .09]];
 /** the things in the yard that are only there to look at, stand on or hide behind */
 const SCENE = [['watchtower', 3065.9, -810.6, -1.57], ['watchtower', 3088, -832.6, 0], ['watchtower', 3115.6, -805, 1.57], ['watchtower', 3087.6, -790.9, 3.14], ['floodlight', 3076.7, -822.5, NW], ['floodlight', 3098.6, -822.4, .785], ['firebarrel', 3084.9, -829.6, 0], ['crates', 3077.7, -822.6, .3],
-  ['shelter', 3076.7, -809.2, NW], ['table', 3075.9, -818.1, .4], ['watertank', 3093.5, -802.6, 0], ['solar', 3104.1, -810.6, 3.14], ['woodpile', 3091.9, -797.6, SE], ['woodpile', 3067.4, -806.6, .785], ['laundry', 3097.2, -806.2, .785]];
+  at('table', 8.3, 9, .4), ['watertank', 3093.5, -802.6, 0], ['solar', 3104.1, -810.6, 3.14], ['woodpile', 3091.9, -797.6, SE], ['woodpile', 3067.4, -806.6, .785], ['laundry', 3097.2, -806.2, .785]];
 /** the things you use, the same ones you can build yourself */
-const GEAR = [['bed', 3075.8, -808.6, NW], ['workbench', 3077.6, -810.3, NW], ['stash', 3079.3, -811.3, NW], ['campfire', 3074.7, -814.6, 0], ['barrel', 3074.9, -806.2, NW], ['barrel', 3074.2, -805.4, NW], ['planter', 3095.9, -820.5, .785], ['planter', 3097.6, -818.8, .785], ['spikes', 3064.1, -815.5, NW], ['spikes', 3067.6, -819, NW], ['spikes', 3071.1, -822.5, NW], ['spikes', 3084.6, -836, NW]];
-export const RIDES0 = [['quad', 'red', 3080.7, -820.4, -.04], ['dirt', 'green', 3083, -821.4, -.22]];
+const GEAR = [at('bed', -10.7, -6.6, OUT), at('workbench', -8.6, -8.25, OUT), at('stash', -5.9, -8.25, OUT), at('campfire', 8.8, 6.3, 0), at('barrel', 11.85, -2.6, OUT), at('barrel', 11.85, -3.5, OUT), ['planter', 3095.9, -820.5, .785], ['planter', 3097.6, -818.8, .785], ['spikes', 3064.1, -815.5, NW], ['spikes', 3067.6, -819, NW], ['spikes', 3071.1, -822.5, NW], ['spikes', 3084.6, -836, NW]];
+const turn = a => +Math.atan2(Math.sin(a), Math.cos(a)).toFixed(2);
+export const RIDES0 = [['quad', 'red', ...place(-4.5, 8.8), turn(LEFT - .3)], ['dirt', 'green', ...place(-4.4, 6.9), turn(LEFT - .2)]];
 const GUNS = ['ar15', 'mp5', 'shotgun', 'scoped', 'pistol', 'crossbow'], AMMO = { ammo556: 180, ammo9: 150, shells: 40, ammo30: 40, xbolt: 16, molotov: 3, pipebomb: 2, bandage: 3, water: 2, beans: 2 };
 const SHELF = { ammo556: 240, ammo9: 200, shells: 60, ammo30: 60, xbolt: 20, wood: 60, nails: 90, scrap: 24, parts: 6, cloth: 14, rope: 3, gas: 2, seeds: 4, beans: 6, water: 6, bandage: 5, pipebomb: 3 };
 
@@ -30,9 +35,13 @@ export function pieces() {
 export const pickup = (x, z, a, hp = 100, fuel = 34) => ({ k: 'car', c: 'oldpick', truck: 1, own: 1, x: r2(x), z: r2(z), a: r2(a), hp: Math.round(hp), fuel: Math.round(fuel), pc: [.10, .20, .20], ag: 11, sd: .37, fl: 0, ft: 0, ng: 0, at: [Math.round(x), Math.round(z)] });
 /** older games kept it in a place of its own */
 export function ownPickup(G) { const t = G.truck; delete G.truck; if (t && typeof t.x === 'number' && !G.vs && !G.rides.some(r => r.truck)) G.rides.push(pickup(t.x, t.z, t.a || 0, t.hp ?? 100, t.fuel ?? 34)); }
+// where some of it stood before the garage was open: under a roof in front of the house
+const WAS = [['bed', 3075.8, -808.6], ['workbench', 3077.6, -810.3], ['stash', 3079.3, -811.3], ['campfire', 3074.7, -814.6], ['barrel', 3074.9, -806.2], ['barrel', 3074.2, -805.4]];
+/** in an older game those things move into the garage and to the side of the house. What you built yourself stays where you put it */
+export function tidy(G) { const b = G.base; if (!b?.home || b.v) return; b.v = 1; b.door = { ...DOOR }; const N = GEAR.filter(g => /bed|workbench|stash|campfire|barrel/.test(g[0])); WAS.forEach(([k, x, z], i) => { const it = b.items.find(q => q.k === k && hyp(q.x - x, q.z - z) < .2); if (it) Object.assign(it, { x: N[i][1], z: N[i][2], a: N[i][3] }); }); }
 /** the locker and the yard, for a game that has no base yet. day = when the garden was planted */
 export function moveInto(G) {
-  G.kit = 1; G.base = { id: HOUSE, home: 1, name: 'your base', x: 3086, z: -810, y: 184, segs: pieces(), items: GEAR.map(([k, x, z, a]) => ({ k, x, z, a, day: k === 'planter' ? G.day - 1 : G.day })), door: { ...DOOR } };
+  G.kit = 1; G.base = { id: HOUSE, home: 1, v: 1, name: 'your base', x: 3086, z: -810, y: 184, segs: pieces(), items: GEAR.map(([k, x, z, a]) => ({ k, x, z, a, day: k === 'planter' ? G.day - 1 : G.day })), door: { ...DOOR } };
   // whoever or whatever stands where the wall goes up steps aside
   const under = p => p && typeof p.x === 'number' && [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]].some(([a, b]) => inYard(p.x + a, p.z + b)); if (under(G)) { G.x = DOOR.x; G.z = DOOR.z; G.h = DOOR.h; } if (under(G.start)) G.start = { ...DOOR }; let k = 0; for (const r of G.rides || []) if (r.air == null && under(r)) { if (r.k === 'car') { Object.assign(r, { x: 3067, z: -833.2, a: .97 }); continue; } const [, , x, z, a] = RIDES0[k++ % 2]; Object.assign(r, { x: x + (k > 2 ? 1.8 * (k - 2) : 0), z, a }); }
   const put = (o, L) => { for (const k in L) o[k] = (o[k] || 0) + L[k]; }; put(G.stash ||= {}, SHELF);

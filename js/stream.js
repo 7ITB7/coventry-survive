@@ -1,5 +1,6 @@
 // Tile streaming: fetch -> worker decode -> terrain -> layer modules, in small slices, nearest and ahead first.
 import {LK} from './look.js';
+import {prune} from './homeplan.js';
 export async function makeDecoder(base){ // blob worker built from decode.js; falls back to the main thread
   const M=await import('./decode.js'); let src=null; try{src=await (await fetch(base+'js/decode.js')).text();}catch{}
   const main={tile:(b,l)=>M.decodeTile(b,l),grow:async(c,x,z)=>({nc:M.overgrow(c,x,z)}),tex:(a,h,S,n)=>M.decodeTex(a,h,S,n),far:b=>M.decodeFar(b),sections:M.sections};
@@ -34,7 +35,7 @@ export function createStream(ctx,{index,terrain,far,water,decoder,modules,emit})
     (async()=>{ const raw=await tileBuf(i,j,k,t.ab.signal); S.stats.bytes+=raw.byteLength; const d=await decoder.tile(raw,LK.x?[t.cx,t.cz]:null); if(t.gone)return; t.nc=d.nc; t.frac=.4; t.d=d; queue.push(t); })()
      .catch(x=>{ if(t.gone)return; console.warn('tile',k,String(x).slice(0,160)); S.stats.fail++; live.delete(k); e.fails=(e.fails||0)+1; e.retry=performance.now()+Math.min(60000,3000*2**e.fails); }).finally(()=>{busy--;}); }
   async function build(){ const p=focus; queue.sort((a,b)=>dist(a.i,a.j,p.x,p.z)-dist(b.i,b.j,p.x,p.z)); const t=queue.shift(); if(t.gone)return; await ctx.idle(); if(t.gone)return; t.state='build';
-    const d=t.d; t.d=null; t.sec={}; for(const k in d.sec)t.sec[k]={buf:d.buf,off:d.sec[k][0],len:d.sec[k][1]}; t.H=d.H; t.cls=null;
+    const d=t.d; t.d=null; t.sec={}; for(const k in d.sec)t.sec[k]={buf:d.buf,off:d.sec[k][0],len:d.sec[k][1]}; t.H=d.H; t.cls=null; prune(t);
     const g=t.group=new THREE.Group(); g.position.set(t.cx,0,t.cz); g.visible=false; g.name='tile'+t.i+'_'+t.j; scene.add(g); g.updateMatrixWorld(true);
     try{terrain.add(t,d);}catch(e){console.error('terrain',e);} t.cls=t.ter?t.ter.ct:null; try{ if(d.water&&water)water.add(t,d.water);}catch(e){console.error('water',e);} t.frac=.55;
         let m=0; for(const o of [...modules]){ if(t.gone)break; await ctx.idle(); if(t.gone)break; const t0=performance.now(),n0=g.children.length,s0=scene.children.length; try{ await Promise.race([Promise.resolve(o.m.addTile(t)),new Promise((_,n)=>setTimeout(()=>n(Error('timeout')),90000))]); (t.mods=t.mods||[]).push(o); }catch(e){ o.err=(o.err||0)+1; if(o.err<6)console.error('module '+o.name+' tile '+t.i+'_'+t.j+': '+(e&&e.stack||e)); (t.mods=t.mods||[]).push(o); } for(let k=n0;k<g.children.length;k++)g.children[k].userData.mod??=o.name; o.ms=(o.ms||0)+performance.now()-t0; o.nt=(o.nt||0)+1; t.frac=.55+.45*++m/modules.length; }
