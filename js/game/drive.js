@@ -143,6 +143,8 @@ export default function createDrive(L) {
       if (wade <= 1.15 && T.wet(nx + S1 * q.hl * .6 * sign(vf || 1), nz + C1 * q.hl * .6 * sign(vf || 1)) > 1.15) { const f = Math.exp(-9 * e); q.vx *= f; q.vz *= f; any = abs(vf) > .6 ? 0 : 1; if (any) q.vx = q.vz = 0; }
       if (any) { q.x += q.vx * e * .9; q.z += q.vz * e * .9; } else { q.x = nx; q.z = nz; }
     }
+    // wedged into something that was not there a moment ago (a house that loaded late): back to where there was room
+    if (mine && (q.chk = (q.chk || 0) - dt) <= 0) { q.chk = .5; const s = sin(q.h), c = -cos(q.h); let k = solidAt(q.x, q.z) ? 3 : 0; for (const [u, v] of PT) if (solidAt(q.x + s * u * (q.hl - .25) - c * v * (q.hw - .22), q.z + c * u * (q.hl - .25) + s * v * (q.hw - .22))) k++; if (!k) { q.ok2 = q.ok1; q.ok1 = [q.x, q.z, q.h]; q.jam = 0; } else if (k > 2 && (q.jam = (q.jam || 0) + 1) > 4 && q.ok2) { [q.x, q.z, q.h] = q.ok2; q.vx = q.vz = q.w = q.jam = 0; } }
     // up and down
     const [gy, tp, tr] = ground(q.x, q.z, q.h, D, q.y), av = abs(q.v); if (q.air) { q.vy -= 9.8 * dt; q.y += q.vy * dt; q.air = max(.01, q.y - gy); if (q.y <= gy) { const f = -q.vy; q.y = gy; q.air = 0; q.byv -= min(2.2, f * .30); if (f > 3.4) { g.snd.play('hit_metal', { vol: .5, rate: .6 }); if (mine) { g.shake(min(1.2, f * .09)); g.buzz(30); } L.brk.fx.dust(q.x, gy + .1, q.z, 1.2, 4); if (f > 8) hurt(q, (f - 7) * 3.2, q.x, q.z, mine); } q.vy = 0; } }
     else { const vg = clamp((gy - q.y) / max(dt, .008), -11, 9); if (av > 8 && gy < q.y - .03 && vg < q.vy - 9.8 * dt * 1.7 && q.vy > .9) { q.air = .01; q.vy -= 9.8 * dt; q.y += q.vy * dt; } else { q.vy = damp(q.vy, vg, 13, dt); q.y = abs(gy - q.y) > 2.5 ? gy : damp(q.y, gy, 24, dt); if (q.y < gy - .08) q.y = gy - .08; } }
