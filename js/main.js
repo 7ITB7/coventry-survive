@@ -44,7 +44,8 @@ async function main(){
     /** ground cover class 0..15 at a world position, or -1 */
     cover:(x,z)=>{const t=stream&&stream.tileAt(x,z); if(!t||!t.cls)return -1; const a=Math.min(511,Math.max(0,Math.floor(x-t.cx+256))),b=Math.min(511,Math.max(0,Math.floor(z-t.cz+256))); return t.cls[(b*512+a)*2];},
     tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+url.replace(/^\.?\//,''),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t);} return t; } };
-  let look=0; try{look=num('look')??(JSON.parse(localStorage.getItem('coventry3d.v1'))||{}).set?.look??0;}catch{} look=[0,1,2].includes(+look)?+look:0; setLK(look);
+  // everyone starts with the new look. A choice made in Settings since then (lv 2) is kept, and so is Light
+  let look=1; try{const s=(JSON.parse(localStorage.getItem('coventry3d.v1'))||{}).set; look=num('look')??(s&&(s.lv===2||s.look===2)?s.look:1);}catch{} look=[0,1,2].includes(+look)?+look:1; setLK(look);
   let stream=null,far=null,terrain=null,water=null,sky=null; const modules=[],failed={};
   const env=createEnv(ctx); env.season=season; env.time=num('t')??(season==='winter'?14:15.6); env.weather=WEATHER[Q.get('weather')]?Q.get('weather'):'clear';
   const app={ctx,env,base,THREE,on,emit,world:{},roads:null,travel:null,ui:null,start:START,weathers:Object.keys(WEATHER),hours:env.time,season,weather:env.weather,modules,layers:{},params:Q,

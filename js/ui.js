@@ -21,7 +21,7 @@ export default function create(app) {
   const T = app.travel, S = T.state, nav = T.nav, root = document.getElementById('ui'), base = app.base ?? app.ctx?.base ?? '';
   if (new URLSearchParams(location.search).get('noui')) { root.hidden = true; return { update() { } }; }
   fetch(base + 'css/overpass.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new FontFace('Overpass', b, { weight: '100 900' }).load()).then(f => { document.fonts.add(f); map?.chainsReady(); }).catch(() => { });
-  const set = Object.assign({ hours: app.hours ?? app.time ?? 10, season: app.season ?? app.ctx?.season ?? 'summer', weather: app.weather ?? 'clear', quality: 'auto', look: app.look || 0, side: false }, readStore().set);
+  const set = Object.assign({ hours: app.hours ?? app.time ?? 10, season: app.season ?? app.ctx?.season ?? 'summer', weather: app.weather ?? 'clear', quality: 'auto', look: app.look || 0, side: false }, readStore().set, { lv: 2 });
 
   root.innerHTML = `
   <div class="hud">
