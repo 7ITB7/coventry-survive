@@ -1,6 +1,6 @@
 // Zombie renderer: modular bodies (head, hair, top, trousers, arms, shoes) pulled from data textures, one draw call per detail level,
-import {cel,FOOTV,FOOTF,footing} from './cel.js';
-import {LK} from '../look.js';
+import {cel,FOOTV,FOOTF,footing,footBias} from './cel.js';
+import {LK,GLK} from '../look.js';
 import {createGore} from './gore.js';
 import gear,{KD} from './zgear.js';
 // skeleton posed on the CPU every frame (procedural clips + two-bone leg IK, so feet stay planted). Notes: out/game/NOTES_zombies.md
@@ -8,6 +8,11 @@ const NB=24, ROWW=NB*3+9, NM=40, SLOTS=8, PN=52;
 // ---- rest skeleton (metres, facing -z, +x = the figure's right)
 const HP=[.092,.93,.006],KN=[.105,.50,-.004],AN=[.112,.085,.026],SH=[.182,1.402,.022],EL=[.352,1.187,.03],WR=[.49,.973,.002],FG=[.541,.894,-.008];
 const J=[[0,.96,.006],[0,1.07,.01],[0,1.22,.014],[0,1.485,.034],[0,1.565,.016],[0,1.640,.002]], CLAV=[.03,1.43,.01], BALL=[.125,.022,-.098], HEEL=[.112,.02,.07];
+/** how much blood is near each place of the picture sheet: a small, soft copy of its red. One cheap look at this replaces a blurred one into the big sheet */
+function bloodMap(THREE,im){ const w=256,h=Math.round(w*im.height/im.width),W=w*2,c=document.createElement('canvas'); c.width=W;c.height=h*2; const q=c.getContext('2d',{willReadFrequently:true}); q.imageSmoothingQuality='high'; q.drawImage(im,0,0,W,h*2); const d=q.getImageData(0,0,W,h*2).data,a=new Float32Array(w*h),o=new Uint8Array(w*h);
+  for(let i=0;i<d.length/4;i++){ const m=d[i*4+3]/127.5-1; if(m<=0)continue; const k=(((d[i*4]/255)**2.2*1.5-(d[i*4+1]/255)**2.2*2.55)-.02)/.05,s=Math.min(1,Math.max(0,k)); a[(i/W>>1)*w+(i%W>>1)]+=m*s*s*(3-2*s)*.25; }
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){ let t=0; for(let j=-1;j<2;j++)for(let i=-1;i<2;i++)t+=a[Math.min(h-1,Math.max(0,y+j))*w+Math.min(w-1,Math.max(0,x+i))]*(i?1:2)*(j?1:2); o[y*w+x]=Math.min(255,t/16*330); }
+  const t=new THREE.DataTexture(o,w,h,THREE.RedFormat); t.minFilter=t.magFilter=THREE.LinearFilter; t.unpackAlignment=1; t.needsUpdate=true; return t; }
 export const CLIPS={idle:{loop:true},walk:{loop:true,tied:'m/s'},run:{loop:true,tied:'m/s'},attack:{loop:true,len:1.15,hit:.46},hit:{loop:false,len:.62},climb:{loop:true,len:1.0,hit:.38},die:{loop:false,len:1.55}};
 const lin=h=>{const n=parseInt(h.slice(1),16),f=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;return [f(n>>16),f(n>>8&255),f(n&255)];};
 const SKIN=['#a8b48f','#98a88c','#b6b394','#8fa084','#a3a5a4','#8d9472','#7f8a72','#9a9c7c','#93a99a'].map(lin);
@@ -116,7 +121,7 @@ export default async function create(ctx,{max=40}={}){
   const bd=new Float32Array(ROWW*max*4),bt=new THREE.DataTexture(bd,ROWW,max,THREE.RGBAFormat,THREE.FloatType); bt.minFilter=bt.magFilter=THREE.NearestFilter;bt.generateMipmaps=false;bt.needsUpdate=true;
   const pre=s=>mods.map((m,i)=>m.n.startsWith(s)?i:-1).filter(i=>i>=0),hl_=(m,L)=>m.l[L===0&&/^hair_/.test(m.n)?1:L],cap=(L,a)=>Math.max(...a.map(i=>hl_(mods[i],L)[2]))*3, SM=[pre('head_'),pre('top_'),pre('bot_'),[ix.arm,ix.hand],[ix.arm,ix.hand],[ix.boot,ix.sneaker],[ix.boot,ix.sneaker],pre('hair_')];
   const uInk={value:new THREE.Color(1,1,1)},zPx={value:.0011};
-  const uG={zV:{value:vt},zB:{value:bt},zA:{value:tA},zN:{value:tN},zF:zF,zFr:zFr,uNz:{value:ctx.noise||null},zDim:{value:1},zPx:zPx,uInk:uInk,uSunC:ctx.u?.uSunCol||{value:new THREE.Color(1,1,1)},uSunW:ctx.u?.uSun||{value:new THREE.Vector3(0,1,0)},zNight:ctx.u?.uNight||{value:0},zHead:{value:0}};
+  const uG={zV:{value:vt},zB:{value:bt},zA:{value:tA},zN:{value:tN},zF:zF,zFr:zFr,uNz:{value:ctx.noise||null},zBl:{value:bloodMap(THREE,tA.image)},zBi:{value:0},zDim:{value:1},zPx:zPx,uInk:uInk,uSunC:ctx.u?.uSunCol||{value:new THREE.Color(1,1,1)},uSunW:ctx.u?.uSun||{value:new THREE.Vector3(0,1,0)},zNight:ctx.u?.uNight||{value:0},zHead:{value:0}};
   const LODS=[0,1,2].map(L=>{const sl=new Int32Array(SLOTS+1);SM.forEach((a,i)=>sl[i+1]=sl[i]+cap(L,a.filter(x=>x!=null)));return {L,slot:sl,n:sl[SLOTS],mod:Int32Array.from({length:NM*2},(_,i)=>{const m=mods[i>>1];return !m?0:i&1?hl_(m,L)[2]*3:hl_(m,L).first;})};});
   const VMAIN=/* glsl */`
   int zr=int(zRow+.5), zk=0, zi=gl_VertexID; for(int s=0;s<${SLOTS};s++) if(zi>=zSlot[s]) zk=s; int zl=zi-zSlot[zk];
@@ -138,28 +143,31 @@ export default async function create(ctx,{max=40}={}){
     zTint=vec4(zk==0||zk==3||zk==4?cs.rgb:zk==1?ct.rgb:zk==2?cb.rgb:zk==7?ch.rgb:vec3(1.),float(zk)); zFx=vec4(cs.w,ct.w,cb.w,ch.w); if(cq!=0u){ vec3 cc=vec3((cq>>16)&255u,(cq>>8)&255u,cq&252u)/255.; zTint=vec4(cc*cc,(cq&1u)==1u?10.:9.); }
   }`;
   const vpars=/* glsl */`uniform highp usampler2D zV; uniform highp sampler2D zB; uniform highp ivec2 zMod[${NM}]; uniform int zSlot[${SLOTS+1}]; in float zRow; out vec2 zUv; out vec4 zTint,zFx; out vec3 zRest,zR0,zR1,zR2,zNv; flat out vec4 zFace;\n`;
+  // worked out per body point instead of per pixel: large blotches of dirt and rot. The feet are pulled a hair towards the eye, so that a road painted after them cannot cover the soles
+  const SLOW=/* glsl */`${GLK}uniform sampler2D uNz; uniform float zBi; out vec3 zGr;\n`, SLOWV=/* glsl */`
+  zGr=covLook.x>.5?clamp((textureLod(uNz,(zRest.xy+zRest.z*vec2(.83,.24))*2.7+zFace.w*7.3,3.).xyz-.5)*vec3(1.2,1.2,1.4)+.5,0.,1.):vec3(.5);`;
   const fpars=/* glsl */`uniform sampler2D zA,zN; uniform float zNight,zHead,zDim; uniform sampler2D zF,uNz; uniform vec2 zFr; uniform vec3 uSunW,uSunC; in vec3 zNv; flat in vec4 zFace; in vec2 zUv; in vec4 zTint,zFx; in vec3 zRest,zR0,zR1,zR2; float zMask,zAO,zEye,zWet; bool zSkin,zHair;
 float zRed(vec4 t){ return clamp(t.a*2.-1.,0.,1.)*smoothstep(.02,.07,t.r*1.5-t.g*2.55); }
 /** the new look: what months outside do to skin and cloth, and blood that has soaked in and dried */
-vec3 grave(vec4 t,bool hd){ float id=zFace.w; vec3 r=zRest; vec2 rp=r.xy+r.z*vec2(.83,.24); vec4 n=texture2D(uNz,rp*2.7+id*7.3),f=texture2D(uNz,rp*12.3+id); n=clamp((n-.5)*1.2+.5,0.,1.); f=clamp((f-.5)*1.2+.5,0.,1.);
- vec4 s=texture2D(zA,zUv,1.4),q=texture2D(zA,zUv,3.4); float red0=zRed(t),red=smoothstep(.03,.38,red0+zRed(s)*.9); vec3 c;
+vec3 grave(vec4 t,bool hd){ float id=zFace.w; vec3 r=zRest,n=zGr,f=clamp((texture2D(uNz,(r.xy+r.z*vec2(.83,.24))*12.3+id).rgb-.5)*1.2+.5,0.,1.); float red=smoothstep(.03,.38,zRed(t)*1.9); vec3 c;
  float m=smoothstep(.62,.96,clamp(t.a*2.-1.,0.,1.))*(1.-red);
- if(zSkin){ vec3 tn=zTint.rgb; float l=dot(tn,vec3(.3,.6,.1)); tn=mix(vec3(l),tn,.42)*vec3(1.04,.97,.86)*1.02; c=mix(tn*(.80+.34*dot(s.rgb,vec3(.33))/.62*.62),t.rgb*1.5*tn/max(l,.05)*.55,m*.5);
+ if(zSkin){ vec3 tn=zTint.rgb; float l=dot(tn,vec3(.3,.6,.1)); tn=mix(vec3(l),tn,.42)*vec3(1.04,.97,.86)*1.02; c=mix(tn*(.80+.1122*(t.r+t.g+t.b)),t.rgb*1.5*tn/max(l,.05)*.55,m*.5);
   c=mix(c,c*vec3(.66,.46,.52),smoothstep(.52,.74,n.r)*.72); c=mix(c,c*vec3(.60,.66,.44),smoothstep(.56,.78,n.g)*.55); c*=.78+.44*f.g; c=mix(c,vec3(.070,.045,.034),smoothstep(.63,.80,f.r*.55+n.b*.45)*.70);
   float v=abs(texture2D(uNz,r.xy*4.3+r.z*2.+id*5.).g-.5); c=mix(c,c*vec3(.50,.47,.62),smoothstep(.030,.004,v)*.55); }
  else if(zHair) c=t.rgb*1.5*zTint.rgb*(.70+.5*f.r);
  else if(zTint.a>4.5){ c=mix(t.rgb*1.5,vec3(dot(t.rgb,vec3(.5))),.35)*.42*(.65+.65*f.g); c=mix(c,vec3(.060,.047,.034),smoothstep(.40,.70,n.g*.6+f.b*.4)*.75); }
- else { vec3 w=mix(t.rgb,s.rgb,.55)*1.5; w=mix(vec3(dot(w,vec3(.33))),w,.6); c=mix(w*zTint.rgb,mix(t.rgb*1.5,zTint.rgb,.45)*.60,m*.8); if(red>.0) c=mix(c,zTint.rgb*1.05,red);
+ else { vec3 w=t.rgb*1.5; w=mix(vec3(dot(w,vec3(.33))),w,.6); c=mix(w*zTint.rgb,mix(t.rgb*1.5,zTint.rgb,.45)*.60,m*.8); if(red>.0) c=mix(c,zTint.rgb*1.05,red);
   c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,.80); c*=.74+.50*f.g; float g=smoothstep(.48,.76,n.g*.62+f.b*.38); c=mix(c,c*vec3(.55,.48,.40),g*.80); float lo=smoothstep(.62,.02,r.y+(n.r-.5)*.35); c=mix(c,vec3(.085,.066,.046)*(.6+.8*f.r),lo*.62); }
- float am=mix(.34,1.0,fract(id*13.7)),so=zRed(q)*am,h=so*.95+red*am*.30+(f.r-.5)*.62+(n.b-.5)*.40,st=smoothstep(.06,.46,so+(f.b-.5)*.40+(n.b-.5)*.25)*step(.015,so),co=smoothstep(.40,.60,h)*smoothstep(.05,.25,so);
+ float am=mix(.34,1.0,fract(id*13.7)),so=texture2D(zBl,zUv).r*am; zWet=0.; if(so<.015) return c; // no blood near
+ float h=so*.95+red*am*.30+(f.r-.5)*.62+(n.b-.5)*.40,st=smoothstep(.06,.46,so+(f.b-.5)*.40+(n.b-.5)*.25),co=smoothstep(.40,.60,h)*smoothstep(.05,.25,so);
  c=mix(c,c*vec3(.40,.17,.13)+vec3(.010,.0012,.0010),st*.92); c=mix(c,mix(vec3(.018,.0036,.0030),vec3(.052,.0046,.0044),smoothstep(.40,.85,f.g*.6+n.r*.4)),co*.94); zWet=co*smoothstep(.45,.70,f.g)*step(.45,fract(id*5.3)); return c; }
 \n`;
-  const {CELB,CELP,CELO}=cel(THREE,{hair:1,wet:1});
+  const {CELB,CELP,CELO,CELM,CELE}=cel(THREE,{hair:1,wet:1});
   const mats=[],uni=L=>({...uG,zMod:{value:LODS[L].mod},zSlot:{value:LODS[L].slot}});
-  function mainMat(L){ const m=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,forceSinglePass:true,depthWrite:true,roughness:.85,metalness:0,envMapIntensity:.55}); const U=uni(L);
-    m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+vpars).replace('#include <beginnormal_vertex>',VMAIN+'\nvec3 objectNormal=zNn;').replace('#include <begin_vertex>','vec3 transformed=zP;');
-      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+fpars).replace('#include <map_fragment>',/* glsl */`
-  vec4 zt=texture2D(zA,zUv); bool zAt=zTint.a>8.5; if(zAt) zt=vec4(vec3(.6667),.5); if(zt.a<.27) discard; if(zFx.y>0.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<zFx.y) discard;
+  function mainMat(L){ const m=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,transparent:L!==0,blending:THREE.NoBlending,forceSinglePass:true,depthWrite:true,roughness:.85,metalness:0,envMapIntensity:.55}); const U=uni(L);
+    m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+vpars+SLOW).replace('#include <beginnormal_vertex>',VMAIN+SLOWV+'\nvec3 objectNormal=zNn;').replace('#include <begin_vertex>','vec3 transformed=zP;').replace('#include <project_vertex>','#include <project_vertex>\n gl_Position.z-=zBi*gl_Position.w*step(zRest.y,.16);');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nin vec3 zGr; uniform sampler2D zBl;\n'+fpars).replace('#include <map_fragment>',/* glsl */`
+  vec4 zt=texture2D(zA,zUv,covLook.x>.5&&zTint.a<6.5?.8:0.); bool zAt=zTint.a>8.5; if(zAt) zt=vec4(vec3(.6667),.5); if(zt.a<.27) discard; if(zFx.y>0.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<zFx.y) discard;
   zMask=clamp(zt.a*2.-1.,0.,1.); vec3 zc=zt.rgb*1.5; zWet=zMask*smoothstep(.02,.07,zc.r-zc.g*1.7)*step(zTint.a,4.5); bool zHd=zTint.a<.5; zHair=zTint.a>6.5&&!zAt; zSkin=zHd||(zTint.a>2.5&&zTint.a<4.5); zEye=0.;
   if(covLook.x>.5){ if(zAt){ vec4 gn=texture2D(uNz,zRest.xy*5.+zRest.z*3.),gm=texture2D(uNz,zRest.zy*2.3+zRest.x*1.7+.3); zc=mix(max(zTint.rgb,vec3(.034,.032,.030)),vec3(.33),smoothstep(.30,.75,dot(zTint.rgb,vec3(.33)))*.45)*(.42+.80*gn.g); zc=mix(zc,vec3(.075,.050,.032)*(.5+gn.r),smoothstep(.50,.72,gm.g*.65+gn.b*.35)*.60); zWet=0.; zEye=0.; if(zTint.a>9.5){ float vn=abs(gm.g-.5)*2.; zc=zTint.rgb*.35; zMask=mix(.16,1.,smoothstep(.02,.16,vn))*(.55+.75*gn.r); zWet=.8; } } else zc=grave(zt,zHd); } else { zc=mix(zc,vec3(.30,.026,.030),zWet); zc*=pow(zTint.rgb,vec3(1.-zMask*zMask)); zWet=0.; }
   if(zHd&&zRest.z<-.018){ vec2 fu=vec2(zRest.x/.134+.5,(1.712-zRest.y)/.134); float fe=zRest.y>1.6185?zFace.y:zFace.z; if(fu.x>.004&&fu.x<.996&&fu.y>.004&&fu.y<.996){ vec4 fc=textureGrad(zF,vec2((fu.x+fe)*.25,(fu.y+zFace.x-zFr.x)*zFr.y),dFdx(fu)*vec2(.25,zFr.y),dFdy(fu)*vec2(.25,zFr.y)); vec3 fq=fc.rgb/max(fc.a,.001)*step(.001,fc.a); zc=mix(zc,fq,fc.a); float el=length(vec2(abs(zRest.x)-.0326,zRest.y-1.654)); zEye=covLook.x>.5?smoothstep(.0062,.0040,el)*smoothstep(.08,.22,dot(fq,vec3(.4,.5,.1)))*.8:smoothstep(.010,.006,el)*smoothstep(.35,.7,dot(fq,vec3(.4,.5,.1))*fc.a); if(covLook.x>.5) zWet=max(zWet*(1.-fc.a),smoothstep(.013,.008,el)*.5*fc.a); } }
@@ -167,16 +175,17 @@ vec3 grave(vec4 t,bool hd){ float id=zFace.w; vec3 r=zRest; vec2 rp=r.xy+r.z*vec
   vec3 zn=texture2D(zN,zUv).xyz*2.-1.; zn=normalize(vec3(dot(zR0,zn),dot(zR1,zn),dot(zR2,zn))); if(zHair||zHd||zAt) zn=normalize(zNv); vec3 normal=normalize((viewMatrix*vec4(zn,0.)).xyz);
   float faceDirection=gl_FrontFacing?1.:-1.; if(!gl_FrontFacing){ normal=-normal; diffuseColor.rgb*=zTint.a>6.5?.72:.38; } vec3 nonPerturbedNormal=normal;`).replace('#include <normal_fragment_maps>','')
       .replace('#include <roughnessmap_fragment>',`float roughnessFactor=1.;`)
-      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n float zf=max(0.,dot(normal,normalize(vViewPosition))); totalEmissiveRadiance+=vec3(.95,.80,.48)*zEye*zNight*(.35+.60*zf); totalEmissiveRadiance+=vec3(.55,.16,.12)*zFx.x*(.35+.65*(1.-zf))*(covLook.x>.5?.20:1.); if(zTint.a>9.5) totalEmissiveRadiance+=zTint.rgb*(.45+1.8*zFx.w)*(covLook.x>.5?zMask*(.05+.50*zf*zf):.6+.4*zf);`).replace('#include <lights_physical_pars_fragment>',CELP).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n material.specularColor=vec3(0.); material.specularF90=0.;').replace('#include <lights_fragment_begin>',CELB).replace('#include <opaque_fragment>',CELO); };
-    m.customProgramCacheKey=()=>'zombie5'; mats.push(m); return m; }
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n float zf=max(0.,dot(normal,normalize(vViewPosition))); totalEmissiveRadiance+=vec3(.95,.80,.48)*zEye*zNight*(.35+.60*zf); totalEmissiveRadiance+=vec3(.55,.16,.12)*zFx.x*(.35+.65*(1.-zf))*(covLook.x>.5?.20:1.); if(zTint.a>9.5) totalEmissiveRadiance+=zTint.rgb*(.45+1.8*zFx.w)*(covLook.x>.5?zMask*(.05+.50*zf*zf):.6+.4*zf);`).replace('#include <lights_physical_pars_fragment>',CELP).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n material.specularColor=vec3(0.); material.specularF90=0.;').replace('#include <lights_fragment_begin>',CELB).replace('#include <lights_fragment_maps>',CELM).replace('#include <lights_fragment_end>',CELE).replace('#include <opaque_fragment>',CELO); };
+    m.customProgramCacheKey=()=>'zombie6'; mats.push(m); return m; }
   /* ink line: the same figure drawn inside out and a hair fatter, in a dark shade of its own colours */
   function inkMat(L){ const m=new THREE.MeshBasicMaterial({side:THREE.BackSide}); const U=uni(L); m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float zPx;\n'+vpars).replace('#include <begin_vertex>',VMAIN+'\n{ vec3 wq=(modelMatrix*vec4(zP,1.)).xyz; float dq=distance(wq,cameraPosition); float iw=clamp(dq*zPx,.0008,.0075); if(zTint.a>6.5&&zTint.a<7.5) iw*=.75; zP+=zNn*iw; } vec3 transformed=zP;');
-      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uInk;\n'+fpars).replace('#include <map_fragment>','vec4 zt=texture2D(zA,zUv); bool zAt=zTint.a>8.5; if(zAt) zt=vec4(vec3(.6667),.5); if(zt.a<.27) discard; if(zFx.y>0.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<zFx.y) discard; float zq=clamp(zt.a*2.-1.,0.,1.); vec3 zc=zt.rgb*1.5; zc*=pow(zTint.rgb,vec3(1.-zq*zq)); zc=mix(zc,zc.rrr*vec3(.6,.3,.26),0.); bool sk=zTint.a<.5||(zTint.a>2.5&&zTint.a<4.5); diffuseColor.rgb=mix(zc,vec3(dot(zc,vec3(.33))),.25)*(sk?vec3(.20,.10,.10):vec3(.13))*uInk*zDim;'); }; m.customProgramCacheKey=()=>'zombieInk2'; mats.push(m); return m; }
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n#define zGr vec3(.5)\n#define zBl uNz\nuniform vec3 uInk;\n'+fpars).replace('#include <map_fragment>','vec4 zt=texture2D(zA,zUv); bool zAt=zTint.a>8.5; if(zAt) zt=vec4(vec3(.6667),.5); if(zt.a<.27) discard; if(zFx.y>0.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<zFx.y) discard; float zq=clamp(zt.a*2.-1.,0.,1.); vec3 zc=zt.rgb*1.5; zc*=pow(zTint.rgb,vec3(1.-zq*zq)); zc=mix(zc,zc.rrr*vec3(.6,.3,.26),0.); bool sk=zTint.a<.5||(zTint.a>2.5&&zTint.a<4.5); diffuseColor.rgb=mix(zc,vec3(dot(zc,vec3(.33))),.25)*(sk?vec3(.20,.10,.10):vec3(.13))*uInk*zDim;'); }; m.customProgramCacheKey=()=>'zombieInk2'; mats.push(m); return m; }
   function depthMat(L){ const m=new THREE.MeshDepthMaterial({side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking}); const U=uni(L); m.onBeforeCompile=s=>{Object.assign(s.uniforms,U); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+vpars).replace('#include <begin_vertex>',VMAIN+'\nvec3 transformed=zP;');}; m.customProgramCacheKey=()=>'zombieDepth2'; mats.push(m); return m; }
-  // roads are transparent ribbons (renderOrder -10) with a depth offset: figures draw after them, or the road would cover their soles
+  // roads are transparent ribbons (renderOrder -10) with a depth offset: figures draw after them, or the road would cover their soles. The near ones (level 0) come before everything,
+  // because they hide a good part of the picture that then never has to be painted; footBias() keeps their soles above the road
   const group=new THREE.Group(); group.name='zombies'; const geos=[];
   function layer(L,shadow,ink){ const g=new THREE.InstancedBufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Uint8Array(LODS[L].n),1)); const rows=new THREE.InstancedBufferAttribute(new Float32Array(max),1); rows.setUsage(THREE.DynamicDrawUsage); g.setAttribute('zRow',rows); g.instanceCount=0; g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6); geos.push(g);
-    const m=new THREE.Mesh(g,shadow?nullMat:ink?inkMat(L):mainMat(L)); m.frustumCulled=false; m.visible=false; m.renderOrder=-5; m.castShadow=!!shadow; m.receiveShadow=!shadow&&!ink; if(shadow)m.customDepthMaterial=depthMat(L); group.add(m); return {g,m,rows,n:0,tri:LODS[L].n/3}; }
+    const m=new THREE.Mesh(g,shadow?nullMat:ink?inkMat(L):mainMat(L)); m.frustumCulled=false; m.visible=false; m.renderOrder=shadow||ink||L?-5:-4; m.castShadow=!!shadow; m.receiveShadow=!shadow&&!ink; if(shadow)m.customDepthMaterial=depthMat(L); group.add(m); return {g,m,rows,n:0,tri:LODS[L].n/3}; }
   const nullMat=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}); mats.push(nullMat);
   const main=[layer(0),layer(1),layer(2)],inks=[layer(0,false,true),layer(1,false,true),null],inkR=[0,12,20,30], shN=layer(1,true), shF=layer(2,true);
   for(const [q,far] of [[shN,0],[shF,1]]){ q.m.onBeforeRender=()=>{q.g.instanceCount=0;}; q.m.onBeforeShadow=(r,o,c,sc)=>{const near=sc.right-sc.left<90; q.g.instanceCount=near!==!!far?q.n:0;}; }
@@ -237,7 +246,7 @@ vec3 grave(vec4 t,bool hd){ float id=zFace.w; vec3 r=zRest; vec2 rp=r.xy+r.z*vec
     { const i=o+4*12,x=0,y=1.665,w=-.01; z.hp[0]=bd[i]*x+bd[i+1]*y+bd[i+2]*w+bd[i+3]+O.x;z.hp[1]=bd[i+4]*x+bd[i+5]*y+bd[i+6]*w+bd[i+7]+O.y;z.hp[2]=bd[i+8]*x+bd[i+9]*y+bd[i+10]*w+bd[i+11]+O.z; } }
   const fr6=new THREE.Frustum(),pmv=new THREE.Matrix4(),sph=new THREE.Sphere(new THREE.Vector3(),1.25); const ord=[]; let poseMs=0; const byDist=(a,b)=>a.dist-b.dist;
   const gore=ctx.gore||=createGore(ctx);
-  function update(dt,camPos){ const t0=performance.now(); gore.update(dt); if((LK.x?1:0)!==faceOf)faces(); const c=ctx.camera; cam.x=camPos?camPos.x:c.position.x;cam.y=camPos?camPos.y:c.position.y;cam.z=camPos?camPos.z:c.position.z; O.x=Math.round(cam.x/16)*16;O.y=Math.round(cam.y/16)*16;O.z=Math.round(cam.z/16)*16; group.position.set(O.x,O.y,O.z); group.updateMatrixWorld(true);
+  function update(dt,camPos){ const t0=performance.now(); gore.update(dt); if((LK.x?1:0)!==faceOf)faces(); const c=ctx.camera; uG.zBi.value=footBias(ctx); cam.x=camPos?camPos.x:c.position.x;cam.y=camPos?camPos.y:c.position.y;cam.z=camPos?camPos.z:c.position.z; O.x=Math.round(cam.x/16)*16;O.y=Math.round(cam.y/16)*16;O.z=Math.round(cam.z/16)*16; group.position.set(O.x,O.y,O.z); group.updateMatrixWorld(true);
     c.updateMatrixWorld(); pmv.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse); fr6.setFromProjectionMatrix(pmv,c.coordinateSystem,c.reversedDepth); for(const l of main)l.n=0; for(const l of inks)if(l)l.n=0; { const sk=ctx.u?.uSkyCol?.value,su=ctx.u?.uSunCol?.value; zPx.value=1.25*2*Math.tan(c.fov*PI/360)/Math.max(300,ctx.renderer.domElement.height); if(sk)uInk.value.setRGB((sk.r+su.r*.35)*.9,(sk.g+su.g*.35)*.9,(sk.b+su.b*.35)*.9,THREE.LinearSRGBColorSpace); } shN.n=shF.n=0; let nb=0; ord.length=0; const dk=Qd[q],zoom=Math.tan(c.fov*PI/360)/.6,shR=[0,24,34,48][q],k15=dt>0?dt/.16:0; let calm=true;
     for(let i=live.length-1;i>=0;i--){ const z=live[i]; if(z.fade>=0){z.fade+=dt/2;if(z.fade>=1){kill(z);continue;}}
       // time and stride: legs advance with the ground really covered
@@ -269,5 +278,5 @@ vec3 grave(vec4 t,bool hd){ float id=zFace.w; vec3 r=zRest; vec2 rp=r.xy+r.z*vec
     info(id){const z=of(id);return z?{height:z.kind==='crawler'?.6:z.h,radius:.27*z.scale*(z.scale>1.1?1.2:1),kind:z.kind}:null;},
     remove(id){const z=of(id);if(z)kill(z);}, fade(id){const z=of(id);if(z&&z.fade<0)z.fade=0;},
     setQuality(v){q=Math.max(0,Math.min(3,v|0));}, stats:()=>({live:live.length,lod:main.map(l=>l.n),shadow:shN.n,tris:main.reduce((a,l)=>a+l.n*l.tri,0)+(blob.visible?bg.instanceCount*2:0),shadowTris:shN.n*(shN.tri+shF.tri),calls:main.filter(l=>l.n).length+(blob.visible?1:0)+(pts.visible?1:0),shadowCalls:shN.n?2:0,ms:+poseMs.toFixed(2),triPer:LODS.map(l=>l.n/3)}),
-    debug:{Z,F,mods,LODS,vd,bd}, dispose(){group.parent?.remove(group);geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());[vt,bt,tA,tN,zF.value].forEach(t=>t?.dispose());tA.image.close?.();tN.image.close?.();live.length=0;Z.fill(null);}};
+    debug:{Z,F,mods,LODS,vd,bd}, dispose(){group.parent?.remove(group);geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());[vt,bt,tA,tN,zF.value,uG.zBl.value].forEach(t=>t?.dispose());tA.image.close?.();tN.image.close?.();live.length=0;Z.fill(null);}};
 }

@@ -3,10 +3,12 @@ import * as THREE from '../lib/three.module.js';
 import {Atmos,sunDir} from './atmos.js';
 import {SunLight} from './sunlight.js';
 import {LK,lookU,GLK} from './look.js';
+import {grade,setGrade,GRADE} from './grade.js';
 const {ShaderChunk:SC,UniformsLib,ShaderLib}=THREE;
 // Uniform values shared BY REFERENCE with every material: plain objects survive UniformsUtils.clone() (it only clones three.js types).
 const V=()=>({x:0,y:0,z:0,w:0});
-export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covMist:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()},covB:{value:new Float32Array(48)},...lookU}; haze.covHeadO.value.y=-.55;
+lookU.covGrade={value:grade};
+export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()},covB:{value:new Float32Array(48)},...lookU}; haze.covHeadO.value.y=-.55;
 export function patchShaders(){
   SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW; uniform vec4 covB[12];\n#endif';
   SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#endif';
@@ -18,15 +20,16 @@ export function patchShaders(){
  void covCut(){ if(covB[0].w<=0.) return; vec3 w=vFogW+cameraPosition; for(int i=0;i<12;i++){ vec4 b=covB[i]; if(b.w<=0.) return; vec3 d=w-b.xyz; float q=dot(d,d); if(q>b.w*b.w*4.) continue; q=sqrt(q)/b.w; float n=1.+.13*sin(w.x*7.3+w.y*3.1)*sin(w.y*8.1+w.z*2.7)+.09*sin(w.z*17.+w.y*13.)*sin(w.x*15.); if(q<n*.86) discard; covChar=max(covChar,smoothstep(1.9,.9,q*(2.-n))); } }
  #endif
  vec3 covHazeColor(vec3 v){ float l=length(v.xz); float s=l>1e-4?dot(v.xz/l,covHzS.xz):0.; return s>0.?mix(covHzA.rgb,covHzB.rgb,pow(s,covHzB.w)):mix(covHzA.rgb,covHzC.rgb,s*s); }
- vec3 covHaze(vec3 c){ float d=length(vFogW); vec3 v=vFogW/max(d,1e-3); float a=max(cameraPosition.y-150.,0.),q=vFogW.y*covHzS.y; float f=exp(-a*covHzS.y)*(abs(q)>1e-3?(1.-exp(-q))/q:1.);
-  vec3 e=exp(-d*(vec3(5.8e-6,13.5e-6,30e-6)+covHzA.w*f)); vec3 hz=covHazeColor(v); c=c*e+hz*(1.-e);
+ // what is close by has no haze to speak of (less than half a step of colour), so most pixels leave here. covHzS.w = how much the air thins out up where the camera is
+ vec3 covHaze(vec3 c){ float d=length(vFogW); if(covMist.x<=0.&&d*(3e-5+covHzA.w)<.0016) return c; float q=vFogW.y*covHzS.y,f=covHzS.w*(1.-q*(.5-q*(.166667-q*.0416667)));
+  vec3 m=d*vec3(5.8e-6,13.5e-6,30e-6),e=exp(-d*covHzA.w*f)*(1.-m*(1.-.5*m)); vec3 hz=covHazeColor(vFogW); c=c*e+hz*(1.-e);
   if(covMist.x>0.){ float k=covMist.y,y0=cameraPosition.y-covMist.z,q2=vFogW.y*k,g=covMist.x*exp(-clamp(y0*k,-3.,60.))*(abs(q2)>1e-3?(1.-exp(-clamp(q2,-20.,60.)))/q2:1.); c=mix(hz*covMist.w,c,exp(-min(d*g,12.))); }
   return c; }
 #endif`;
   SC.clipping_planes_fragment='#if defined(USE_FOG)&&defined(COV_BREAK)&&!defined(USE_BATCHING)\n covCut();\n#endif\n'+SC.clipping_planes_fragment; SC.color_fragment+='\n#if defined(USE_FOG)&&defined(COV_BREAK)&&!defined(USE_BATCHING)\n diffuseColor.rgb*=1.-.86*covChar;\n#endif';
   // drawn look for machines, houses and props: light falls in flat steps, sharp corners get a thin ink line
   SC.opaque_fragment=`#if defined(COV_CEL) && defined(STANDARD)
-{ vec3 cW=vec3(.2126,.7152,.0722), cE=totalEmissiveRadiance, cL=max(outgoingLight-cE,vec3(0.)); float cA=max(dot(diffuseColor.rgb,cW),.012), cX=log2(max(dot(cL,cW)/cA,1e-4))*COV_CEL, cF=fract(cX), cQ=floor(cX)+smoothstep(.40,.60,cF)+.5-.5;
+if(covLook.x<.5){ vec3 cW=vec3(.2126,.7152,.0722), cE=totalEmissiveRadiance, cL=max(outgoingLight-cE,vec3(0.)); float cA=max(dot(diffuseColor.rgb,cW),.012), cX=log2(max(dot(cL,cW)/cA,1e-4))*COV_CEL, cF=fract(cX), cQ=floor(cX)+smoothstep(.40,.60,cF)+.5-.5;
  cL*=mix(1.,exp2((cQ-cX)/COV_CEL),COV_CELK*(1.-covLook.x)); float cD=length(vViewPosition);
  #ifdef COV_INK
  float cI=smoothstep(COV_INK,COV_INK*2.4,length(fwidth(normalize(vNormal))))*(1.-smoothstep(9.,34.,cD)); cL*=1.-.78*cI*(1.-covLook.x);
@@ -48,17 +51,15 @@ export function patchShaders(){
   SC.tonemapping_pars_fragment=SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping( vec3 color ) {
   const mat3 I=mat3(vec3(0.856627153315983,0.137318972929847,0.11189821299995),vec3(0.0951212405381588,0.761241990602591,0.0767994186031903),vec3(0.0482516061458583,0.101439036467562,0.811302368396859));
   const mat3 O=mat3(vec3(1.1271005818144368,-0.1413297634984383,-0.14132976349843826),vec3(-0.11060664309660323,1.157823702216272,-0.11060664309660294),vec3(-0.016493938717834573,-0.016493938717834257,1.2519364065950405));
-  color*=toneMappingExposure*(1.+.42*covLook.x*(1.-1.30*covLook.w)); color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
+  if(covLook.x>.5){ covDone=true; return covFilm(color*(toneMappingExposure*(1.42-.546*covLook.w))); } // the new look: straight from the table in grade.js, ready for the screen
+  color*=toneMappingExposure; color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
   color=agxDefaultContrastApprox(color); float l=dot(color,vec3(.2126,.7152,.0722)); color=pow(max(color,0.),vec3(1.09))*1.03; l=dot(color,vec3(.2126,.7152,.0722)); color=l+(color-l)*1.13;
   color=O*color; color=pow(max(vec3(0.),color),vec3(2.2)); color=clamp(LINEAR_REC2020_TO_LINEAR_SRGB*color,0.,1.);
-  if(covLook.x>.5){ // film: deep greens, cool shade, warm light, a soft shoulder
-   float g=max(0.,color.g-max(color.r,color.b)); color+=vec3(.05,-.06,.0)*g; float b=max(0.,color.b-max(color.r,color.g)); color+=vec3(.0,.06,-.03)*b*(1.-.72*covLook.w);
-   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.10,0.); color*=mix(vec3(.95,1.0,1.035),vec3(1.035,1.0,.945),smoothstep(.02,.42,l)); color+=vec3(.002,.0075,.0085)*(1.-smoothstep(0.,.12,l))*smoothstep(.0,.02,l);
-   color=mix(color,color*color*(3.-2.*color),.22); return clamp(color,0.,1.); }
   // the painted look: richer color, cool lifted shade, warm light
   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.20,0.); color+=vec3(.010,.013,.034)*(1.-smoothstep(0.,.20,l))*smoothstep(.0,.02,l); color*=mix(vec3(1.),vec3(1.07,1.02,.93),smoothstep(.22,.75,l)); return clamp(color,0.,1.); }`);
   if(!SC.tonemapping_pars_fragment.includes('1.09')) console.warn('tone map patch failed');
-  SC.tonemapping_pars_fragment=GLK+SC.tonemapping_pars_fragment;
+  SC.tonemapping_pars_fragment=GLK+'uniform highp sampler3D covGrade; bool covDone=false;\n'+GRADE+'\n'+SC.tonemapping_pars_fragment;
+  SC.colorspace_fragment='#ifdef TONE_MAPPING\n if(!covDone)\n#endif\n'+SC.colorspace_fragment.trim();
   // diffuse sky light comes from the hemisphere light for every material; the environment map only adds reflections
   SC.lights_fragment_maps=SC.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );','');
   // headlights (driving) or a torch (walking) at night: one shared beam from the camera, for every lit material
@@ -68,12 +69,16 @@ export function patchShaders(){
   float bm=covHead.w>0.? smoothstep(.0,.35,al)*exp(-pow(sd/.42,2.))*smoothstep(.035,-.03,el)*exp(-pow(min(el+.05,0.)/.26,2.)) : smoothstep(.0,.2,al)*exp(-(sd*sd+el*el)/.055);
   if(bm>.002){ directLight.visible=true; directLight.direction=normalize(hp+(viewMatrix*vec4(0.,.32,0.,0.)).xyz); directLight.color=vec3(1.,.93,.80)*abs(covHead.w)*bm/(1.+hd*hd/260.); RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); } }
 #endif`);
+  // a surface turned away from the sun is dark anyway, so its shadow is not looked up (COV_LIT: how far light wraps around it, for leaves and skin)
+  SC.lights_fragment_begin='#ifndef COV_LIT\n#define COV_LIT 0.\n#endif\n'+SC.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getSunShadow(','( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > COV_LIT ) ? getSunShadow(');
+  // leaves and blades are busy enough that two looks into the shadow map do instead of five (COV_SH2: where)
+  { const k='shadow = (\n\t\t\t\t\ttexture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( 0, 5, phi )',t=i=>'texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( '+i+', 2, phi ) * radius, shadowCoord.z ) )'; if(!SC.shadowmap_pars_fragment.includes(k)) console.warn('shadow patch failed'); SC.shadowmap_pars_fragment=SC.shadowmap_pars_fragment.replace(k,'\n#ifdef COV_SH2\n if( COV_SH2 ) shadow = ( '+t(0)+' + '+t(1)+' ) * .5; else\n#endif\n'+k); }
   // shadow cascades are chosen by distance from the camera, not by depth
   SC.shadowmap_vertex=SC.shadowmap_vertex.replace('- mvPosition.z );','length( mvPosition.xyz ) );');
   // break up banding in skies and snow
   SC.dithering_fragment='#ifndef COV_NODITHER\n gl_FragColor.rgb += (fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;\n#endif';
   Object.assign(UniformsLib.fog,haze); for(const k in ShaderLib){const u=ShaderLib[k].uniforms; if(u&&u.fogColor) Object.assign(u,haze);}
-  const p=THREE.ShaderMaterial.prototype; p.onBeforeCompile=function(s){ if(s.uniforms&&!s.uniforms.covLook) s.uniforms.covLook=lookU.covLook; if(this.fog&&s.uniforms) for(const [k,v] of [['fogColor',new THREE.Color()],['fogNear',1],['fogFar',2]]) if(!s.uniforms[k]) s.uniforms[k]={value:v}; if(this.fog&&s.uniforms) for(const k in haze) if(!s.uniforms[k]) s.uniforms[k]=haze[k]; };
+  const p=THREE.ShaderMaterial.prototype; p.onBeforeCompile=function(s){ if(s.uniforms) for(const k in lookU) if(!s.uniforms[k]) s.uniforms[k]=lookU[k]; if(this.fog&&s.uniforms) for(const [k,v] of [['fogColor',new THREE.Color()],['fogNear',1],['fogFar',2]]) if(!s.uniforms[k]) s.uniforms[k]={value:v}; if(this.fog&&s.uniforms) for(const k in haze) if(!s.uniforms[k]) s.uniforms[k]=haze[k]; };
 }
 const lum=c=>.2126*c[0]+.7152*c[1]+.0722*c[2];
 export const WEATHER={clear:{m:3.2,ov:0,cloud:.36,vis:1},hazy:{m:9,ov:.1,cloud:.34,vis:3.2},overcast:{m:5,ov:.95,cloud:1,vis:2.2},snow:{m:6,ov:.98,cloud:1,vis:26},mist:{m:4,ov:.12,cloud:.3,vis:1.8}};
@@ -93,7 +98,7 @@ export function createEnv(ctx){
   const curve=l=>{ if(l<=B[0][0])return B[0][1]; for(let i=1;i<B.length;i++) if(l<=B[i][0]){const a=B[i-1],b=B[i],f=(l-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;} return 1; };
   E.compute=()=>{ E.dirty=false; const W=WEATHER[E.weather]||WEATHER.clear,day=DAY[E.season],dst=E.season!=='winter',snow=E.season==='winter';
     sunDir(day,E.time,dst,E.sunDir); sunDir((day+182)%365,E.time+12.6,dst,E.moonDir); if(LK.x&&E.sunDir.y>0){const v=E.sunDir,a=Math.asin(Math.min(1,v.y))*LK.z,h=Math.hypot(v.x,v.z)||1,c=Math.cos(a)/h;v.set(v.x*c,Math.sin(a),v.z*c);} const mus=E.sunDir.y,mum=E.moonDir.y;
-    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
+    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; if(LK.x)setGrade(LK.w); E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
     const sunVis=Math.min(1,Math.max(0,(mus+.018)/.03)); atm.trans(.2,Math.max(mus,.004),t); const Es=t.map((v,c)=>v*sunVis*(LK.x?[1.14,1.05,.92][c]:1));
     const mE=[.75e-6*.72,.75e-6*.86,.75e-6*1.2]; atm.trans(.2,Math.max(mum,.004),t); const mv=Math.min(1,Math.max(0,(mum+.02)/.06)); const Em=t.map((v,c)=>v*mE[c]*mv);
     // sky table for unit solar irradiance (sun + faint moon + night glow)
@@ -122,14 +127,14 @@ export function createEnv(ctx){
     const at=(az,y)=>{const x=Math.round(az/Math.PI*(LW-1)),o=(y*LW+x)*3;return [lutF[o]*k,lutF[o+1]*k,lutF[o+2]*k];}, y=8,a=at(Math.PI/2,y),b0=at(0,y),m45=at(Math.PI/4,y),c0=at(Math.PI,y);
     const f=(lum(m45)-lum(a))/Math.max(1e-9,lum(b0)-lum(a)); const p=Math.min(24,Math.max(1.2,Math.log(Math.max(1e-4,Math.min(.95,f)))/Math.log(.7071)));
     const mieB=(6.5e-6*(W.m/3.2))*W.vis*1.6; const set=(o,v,w)=>{o.x=v[0];o.y=v[1];o.z=v[2];o.w=w;};
-    set(haze.covHzA.value,a,mieB);set(haze.covHzB.value,b0.map(v=>v*Math.min(1,(5*lum(a)+.4)/lum(b0))),p);set(haze.covHzC.value,c0,0); const sd=E.sunDir,hh=Math.hypot(sd.x,sd.z)||1; set(haze.covHzS.value,[sd.x/hh,1/1100,sd.z/hh],0);
+    set(haze.covHzA.value,a,mieB);set(haze.covHzB.value,b0.map(v=>v*Math.min(1,(5*lum(a)+.4)/lum(b0))),p);set(haze.covHzC.value,c0,0); const sd=E.sunDir,hh=Math.hypot(sd.x,sd.z)||1; set(haze.covHzS.value,[sd.x/hh,1/1100,sd.z/hh],haze.covHzS.value.w||1);
     const mist=E.weather==='mist'?.0032:0; set(haze.covMist.value,[mist,1/9,E.mistY||163],1.3);
     {const q=at(Math.PI*.6,24);haze.covHzW.value.x=q[0];haze.covHzW.value.y=q[1];haze.covHzW.value.z=q[2];} scene.fog.color.setRGB(...a,THREE.LinearSRGBColorSpace); E.sunHoriz=[sd.x/hh,sd.z/hh]; E.envAge=1e9; renderer.shadowMap.needsUpdate=true; for(const f of E.listeners) f(E);
   };
   // reflections
   let pm=null,rt=null; const envScene=new THREE.Scene(); E.envScene=envScene;
   E.refreshEnv=()=>{ if(!envScene.children.length)return; pm=pm||new THREE.PMREMGenerator(renderer); const old=rt,tm=renderer.toneMapping; renderer.toneMapping=THREE.NoToneMapping; rt=pm.fromScene(envScene,0,.1,100,{size:128}); renderer.toneMapping=tm; scene.environment=rt.texture; scene.environmentIntensity=1; if(old)old.dispose(); E.envAge=0; };
-  let sAge=0; E.update=(dt,cam,ground)=>{ if(E.dirty){const n=performance.now();if(!E._c||n-E._c>110){E._c=n;E.compute();}} E.envAge+=dt; if(E.envAge>1e8||(E.wantEnv&&E.envAge>2)){E.wantEnv=false;E.refreshEnv();}
+  let sAge=0; E.update=(dt,cam,ground)=>{ haze.covHzS.value.w=Math.exp(-Math.max(0,cam.position.y-150)/1100); if(E.dirty){const n=performance.now();if(!E._c||n-E._c>110){E._c=n;E.compute();}} E.envAge+=dt; if(E.envAge>1e8||(E.wantEnv&&E.envAge>2)){E.wantEnv=false;E.refreshEnv();}
     const alt=Math.max(0,cam.position.y-ground),sh=sun.shadow; sh.near0=Math.max(E.near0||24,alt*1.6); sh.dist=Math.max(E.shadowDist*(LK.x&&!LK.y?.7:1),Math.min(900,alt*3.2)); sAge+=dt; if(sh.stale(cam)||sAge>(E.shadowEvery||.12)){renderer.shadowMap.needsUpdate=true;sAge=0;} };
   E.contextLost=()=>{pm=null;rt=null;scene.environment=null;E.envAge=1e9;};
   return E;

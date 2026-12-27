@@ -1,6 +1,6 @@
 // Animals: The four dogs and the local wildlife. One sculpted mesh per kind pulled from data textures, one draw call per detail level,
 import {cel} from './cel.js';
-import {LK} from '../look.js';
+import {LK,GMIST} from '../look.js';
 // 31-bone skeleton posed on the CPU (procedural gaits, two-bone leg IK, planted feet). Notes: out/game/NOTES_animals.md
 const SHELLS=9,NB=31,ROWW=NB*3+8,PN=62,NM=16;
 const S=Math.sin,C=Math.cos,PI=Math.PI,D=PI/180,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x);},fr=x=>x-Math.floor(x),mix=(a,b,k)=>a+(b-a)*k;
@@ -106,7 +106,7 @@ export default async function create(ctx,{max=24}={}){
     vec4 ph=vec4(p,1.); zP=vec3(dot(r0,ph),dot(r1,ph),dot(r2,ph)); zNn=normalize(vec3(dot(r0.xyz,n),dot(r1.xyz,n),dot(r2.xyz,n))); zR0=r0.xyz;zR1=r1.xyz;zR2=r2.xyz; zNv=zNn; }`;
   const vpars=/* glsl */`uniform highp usampler2D zV; uniform highp sampler2D zB; uniform highp ivec2 zMod[${NM}]; in float zRow; out vec2 zUv; out vec4 zTint,zFx; out vec3 zR0,zR1,zR2,zNv;\n#ifdef FURRY\nout vec4 zFur; out vec3 zRest;\n#endif\n`;
   const fpars=/* glsl */`uniform sampler2D zA,zN; uniform float zNight,zDim; in vec2 zUv; in vec4 zTint,zFx; in vec3 zR0,zR1,zR2,zNv; uniform vec3 uSunW,uSunC; float zGl; const bool zSkin=false;\n#ifdef FURRY\nin vec4 zFur; in vec3 zRest;\n#endif\n`;
-  const {CELB,CELP,CELO}=cel(THREE);
+  const {CELB,CELP,CELO,CELM,CELE}=cel(THREE,{refl:'zGl>=.5'});
   const mats=[],uni=L=>({...uG,zMod:{value:LODS[L].mod}});
   function mainMat(L,fur){ const m=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,forceSinglePass:true,depthWrite:true,roughness:.8,metalness:0,envMapIntensity:.6}); const U=uni(L);
     m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U); const df=fur?'\n#define FURRY\n':'\n'; s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>'+df+vpars).replace('#include <beginnormal_vertex>',VMAIN+'\nvec3 objectNormal=zNn;').replace('#include <begin_vertex>','vec3 transformed=zP;');
@@ -120,8 +120,8 @@ export default async function create(ctx,{max=24}={}){
   float faceDirection=gl_FrontFacing?1.:-1.; if(!gl_FrontFacing){ normal=-normal; diffuseColor.rgb*=.4; } vec3 nonPerturbedNormal=normal;`).replace('#include <normal_fragment_maps>','')
       .replace('#include <roughnessmap_fragment>',`float roughnessFactor=mix(1.,.16,zGl);`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>\n float zf=max(0.,dot(normal,normalize(vViewPosition))); totalEmissiveRadiance+=vec3(.50,.85,.50)*smoothstep(.86,.98,zt.a)*zNight*pow(zf,3.)*.35*zFx.z; totalEmissiveRadiance+=vec3(.55,.16,.12)*zFx.x*(.35+.65*(1.-zf))*(covLook.x>.5?.20:1.); totalEmissiveRadiance+=diffuseColor.rgb*pow(1.-zf,3.)*.10*(1.-zGl)*(1.-zNight*.8);`)
-      .replace('#include <lights_physical_pars_fragment>',CELP).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n if(zGl<.5){ material.specularColor=vec3(0.); material.specularF90=0.; }').replace('#include <lights_fragment_begin>',CELB).replace('#include <opaque_fragment>',CELO); };
-    m.customProgramCacheKey=()=>'animal1'+(fur?'f':''); mats.push(m); return m; }
+      .replace('#include <lights_physical_pars_fragment>',CELP).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n if(zGl<.5){ material.specularColor=vec3(0.); material.specularF90=0.; }').replace('#include <lights_fragment_begin>',CELB).replace('#include <lights_fragment_maps>',CELM).replace('#include <lights_fragment_end>',CELE).replace('#include <opaque_fragment>',CELO); };
+    m.customProgramCacheKey=()=>'animal2'+(fur?'f':''); mats.push(m); return m; }
   function inkMat(L){ const m=new THREE.MeshBasicMaterial({side:THREE.BackSide}); const U=uni(L); m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float zPx;\n'+vpars).replace('#include <begin_vertex>',VMAIN+'\n{ vec3 wq=(modelMatrix*vec4(zP,1.)).xyz; zP+=zNn*clamp(distance(wq,cameraPosition)*zPx,.0008,.0070); } vec3 transformed=zP;');
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uInk;\n'+fpars).replace('#include <map_fragment>','if(zFx.y>0.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<zFx.y) discard; vec3 zc=texture2D(zA,zUv).rgb*zTint.rgb; diffuseColor.rgb=zc*.14*uInk*zDim;'); }; m.customProgramCacheKey=()=>'animalInk'; mats.push(m); return m; }
   function depthMat(L){ const m=new THREE.MeshDepthMaterial({side:THREE.DoubleSide,depthPacking:THREE.RGBADepthPacking}); const U=uni(L); m.onBeforeCompile=s=>{Object.assign(s.uniforms,U); s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+vpars).replace('#include <begin_vertex>',VMAIN+'\nvec3 transformed=zP;');}; m.customProgramCacheKey=()=>'animalDepth1'; mats.push(m); return m; }
@@ -133,7 +133,7 @@ export default async function create(ctx,{max=24}={}){
   const main0=[...main,furL,...inks],FURN=[0,1,3,6];
   // ---- contact shade
   const bg=new THREE.InstancedBufferGeometry(); bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,0,-1,-1,0,1,1,0,1,1,0,-1]),3)); bg.setIndex([0,1,2,0,2,3]); const ba=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4),bb=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4); ba.setUsage(THREE.DynamicDrawUsage);bb.setUsage(THREE.DynamicDrawUsage); bg.setAttribute('a',ba);bg.setAttribute('b',bb); bg.instanceCount=0; bg.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6); geos.push(bg);
-  const bm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,vertexShader:'attribute vec4 a,b; varying vec3 v; void main(){ vec2 p=position.xz*b.xy; float c=cos(b.z),s=sin(b.z); vec3 q=a.xyz+vec3(p.x*c-p.y*s,0.,p.x*s+p.y*c); q.y+=.025+(q.x-a.x)*floor(b.w)/1000.+(q.z-a.z)*(fract(b.w)*2.-1.)*2.; v=vec3(position.xz,a.w); gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }',fragmentShader:'varying vec3 v; void main(){ float r=dot(v.xy,v.xy); gl_FragColor=vec4(0.,0.,0.,v.z*pow(max(0.,1.-r),1.5)); }'}); mats.push(bm);
+  const bm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,vertexShader:GMIST+'attribute vec4 a,b; varying vec3 v; void main(){ vec2 p=position.xz*b.xy; float c=cos(b.z),s=sin(b.z); vec3 q=a.xyz+vec3(p.x*c-p.y*s,0.,p.x*s+p.y*c); q.y+=.025+(q.x-a.x)*floor(b.w)/1000.+(q.z-a.z)*(fract(b.w)*2.-1.)*2.; v=vec3(position.xz,a.w); vClr=covClear((modelMatrix*vec4(q,1.)).xyz-cameraPosition); gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }',fragmentShader:'varying float vClr; varying vec3 v; void main(){ float r=dot(v.xy,v.xy); gl_FragColor=vec4(0.,0.,0.,vClr*v.z*pow(max(0.,1.-r),1.5)); }'}); mats.push(bm);
   const blob=new THREE.Mesh(bg,bm); blob.frustumCulled=false; blob.renderOrder=-8; group.add(blob);
   // ---- instances
   const Z=new Array(max).fill(null),free=Array.from({length:max},(_,i)=>max-1-i),live=[]; let gen=1,tick=0; const O={x:0,y:0,z:0},cam={x:0,y:0,z:0}; let Qd=[[4,13,3],[8,22,5],[11,30,7],[16,46,12]],q=Math.max(0,Math.min(3,ctx.quality??1));

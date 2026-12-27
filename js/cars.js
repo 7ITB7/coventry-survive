@@ -1,7 +1,7 @@
 // Every car, van and truck that stands around town: body, see-through windows, seats, wheels, paint, rust and dust.
 // The shapes are our own, modelled offline and packed into tex/cars.bin. Two draw calls for all of them: bodies, and the glass of the closest ones.
 import { SKYFN, DOMFN, clouds, skyU } from './sky.js'
-import { GLK } from './look.js'
+import { GLK, GMIST } from './look.js'
 
 // material numbers in the mesh: 0 paint 1 second paint 2 glass 3 rubber and trim 4 chrome 5 gap 6 head lamp 7 tail lamp 8 amber 9 tire 10 alloy 11 steel wheel
 // 12 cloth 13 plastic 14 plate 15 light bar 16 sheet metal 17 lettering 18 underneath 19 bed 20 wood 21 canvas
@@ -146,7 +146,7 @@ export function createFleet(ctx) {
   const color = it => V4.set(it.c[0], it.c[1], it.c[2], it.al + 16 * it.fl + it.sd)
   const wheelM = (it, i, o) => { o.copy(W[it.k][i]); if (it.flat >> i & 1) { o.elements[13] -= .045; o.scale(S.set(1.1, .93, 1)) } if (it.st && i < 2) o.multiply(N.makeRotationY(it.st)); if (it.sp) o.multiply(N.makeRotationX(W[it.k][i].elements[0] < 0 ? it.sp : -it.sp)); return o.premultiply(it.mw || it.m) }
   // the soft dark patch every car sits on
-  const NB = 160, blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, vertexShader: 'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 e=max(abs(v)-vec2(.31,.38),0.)/vec2(.19,.12); float k=clamp(1.-length(e),0.,1.); gl_FragColor=vec4(0.,0.,0.,.72*k*k*(3.-2.*k)); }' }), NB); blobs.count = 0; blobs.frustumCulled = false; blobs.renderOrder = -8; blobs.name = 'carshade'
+  const NB = 160, blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, vertexShader: GMIST + 'varying vec2 v; void main(){ v=position.xz; vClr=covClear((modelMatrix*instanceMatrix*vec4(position,1.)).xyz-cameraPosition); gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying float vClr; varying vec2 v; void main(){ vec2 e=max(abs(v)-vec2(.31,.38),0.)/vec2(.19,.12); float k=clamp(1.-length(e),0.,1.); gl_FragColor=vec4(0.,0.,0.,vClr*.72*k*k*(3.-2.*k)); }' }), NB); blobs.count = 0; blobs.frustumCulled = false; blobs.renderOrder = -8; blobs.name = 'carshade'
   const shadows = () => { shade = 0; let n = 0; for (const it of items) if ((it.l === 0 || it.l === 1) && n < NB) blobs.setMatrixAt(n++, M.makeScale(KIND[it.k][1] * 1.5, 1, KIND[it.k][0] * 1.26).setPosition(0, it.fl & 1 ? .15 : .02, 0).premultiply(it.m)); blobs.count = n; blobs.instanceMatrix.needsUpdate = true }
   const place = it => { if (it.b >= 0) body.setMatrixAt(it.b, it.m); if (it.w) it.w.forEach((id, i) => body.setMatrixAt(id, it.fl & 64 ? M.makeScale(0, 0, 0) : wheelM(it, i, M))); /* from the seat nobody sees their own wheels, they would only stick into the footwell */ if (it.g >= 0) glass.setMatrixAt(it.g, it.m); shade = 1 }
   const paint = it => { color(it); if (it.b >= 0) body.setColorAt(it.b, V4); if (it.g >= 0) glass.setColorAt(it.g, V4); if (it.w) { V4.w -= 16 * (it.fl & 64); for (const id of it.w) body.setColorAt(id, V4) } }

@@ -117,6 +117,8 @@ bool fadeOut(float f){ float n=ign(gl_FragCoord.xy); return f>=0.? n>=f : n<-f; 
 float gLeaf, gAO, gOcc, gVar;
 // bare twigs: true coverage through noise instead of a hard cut, so crowns stay see-through
 bool twigOut(vec2 uv, float a){ vec2 p=uv*2048.; vec2 dx=dFdx(p), dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+vX.z*61.7)*43758.547); return a<mix(.42/(1.+max(l,0.)*.4),.05+.85*n,clamp((l-1.1)*.6,0.,1.)); }
+// the new look: thin twigs cover part of a pixel instead of being there or not. Up close they are cut out sharply; the grain only blends between the four steps of coverage
+float twigCover(vec2 uv, float a){ vec2 p=uv*2048.; vec2 dx=dFdx(p), dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); float s=clamp((a-.40)/max(fwidth(a),.10)+.5,0.,1.); return mix(s,min(a*1.5,.80),clamp((l-.6)*.55,0.,1.))+(ign(gl_FragCoord.xy+vX.z*37.)-.5)*min(.24,a*1.6); }
 float leafAlpha(vec2 uv, float a){ vec2 p=uv*2048.; vec2 dx=dFdx(p), dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); return a*(1.+max(l,0.)*.24); }
 `;
 // wrap + translucency on top of Lambert
@@ -144,6 +146,8 @@ vec3 snowMix(vec3 c, vec3 nw, float leaf, float v){
   float s=mix(smoothstep(.45,.8,nw.y+(v-.5)*.3), smoothstep(.30,1.05,nw.y+(v-.5)*1.1), leaf);
   return mix(c, vec3(.74,.77,.82), clamp(s*uSnowT*mix(.85,.40,leaf),0.,1.));
 }
+// the new look: snow lies on the upper side of a bough, thick on the raised needles, and the hollows stay dark green
+vec3 snowBough(vec3 c, vec3 nw, float d){ if(uSnowT<.004) return c; float s=smoothstep(.70,1.30,nw.y*.72+d*.62); return mix(c,vec3(.70,.74,.81)*(.72+.40*d),s*uSnowT*.88); }
 `;
 function patchVertex(s) {
   return s.replace('#include <common>', '#include <common>\n' + VPARS)
@@ -169,12 +173,13 @@ export default async function create(ctx) {
     uEx: { value: F.v.map((f, i) => new THREE.Vector4(f.ex, f.y0, f.y1, DISTK[M[i].kind])) },
   };
   // ---------------------------------------------------------------- near / mid / shadow materials
+  const SH2 = near => '#define COV_LIT -9.\n#define COV_SH2 (covLook.x>.5&&uSnowT<.3' + (near ? '&&vT.z<.5' : '') + ')\n' + (near ? '#define NEARLOD\n' : ''); // light comes through leaves; shadows on them may be coarse
   function geoMat(near, u1 = u) {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.alphaToCoverage = a2c;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u1);
       s.vertexShader = (near ? '#define NEARLOD\n' : '') + patchVertex(s.vertexShader);
-      s.fragmentShader = (near ? '#define NEARLOD\n' : '') + s.fragmentShader
+      s.fragmentShader = SH2(near) + s.fragmentShader
         .replace('#include <common>', '#include <common>\n' + FPARS + SNOWF)
         .replace('#include <lights_lambert_pars_fragment>', RE)
         .replace('#include <map_fragment>', /* glsl */`
@@ -191,14 +196,14 @@ export default async function create(ctx) {
   } else {
     vec4 t=texture2D(uLeaf,vT.xy); float a=leafAlpha(vT.xy,t.a);
     a*=smoothstep(.5,1.1,vX.w); bool twig=vT.z>.15;
-    if(twig){ if(twigOut(vT.xy,t.a)) discard; }
+    if(twig){ if(covLook.x>.5&&uA2C>.5){ a=twigCover(vT.xy,t.a); if(a<.10) discard; diffuseColor.a=a; } else if(twigOut(vT.xy,t.a)) discard; }
     else if(uA2C>.5){ a=clamp((a-.45)/max(fwidth(a),.06)+.5,0.,1.); if(a<.03) discard; diffuseColor.a=a; } else if(a<.45) discard;
     float d=t.r*t.r*4.; gLeaf=1.-t.b; gVar=t.g;
     vec3 lf=mix(vL1,vL2,smoothstep(.45,.95,t.g))*mix(vec3(.90,.97,1.05),vec3(1.12,1.04,.86),t.g);
     d=mix(d,.34+.34*smoothstep(.20,.34,d)+.42*smoothstep(.52,.70,d),.72*(1.-covLook.x));
     col=mix(lf*mix(vec3(1.16,1.26,.98),vec3(1.10,1.16,1.0),covLook.x)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
-    if(twig) col=vWd*.72*(.45+.7*d);
-    col=twig?mix(col,vec3(.74,.77,.82),uSnowT*.16*smoothstep(.2,.8,nwP.y)):snowMix(col,nwP,1.,fract(t.g*3.+d));
+    if(twig) col=covLook.x>.5?mix(vec3(dot(vWd,vec3(.33))),vWd,.55)*vec3(.62,.60,.62)*(.50+.7*d):vWd*.72*(.45+.7*d);
+    col=twig?mix(col,vec3(.74,.77,.82),uSnowT*.16*smoothstep(.2,.8,nwP.y)):covLook.x>.5?snowBough(col,nwP,d):snowMix(col,nwP,1.,fract(t.g*3.+d));
   }
   diffuseColor.rgb*=col;`)
         .replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize((viewMatrix*vec4(nwP,0.)).xyz); vec3 nonPerturbedNormal=normal;')
@@ -255,7 +260,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
     vX=vec4(S*smoothstep(0.,.8,(top-py)/max(top,1.)), g>.004?-g:(e>.004?1.-e:1.), 0., dh); vK=vec3(isDecid(kind)?1.:0.,hs,py/h);
   }`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tN;').replace('#include <begin_vertex>', '');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS.replace(/varying vec4 vT;.*vX;/s, 'varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; varying vec3 vK;') + 'uniform sampler2D uFarA, uFarN;\n' + SNOWF)
+    s.fragmentShader = '#define COV_LIT -9.\n' + s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS.replace(/varying vec4 vT;.*vX;/s, 'varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; varying vec3 vK;') + 'uniform sampler2D uFarA, uFarN;\n' + SNOWF)
       .replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`
   if(fadeOut(vX.y)) discard;
