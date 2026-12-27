@@ -580,7 +580,7 @@ function breakable(I,gm,gk,pos,Lc,dirty){
 
 const EXP={value:1},RUIN={value:.8}; // how far gone this building is: the base and schools are kept, the rest differ
 function material(ctx,tex,dec){const{THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0,transparent:dec,depthWrite:!dec});m.name=dec?'interior-decals':'interior';if(dec){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-2;}
- m.onBeforeCompile=s=>{Object.assign(s.uniforms,{covLook:lookU.covLook,uNz:{value:ctx.noise||null},iRuin:RUIN,iA:{value:tex},iSky:u.uSkyCol,iSunC:u.uSunCol,iSun:u.uSun,iNight:u.uNight,iExp:EXP});
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,{...lookU,uNz:{value:ctx.noise||null},iRuin:RUIN,iA:{value:tex},iSky:u.uSkyCol,iSunC:u.uSunCol,iSun:u.uSun,iNight:u.uNight,iExp:EXP});
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
 attribute vec4 aCol; attribute vec4 aExt; varying vec2 iUv; varying vec4 iCol; flat varying vec4 iExt; varying vec3 iPos; varying vec3 iNl; flat varying vec2 iSd;`).replace('#include <begin_vertex>',`#include <begin_vertex>
 iUv=uv; iCol=vec4(aCol.rgb*aCol.rgb*4.,aCol.a*aCol.a*${LMAX.toFixed(1)}); iExt=aExt; iPos=position; iNl=normal; iSd=fract(modelMatrix[3].xz*vec2(.01371,.02113));`);
