@@ -3,12 +3,12 @@
 // Skin, fur and cloth mirror nothing, so reflections are only worked out where the condition refl holds (metal, eyes), and the shadow only where the light can reach.
 // The host shader supplies: bool zSkin; uniform vec3 uSunW,uSunC; uniform float zDim; and, when asked for, zGun, zHair, zTint, zFace, uLea, zUv, zRest.
 export function cel(THREE,{gun=0,hair=0,lea=0,soft=0,dim=1,glo=0,wet=0,refl=''}={}){
-  const LB=THREE.ShaderChunk.lights_fragment_begin.replaceAll('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], celA )*celH').replaceAll('( directLight.visible && receiveShadow )','( directLight.visible && receiveShadow && dot( normal, directLight.direction ) > -.25 )')
+  const LB=THREE.ShaderChunk.lights_fragment_begin.replaceAll('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], celA )*celH')
     .replace('#ifdef STANDARD','#if '+(refl?'1\n if('+refl+'){':'0')).replace('IncidentLight directLight;',(refl?'#if 1\n }\n#endif\n':'')+'IncidentLight directLight;');
   const CELM=refl?`#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
  if(${refl}) radiance+=getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
 #endif`:'', CELE=THREE.ShaderChunk.lights_fragment_end.replace('RE_IndirectSpecular( radiance',refl?`if(${refl}) RE_IndirectSpecular( radiance`:'if(false) RE_IndirectSpecular( radiance');
-  const CELB='vec3 celU=(viewMatrix*vec4(0.,1.,0.,0.)).xyz,celA=covLook.x>.5?normal:normalize(normal*.75+celU*.55); vec3 celS=(viewMatrix*vec4(normalize(vec3(uSunW.x,.001,uSunW.z)),0.)).xyz; float celH=covLook.x>.5?mix(.36,1.02,smoothstep(-.80,.85,dot(normal,celU)))*(.80+.42*smoothstep(-.9,1.,dot(normal,celS))):1.;\n'+LB;
+  const CELB='#define COV_LIT -.25\nvec3 celU=(viewMatrix*vec4(0.,1.,0.,0.)).xyz,celA=covLook.x>.5?normal:normalize(normal*.75+celU*.55); vec3 celS=(viewMatrix*vec4(normalize(vec3(uSunW.x,.001,uSunW.z)),0.)).xyz; float celH=covLook.x>.5?mix(.36,1.02,smoothstep(-.80,.85,dot(normal,celU)))*(.80+.42*smoothstep(-.9,1.,dot(normal,celS))):1.;\n'+LB;
   const CELP=THREE.ShaderChunk.lights_physical_pars_fragment+`
 float zh1(float n){ return fract(sin(n*127.1)*43758.5453); } float zvn(float x){ float i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(zh1(i),zh1(i+1.),f); }
 void RE_Direct_Cel(const in IncidentLight dl,const in vec3 gp,const in vec3 gn,const in vec3 gv,const in vec3 gc,const in PhysicalMaterial material,inout ReflectedLight rl){

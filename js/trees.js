@@ -169,12 +169,13 @@ export default async function create(ctx) {
     uEx: { value: F.v.map((f, i) => new THREE.Vector4(f.ex, f.y0, f.y1, DISTK[M[i].kind])) },
   };
   // ---------------------------------------------------------------- near / mid / shadow materials
+  const SH2 = near => '#define COV_LIT -9.\n#define COV_SH2 (covLook.x>.5' + (near ? '&&vT.z<.5' : '') + ')\n' + (near ? '#define NEARLOD\n' : ''); // light comes through leaves; shadows on them may be coarse
   function geoMat(near, u1 = u) {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.alphaToCoverage = a2c;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u1);
       s.vertexShader = (near ? '#define NEARLOD\n' : '') + patchVertex(s.vertexShader);
-      s.fragmentShader = (near ? '#define NEARLOD\n' : '') + s.fragmentShader
+      s.fragmentShader = SH2(near) + s.fragmentShader
         .replace('#include <common>', '#include <common>\n' + FPARS + SNOWF)
         .replace('#include <lights_lambert_pars_fragment>', RE)
         .replace('#include <map_fragment>', /* glsl */`
@@ -255,7 +256,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
     vX=vec4(S*smoothstep(0.,.8,(top-py)/max(top,1.)), g>.004?-g:(e>.004?1.-e:1.), 0., dh); vK=vec3(isDecid(kind)?1.:0.,hs,py/h);
   }`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=tN;').replace('#include <begin_vertex>', '');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS.replace(/varying vec4 vT;.*vX;/s, 'varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; varying vec3 vK;') + 'uniform sampler2D uFarA, uFarN;\n' + SNOWF)
+    s.fragmentShader = '#define COV_LIT -9.\n' + s.fragmentShader.replace('#include <common>', '#include <common>\n' + FPARS.replace(/varying vec4 vT;.*vX;/s, 'varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; varying vec3 vK;') + 'uniform sampler2D uFarA, uFarN;\n' + SNOWF)
       .replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`
   if(fadeOut(vX.y)) discard;
