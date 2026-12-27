@@ -52,9 +52,9 @@ export default async function create(ctx) {
   let q = ctx.quality ?? 2, Q = QUAL[q], season = ctx.season || 'summer';
   const u = {
     uCamG: { value: new THREE.Vector3() }, uTintG: { value: [...Array(8)].map(() => new THREE.Vector3()) }, uTimeG: ctx.u.uTime, uSnowG: ctx.u.uSnow, uFallG: ctx.u.uFall, uWindG: ctx.u.uWind, uWinG: { value: 0 },
-    uRG: { value: new THREE.Vector3() }, uA2CG: { value: a2c ? 1 : 0 }, uGr: { value: ctx.tex('tex/trees_grass.webp', { srgb: false, aniso: 4 }) }
+    uRG: { value: new THREE.Vector3() }, uA2CG: { value: a2c ? 1 : 0 }, uGr: { value: null }
   };
-  function applySeason(s) { season = s; const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s !== 'winter' && GREEN[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
+  function applySeason(s) { season = s; u.uGr.value = ctx.tex(LK.x ? 'tex/trees_grass_n.webp' : 'tex/trees_grass.webp', { srgb: false, aniso: 4 }); const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s !== 'winter' && GREEN[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
   applySeason(season);
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); mat.alphaToCoverage = a2c;
   mat.onBeforeCompile = s => {
@@ -64,21 +64,22 @@ export default async function create(ctx) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FP).replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`
   vec2 gdx=dFdx(vG.xy), gdy=dFdy(vG.xy); vec4 t; { vec2 px=vec2(4.,2.); vec2 g=vG.xy*px, f=fract(g); float in_=min(.3,.0025+max(length(gdx*vec2(2048.,1024.)),length(gdy*vec2(2048.,1024.)))/512.);
-    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } vec3 pq=vec3(0.); float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); float lwn=step(vFl.y,1.5)*(1.-step(.5,vG.w)),bld=1.; vec3 lbl=vec3(1.); if(lwn>.5){ float c=(fract(vG.x*4.)-.004)/.992*11.,k=fract(c)*2.-1.,x=c*8.,i=floor(x),r=fract(sin(i*12.99+floor(vFl.x*97.)*7.7)*43758.5),r2=fract(r*17.3),v=vG.z,H=(.40+.60*r)*(1.-.68*k*k),f=x-i-.5-(r2-.5)*.95*v*v,w=mix(.25,.44,smoothstep(.12,.50,length(vec2(gdx.x,gdy.x))*355.))*sqrt(max(0.,1.-v/H)); a=v<H?.42+(w-abs(f))*2.2:0.; bld=(.86+.24*r2)*(f>0.?1.07:.93); lbl=mix(vec3(1.),vec3(1.22,1.04,.72),step(.86,r2)); } if(vFl.y>8.5){ vec2 m=fract(vG.xy*vec2(4.,2.))-.5; float k=fract(vFl.x*13.7); vec2 hs=k<.42?vec2(.30,.42):k<.66?vec2(.47,.34):k<.86?vec2(.42,.33):vec2(.36,.27); m+=(vec2(sin(m.y*19.+vFl.x*9.),sin(m.x*17.+vFl.x*31.)))*(k>.86?.05:.008); vec2 dd=hs-abs(m); a=clamp(min(dd.x,dd.y)*60.+.42,0.,1.); pq=vec3(1.,m); } { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); a*=1.+max(l,0.)*.28*(1.-lwn); }
+    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } vec3 pq=vec3(0.); float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); float lwn=step(vFl.y,1.5)*(1.-step(.5,vG.w)),bld=1.; vec3 lbl=vec3(1.); if(lwn>.5){ float c=(fract(vG.x*4.)-.004)/.992*11.,k=fract(c)*2.-1.,x=c*8.,i=floor(x),r=fract(sin(i*12.99+floor(vFl.x*97.)*7.7)*43758.5),r2=fract(r*17.3),v=vG.z,H=(.40+.60*r)*(1.-.68*k*k),f=x-i-.5-(r2-.5)*.95*v*v,w=mix(.25,.44,smoothstep(.12,.50,length(vec2(gdx.x,gdy.x))*355.))*sqrt(max(0.,1.-v/H)); a=v<H?.42+(w-abs(f))*2.2:0.; bld=(.86+.24*r2)*(f>0.?1.07:.93); lbl=mix(vec3(1.),vec3(1.22,1.04,.72),step(.86,r2)); } if(vFl.y>8.5){ vec2 m=fract(vG.xy*vec2(4.,2.))-.5; float k=fract(vFl.x*13.7); vec2 hs=k<.42?vec2(.30,.42):k<.66?vec2(.47,.34):k<.86?vec2(.42,.33):vec2(.36,.27); m+=(vec2(sin(m.y*19.+vFl.x*9.),sin(m.x*17.+vFl.x*31.)))*(k>.86?.05:.008); vec2 dd=hs-abs(m); float tn=.5+.5*sin(m.x*23.+vFl.x*50.)*sin(m.y*19.+vFl.x*70.); dd-=vec2(.05,.07)*tn*step(.35,fract(vFl.x*5.3)); dd=min(dd,vec2(dd.x,dd.y)+.0); float cf=.62-abs(m.x*sign(sin(vFl.x*90.))+m.y*sign(cos(vFl.x*77.))); a=clamp(min(min(dd.x,dd.y),cf+.12*fract(vFl.x*3.7))*60.+.42,0.,1.); pq=vec3(1.,m); } { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); float fn=covLook.x*step(3.5,vFl.y)*step(vFl.y,5.5); a*=1.+max(l,0.)*.28*(1.-lwn)*(1.-fn*.7); a-=fn*.10*smoothstep(1.,3.,l); }
   if(uA2CG>.5){ a=clamp((a-.42)/max(fwidth(a),.08)+.5,0.,1.); if(a<.03) discard; diffuseColor.a=a; } else if(a<.42) discard;
   float d=t.r*t.r*4.; gLeaf=1.-t.b*.6; vec3 col;
   if(pq.x>.5){ // paper, a newspaper, a flat box, a rag
-    vec2 m=pq.yz; float k=fract(vFl.x*13.7); col=k<.42?vec3(.47,.44,.37):k<.66?vec3(.36,.34,.295):k<.86?vec3(.255,.180,.105):vec3(.115,.135,.150); float tx=0.;
+    vec2 m=pq.yz; float k=fract(vFl.x*13.7); col=k<.42?vec3(.40,.375,.315):k<.66?vec3(.30,.285,.25):k<.86?vec3(.215,.150,.088):vec3(.095,.112,.125); col*=1.-.30*smoothstep(.10,.0,abs(m.x*.6+m.y*.8-.09))*step(.4,fract(vFl.x*8.1)); col=mix(col,vec3(.16,.13,.10),.45*smoothstep(.35,.75,t.r)); float tx=0.;
     if(k<.42) tx=step(.30,fract(m.y*21.))*step(abs(m.x),.23)*step(abs(m.y),.36)*step(.16,fract(sin(floor(m.y*21.)*7.1+vFl.x*40.)*43.7)-abs(m.x)*.5); else if(k<.66) tx=step(.34,fract(m.y*26.))*step(.10,fract(m.x*5.+.05))*step(abs(m.y),.40)*(1.-step(.10,m.y)*step(m.y,.34)*step(m.x,-.02)*.0); else if(k<.86) tx=1.5*(1.-smoothstep(.0,.012,abs(abs(m.x)-.21)));
     col*=1.-.42*tx*smoothstep(.02,.004,max(length(gdx),length(gdy))*4.); col*=.82+.30*fract(vFl.x*31.)+.25*(t.g-.5); gLeaf=.2;
   } else if(vG.w>.5){ // leaf litter: every leaf its own colour
-    vec3 sm=mix(vec3(.080,.055,.034),vec3(.170,.120,.072),t.g);
+    vec3 sm=mix(mix(vec3(.080,.055,.034),vec3(.170,.120,.072),t.g),mix(vec3(.078,.052,.033),vec3(.215,.150,.090),t.g*t.g),covLook.x);
     float lg=vFl.y>7.5?fract(t.g*7.3+vFl.x):t.g; vec3 fa=lg<.22?vec3(.225,.060,.036):lg<.45?vec3(.330,.135,.030):lg<.68?vec3(.360,.235,.050):lg<.86?vec3(.190,.105,.050):vec3(.140,.120,.040);
     float fresh=uFallG*step(.35,fract(vFl.x*7.9)); if(vFl.y>7.5) fresh=uFallG; col=mix(sm,mix(sm,fa,.85),fresh)*(.25+.8*d); gLeaf=.4;
   } else {
     vec3 dry=mix(vec3(.190,.150,.082),vec3(.235,.180,.100),max(uFallG,uWinG)); float dr=clamp(max(smoothstep(.25,.9,t.b),uWinG*.8)+uFallG*.25*step(1.5,vFl.y),0.,1.);
     vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?mix(.96,1.12,covLook.x)*bld*lbl:vec3(mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d));
     col*=mix(vFl.y<1.5?.80:.42,vFl.y<1.5?1.20:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
+    if(covLook.x>.5&&vFl.y>3.5&&vFl.y<5.5) col*=mix(.42,1.20,smoothstep(.03,.52,length(vec2(fract(vG.x*4.)-.5,vG.z*.85)))); // deep shade in the heart of a fern or a shrub
     col=mix(col,vec3(.74,.77,.82),uSnowG*.35*smoothstep(.4,.9,t.g)*step(1.5,vFl.y));
   }
   diffuseColor.rgb*=col;`)
@@ -131,7 +132,7 @@ export default async function create(ctx) {
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       const k = (ci * 131 + a) | 0, l = (cj * 137 + b) | 0, r1 = hash(k, l, 1 + ci), r2 = hash(k, l, 2 + cj), r3 = hash(k, l, 3 + ci), r4 = hash(k, l, 4 + cj), x = (a + r1) * st, z = (b + r2) * st, wx = X0 + x, wz = Z0 + z, c = clsAt(wx, wz);
       if (c === 255) continue; any = true; if (LK.x && (c === 4 || c === 10) && season !== 'winter') { // paper on the pavement, a tuft where it ends
-        const g = vn(wx * .11, wz * .11); if (LK.y > .5 && r3 < (g > .58 ? .020 : .0035)) { add(x, z, .34 + .34 * r4, 0, 7, r4, 7, 4, true); continue; }
+        const g = vn(wx * .11, wz * .11); if (LK.y > .5 && r3 < (g > .58 ? .011 : .002)) { add(x, z, .16 + .13 * r4, 0, 7, r4, 7, 4, true); continue; }
         if (r3 < .05 && (!HARD(clsAt(wx + 1.1, wz)) || !HARD(clsAt(wx - 1.1, wz)) || !HARD(clsAt(wx, wz + 1.1)) || !HARD(clsAt(wx, wz - 1.1)))) add(x, z, .16 + .20 * r4, .09 + .10 * r4 * r4, 2, r4, 0, 0); continue; }
       if (HARD(c) || c === 6 || c === 7) continue;
       const e = .42; if (HARD(clsAt(wx + e, wz)) || HARD(clsAt(wx - e, wz)) || HARD(clsAt(wx, wz + e)) || HARD(clsAt(wx, wz - e))) continue;

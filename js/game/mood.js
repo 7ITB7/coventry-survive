@@ -5,15 +5,16 @@ import { lookU } from '../look.js';
 /** c = color of the surface, p = metres in the building (x across, y up from the floor, z = -depth), n = its normal there, la = layer, sd = the building's own number. Needs uNz */
 export const GRIME = L => `
 uniform float iRuin;
-vec3 grime(vec3 c,vec3 p,vec3 n,float la,vec2 sd,float l,out float wet){ wet=0.; float y=p.y; bool flr=n.y>.8&&y<.05,cei=n.y<-.8&&y>2.; vec2 q=flr||cei?p.xz:vec2(p.x*abs(n.z)+p.z*abs(n.x)+dot(n.xz,vec2(5.3,11.7)),y);
+vec3 grime(vec3 c,vec3 p,vec3 n,float la,vec2 sd,float l,out float wet){ wet=0.; float y=p.y,rz=smoothstep(.0,.10,iRuin); // rz 0 = a home that is looked after: no stains, no peeling
+ bool flr=n.y>.8&&y<.05,cei=n.y<-.8&&y>2.; vec2 q=flr||cei?p.xz:vec2(p.x*abs(n.z)+p.z*abs(n.x)+dot(n.xz,vec2(5.3,11.7)),y);
  float a1=texture2D(uNz,q*.105+sd).r,a2=texture2D(uNz,q*.43+sd.yx*1.7).g,a3=texture2D(uNz,q*2.1).b;
- if(flr){ float k=smoothstep(.40,.72,a1*.55+a2*.45),d=smoothstep(.50,.80,a2*.6+a3*.4); c*=mix(vec3(1.),vec3(.44,.37,.28),k*.85*iRuin); c=mix(c,vec3(.23,.195,.145),(.16+.34*d)*(.3+.7*iRuin)); c*=.80+.34*a3; wet=k; }
- else if(cei){ float r=a1*.62+a2*.38-(1.-iRuin)*.085,ring=smoothstep(.030,.0,abs(r-.575))+.7*smoothstep(.018,.0,abs(r-.535)); c*=.80+.22*a2; c=mix(c,c*vec3(.62,.45,.26),smoothstep(.545,.62,r)*.75); c*=1.-ring*.38; bool pl=la==${L.ceil}.||la==${L.paint}.||la==${L.bead}.; if(pl){ float h=smoothstep(.672,.682,r); c=mix(c,vec3(.115,.082,.052)*(.45+.75*step(.32,fract(p.z*11.)))*(.7+.6*a3),h); c*=1.-.45*smoothstep(.020,.0,abs(r-.668)); }
-  else if(la==${L.acou}.){ vec2 g=floor(q/.61),qt=(g+.5)*.61,e=abs(fract(q/.61)-.5); float rt=texture2D(uNz,qt*.105+sd).r*.62+texture2D(uNz,qt*.43+sd.yx*1.7).g*.38-(1.-iRuin)*.085; if(rt>.605) c=mix(vec3(.015,.014,.013),c*.8,step(.47,max(e.x,e.y))); } }
+ if(flr){ float k=smoothstep(.40,.72,a1*.55+a2*.45),d=smoothstep(.50,.80,a2*.6+a3*.4); c*=mix(vec3(1.),vec3(.44,.37,.28),k*.85*iRuin); c=mix(c,vec3(.23,.195,.145),(.16+.34*d)*(.06+.94*iRuin)); c*=.80+.34*a3; wet=k; }
+ else if(cei){ float r=a1*.62+a2*.38-(1.-iRuin)*.150,ring=rz*(smoothstep(.030,.0,abs(r-.575))+.7*smoothstep(.018,.0,abs(r-.535))); c*=.80+.22*a2; c=mix(c,c*vec3(.62,.45,.26),smoothstep(.545,.62,r)*.75*rz); c*=1.-ring*.38; bool pl=la==${L.ceil}.||la==${L.paint}.||la==${L.bead}.; if(pl){ float h=smoothstep(.672,.682,r)*rz; c=mix(c,vec3(.115,.082,.052)*(.45+.75*step(.32,fract(p.z*11.)))*(.7+.6*a3),h); c*=1.-.45*rz*smoothstep(.020,.0,abs(r-.668)); }
+  else if(la==${L.acou}.){ vec2 g=floor(q/.61),qt=(g+.5)*.61,e=abs(fract(q/.61)-.5); float rt=texture2D(uNz,qt*.105+sd).r*.62+texture2D(uNz,qt*.43+sd.yx*1.7).g*.38-(1.-iRuin)*.150; if(rt>.605&&rz>.5) c=mix(vec3(.015,.014,.013),c*.8,step(.47,max(e.x,e.y))); } }
  else if(abs(n.y)<.3&&(la==${L.paint}.||la==${L.floral}.||la==${L.stripe}.||la==${L.panel}.||la==${L.bead}.||la==${L.brick}.||la==${L.block}.||la==${L.corr}.||la==${L.plank}.)){
-  float s1=texture2D(uNz,vec2(q.x*.83,y*.060)+sd).r,s2=texture2D(uNz,vec2(q.x*2.9,y*.10)+sd).g,st=smoothstep(.46,.74,s1*.68+s2*.32)*smoothstep(.3,2.3,y)*(.35+.65*iRuin); c*=mix(vec3(1.),la==${L.corr}.?vec3(.55,.30,.15):vec3(.52,.42,.27),st*.72);
-  float dm=smoothstep(.95,.0,y+(a2-.5)*1.1); c*=mix(vec3(1.),vec3(.47,.44,.33),dm*.62*(.35+.65*iRuin)); c*=.84+.26*a2;
-  if(la==${L.paint}.||la==${L.floral}.||la==${L.stripe}.){ float pe=a1*.34+a2*.46+a3*.20+.045*smoothstep(.8,2.4,y)-(1.-iRuin)*.095,k=smoothstep(.594,.600,pe); c=mix(c,mix(vec3(.36,.32,.25),vec3(.145,.105,.068)*(.5+.7*step(.3,fract(y*13.))),smoothstep(.660,.668,pe))*(.72+.5*a3),k); c*=1.-.50*smoothstep(.012,.0,abs(pe-.590))+.22*smoothstep(.010,.0,abs(pe-.606)); } }
+  float s1=texture2D(uNz,vec2(q.x*.83,y*.060)+sd).r,s2=texture2D(uNz,vec2(q.x*2.9,y*.10)+sd).g,st=smoothstep(.46,.74,s1*.68+s2*.32)*smoothstep(.3,2.3,y)*(.08+.92*iRuin); c*=mix(vec3(1.),la==${L.corr}.?vec3(.55,.30,.15):vec3(.52,.42,.27),st*.72);
+  float dm=smoothstep(.95,.0,y+(a2-.5)*1.1); c*=mix(vec3(1.),vec3(.47,.44,.33),dm*.62*(.10+.90*iRuin)); c*=.84+.26*a2;
+  if(la==${L.paint}.||la==${L.floral}.||la==${L.stripe}.){ float pe=a1*.34+a2*.46+a3*.20+.045*smoothstep(.8,2.4,y)-(1.-iRuin)*.165,k=smoothstep(.594,.600,pe)*rz; c=mix(c,mix(vec3(.36,.32,.25),vec3(.145,.105,.068)*(.5+.7*step(.3,fract(y*13.))),smoothstep(.660,.668,pe))*(.72+.5*a3),k); c*=1.-rz*(.50*smoothstep(.012,.0,abs(pe-.590))-.22*smoothstep(.010,.0,abs(pe-.606))); } }
  else { c*=.84; c=mix(c,vec3(.27,.245,.205),(.34*smoothstep(.55,.95,n.y)+.07)*(.45+.9*a2)); }
  return c; }
 `;

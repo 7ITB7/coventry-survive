@@ -87,7 +87,7 @@ export function createEnv(ctx){
   renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.2; renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false;
   const lutF=new Float32Array(LW*LH*3),lutH=new Uint16Array(LW*LH*4); const lut=new THREE.DataTexture(lutH,LW,LH,THREE.RGBAFormat,THREE.HalfFloatType); lut.minFilter=lut.magFilter=THREE.LinearFilter; lut.wrapS=lut.wrapT=THREE.ClampToEdgeWrapping; lut.colorSpace=THREE.NoColorSpace; lut.generateMipmaps=false;
-  const E={atm,sun,hemi,lut,time:14.5,season:'summer',weather:'clear',sunDir:new THREE.Vector3(),moonDir:new THREE.Vector3(),mainIsSun:true,night:0,ov:0,cloud:.4,adapt:1,sunE:[0,0,0],moonE:[0,0,0],shadowDist:150,dirty:true,envAge:1e9,snowfall:0,listeners:[]};
+  const E={atm,sun,hemi,lut,haze,time:14.5,season:'summer',weather:'clear',sunDir:new THREE.Vector3(),moonDir:new THREE.Vector3(),mainIsSun:true,night:0,ov:0,cloud:.4,adapt:1,sunE:[0,0,0],moonE:[0,0,0],shadowDist:150,dirty:true,envAge:1e9,snowfall:0,listeners:[]};
   const t=[0,0,0],r=[0,0,0],tmp=new THREE.Color();
   const B=[[-7.5,.105],[-5.5,.14],[-4,.21],[-3,.34],[-2,.52],[-1,.78],[-.4,.93],[0,1]];
   const curve=l=>{ if(l<=B[0][0])return B[0][1]; for(let i=1;i<B.length;i++) if(l<=B[i][0]){const a=B[i-1],b=B[i],f=(l-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;} return 1; };

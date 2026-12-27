@@ -26,7 +26,7 @@ uniform sampler2D uNoise,uCloud;
 #define COV_LK
 uniform vec4 covLook;
 #endif
- uniform vec3 uSunD,uSunE,uMoonD,uMoonE,uAmb,uGnd; uniform vec4 uCl; /* cover, overcast, time, night */ uniform float uEnv;
+ uniform vec3 uSunD,uSunE,uMoonD,uMoonE,uAmb,uGnd; uniform vec4 uCl; /* cover, overcast, time, night */ uniform float uEnv; uniform vec4 uMist;
 #include <common>
 #include <dithering_pars_fragment>
 vec2 gX,gY; float cR(vec2 p){ return textureGrad(uCloud,p,gX,gY).r; }
@@ -51,8 +51,11 @@ void main(){ vec3 d=normalize(vD); vec3 h=vec3(d.x,max(d.y,0.),d.z); vec3 col=sk
    if(sum>.001){ vec3 hz=skyLut(normalize(vec3(d.x,.015,d.z))); acc/=sum; float air=smoothstep(.0,.30,d.y); acc=mix(hz,acc,air*.95+.03); float al=(1.-T)*smoothstep(.004,.06,d.y); col=mix(col,acc,al); occ=al; } }
   // thin high cirrus
   vec2 q=d.xz/(d.y+.14); float ci=texture2D(uCloud,vec2(q.x*.10+q.y*.035,q.y*.115-q.x*.03)+uCl.z*.00006+.21,1.5).b; col=mix(col,uSunE*.29+uAmb*.27,ci*.05*(1.-.55*covLook.x)*(1.-occ)*(1.-uCl.y)*smoothstep(.03,.35,d.y));
-  if(uCl.y>.5){ vec2 o=d.xz/(d.y+.16); float n=texture2D(uNoise,o*.05+uCl.z*.0004).r*.6+texture2D(uNoise,o*.17+uCl.z*.0009).r*.4; col*=mix(1.,.72+.6*n,smoothstep(.02,.35,d.y)*uCl.y); occ=1.; } }
+  if(uCl.y>.5&&covLook.x>.5){ vec2 o=d.xz/(d.y+.17),w=vec2(uCl.z*.0012,uCl.z*.0005); vec2 g1=dFdx(o),g2=dFdy(o); float a=textureGrad(uCloud,o*.055+w,g1*.055,g2*.055).r,b=textureGrad(uCloud,o*.150+w*1.6+.31,g1*.15,g2*.15).g,c=textureGrad(uCloud,o*.39+w*2.4+.7,g1*.39,g2*.39).g,s=textureGrad(uCloud,o*.055+w+uSunD.xz*.016,g1*.055,g2*.055).r;
+   float h=a*.60+b*.46+c*.18-.10,t=smoothstep(.22,.92,h),el=smoothstep(.015,.26,d.y); vec3 k=mix(vec3(1.34,1.33,1.30),vec3(.50,.54,.60),t)*(1.+clamp((a-s)*1.5,-.22,.30)); k*=1.+.35*pow(max(sd,0.),6.)*(1.-t); col*=mix(vec3(1.),k,el*uCl.y); occ=1.; }
+  else if(uCl.y>.5){ vec2 o=d.xz/(d.y+.16); float n=texture2D(uNoise,o*.05+uCl.z*.0004).r*.6+texture2D(uNoise,o*.17+uCl.z*.0009).r*.4; col*=mix(1.,.72+.6*n,smoothstep(.02,.35,d.y)*uCl.y); occ=1.; } }
  col+=disc*above*(1.-occ*.985)*(1.-uCl.y);
+ if(uMist.x>0.&&covLook.x>.5){ vec3 hz=skyLut(normalize(vec3(d.x,.02,d.z))); float lo=max(uMist.x*exp(-clamp((cameraPosition.y-uMist.z)*uMist.y,-3.,60.))/uMist.y,.0),tr=exp(-(lo*2.4+.30)/max(d.y+.02,.02)); hz=mix(hz,vec3(dot(hz,vec3(.3,.6,.1))),.55)*1.22+uSunE*.10*pow(max(sd,0.),9.); col=mix(hz,col,uEnv>.5?tr*.5:tr); }
  if(d.y<0.){ vec3 g=uEnv>.5?uGnd:col; col=mix(col,g,smoothstep(0.,-.12,d.y)); }
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
@@ -61,11 +64,11 @@ void main(){ vec3 d=normalize(vD); vec3 h=vec3(d.x,max(d.y,0.),d.z); vec3 col=sk
 }`;
 export function createSky(ctx,env,noise,cloud){
   ctx.renderer.domElement.addEventListener('webglcontextrestored',()=>{asked=false;clouds.uDome.value=blank;clouds.uDomR.value.z=0;}); // the picture is let go once it is on the graphics chip
-  skyU.uLut.value=env.lut; const u={...skyU,uNoise:{value:noise},uCloud:{value:cloud},uSunD:{value:new THREE.Vector3()},uSunE:{value:new THREE.Vector3()},uMoonD:{value:new THREE.Vector3()},uMoonE:{value:new THREE.Vector3()},uAmb:{value:new THREE.Vector3()},uGnd:{value:new THREE.Vector3()},uCl:{value:new THREE.Vector4()},uEnv:{value:0},...lookU,...clouds}; clouds.uKeyD.value=ctx.u.uSun.value; clouds.uKeyE.value=new THREE.Vector3();
+  skyU.uLut.value=env.lut; const u={...skyU,uNoise:{value:noise},uCloud:{value:cloud},uSunD:{value:new THREE.Vector3()},uSunE:{value:new THREE.Vector3()},uMoonD:{value:new THREE.Vector3()},uMoonE:{value:new THREE.Vector3()},uAmb:{value:new THREE.Vector3()},uGnd:{value:new THREE.Vector3()},uCl:{value:new THREE.Vector4()},uEnv:{value:0},uMist:{value:new THREE.Vector4()},...lookU,...clouds}; clouds.uKeyD.value=ctx.u.uSun.value; clouds.uKeyE.value=new THREE.Vector3();
   const mk=e=>new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:FS,uniforms:{...u,uEnv:{value:e}},side:THREE.BackSide,depthWrite:false,depthTest:!e,defines:{CSTEPS:e?2:ctx.quality>1?5:4},fog:false,toneMapped:!e});
   const geo=new THREE.IcosahedronGeometry(1,3),dome=new THREE.Mesh(geo,mk(0)); dome.frustumCulled=false; dome.renderOrder=900; dome.name='sky'; ctx.scene.add(dome); const d2=new THREE.Mesh(geo,mk(1)); d2.frustumCulled=false; env.envScene.add(d2);
   const cp=(v,a)=>v.set(a[0],a[1],a[2]);
-  const f=E=>{const kc=ctx.u.uSunCol.value;clouds.uKeyE.value.set(kc.r,kc.g,kc.b); u.uAz.value.set(E.sunHoriz[0],E.sunHoriz[1],0,0); u.uSunD.value.copy(E.sunDir);cp(u.uSunE.value,E.sunE);u.uMoonD.value.copy(E.moonDir);cp(u.uMoonE.value,E.moonE); const a=ctx.u.uSkyCol.value,g=ctx.u.uGroundCol.value; u.uAmb.value.set(a.r,a.g,a.b);u.uGnd.value.set(g.r/Math.PI,g.g/Math.PI,g.b/Math.PI); u.uCl.value.set(E.cloud,E.ov>.5?1:E.ov,ctx.u.uTime.value,E.night);};
+  const f=E=>{if(E.haze)u.uMist.value.copy(E.haze.covMist.value); const kc=ctx.u.uSunCol.value;clouds.uKeyE.value.set(kc.r,kc.g,kc.b); u.uAz.value.set(E.sunHoriz[0],E.sunHoriz[1],0,0); u.uSunD.value.copy(E.sunDir);cp(u.uSunE.value,E.sunE);u.uMoonD.value.copy(E.moonDir);cp(u.uMoonE.value,E.moonE); const a=ctx.u.uSkyCol.value,g=ctx.u.uGroundCol.value; u.uAmb.value.set(a.r,a.g,a.b);u.uGnd.value.set(g.r/Math.PI,g.g/Math.PI,g.b/Math.PI); u.uCl.value.set(E.cloud,E.ov>.5?1:E.ov,ctx.u.uTime.value,E.night);};
   env.listeners.push(f);
   return {mesh:dome,uniforms:u,update(){const t=ctx.u.uTime.value;u.uCl.value.z=t; if(!LK.x)return; if(!asked)loadDome(ctx).then(ok=>{if(ok){env.wantEnv=true;ctx.wake?.();}}); const a=domeStart+t*.0011;clouds.uDomR.value.x=Math.cos(a);clouds.uDomR.value.y=Math.sin(a);}};
 }
