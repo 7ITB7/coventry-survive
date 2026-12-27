@@ -1,9 +1,10 @@
 // Painted cel light for figures: a lit side and a shaded side with a soft turn between them, gentle gradients inside each, a warm edge towards the sun
 // and a cool one away from it, skin that glows a little at the turn, hair bands and a sheen on cloth. Used by people, the dead and the animals.
 // Skin, fur and cloth mirror nothing, so reflections are only worked out where the condition refl holds (metal, eyes), and the shadow only where the light can reach.
+// live: skin with blood under it takes shade softer and cooler than cloth does; zOc = how open the place is to the sky.
 // The host shader supplies: bool zSkin; uniform vec3 uSunW,uSunC; uniform float zDim; and, when asked for, zGun, zHair, zTint, zFace, uLea, zUv, zRest.
-export function cel(THREE,{gun=0,hair=0,lea=0,soft=0,dim=1,glo=0,wet=0,refl=''}={}){
-  const LB=THREE.ShaderChunk.lights_fragment_begin.replaceAll('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], celA )*celH')
+export function cel(THREE,{gun=0,hair=0,lea=0,soft=0,dim=1,glo=0,wet=0,refl='',live=0}={}){
+  const LB=THREE.ShaderChunk.lights_fragment_begin.replaceAll('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], celA )*celH'+(live?'*(zSkin&&covLook.x>.5?mix(vec3(1.14,1.17,1.22),vec3(1.36,1.51,1.67),smoothstep(.05,.26,dot(diffuseColor.rgb,vec3(.3,.6,.1))))*(zOc*mix(.80,1.16,smoothstep(-.8,.9,dot(normal,celS)))):vec3(1.))':''))
     .replace('#ifdef STANDARD','#if '+(refl?'1\n if('+refl+'){':'0')).replace('IncidentLight directLight;',(refl?'#if 1\n }\n#endif\n':'')+'IncidentLight directLight;');
   const CELM=refl?`#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
  if(${refl}) radiance+=getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
@@ -29,7 +30,7 @@ void RE_Direct_Cel(const in IncidentLight dl,const in vec3 gp,const in vec3 gn,c
         float fk=1.-smoothstep(.35,1.1,fwidth(zUv.x*1500.)), fk2=1.-smoothstep(.35,1.1,fwidth(zUv.x*430.)), sa=mix(.5,zvn(zUv.x*1500.+zUv.y*9.),fk), sb=mix(.5,zvn(zUv.x*430.+7.3),fk2), st=sa*.5+sb*.5; ${glo?'bool card=zFace.w>ZM2; if(card){ Tn=zHT; st=zHid; sa=fract(zHid*5.3); }':'const bool card=false;'}
         vec3 Hh=normalize(V+normalize(Ld*.75+Up*.45)); float h1=dot(normalize(Tn+normal*(-.12+(st-.5)*.42)),Hh), h2=dot(normalize(Tn+normal*(.16+(st-.5)*.42)),Hh), s1=sqrt(max(0.,1.-h1*h1)), s2=sqrt(max(0.,1.-h2*h2)), vis=smoothstep(-.25,.45,dot(normal,Hh));
         outgoingLight*=card?.86+.28*sa:mix(1.,.50+1.0*st,.85); outgoingLight+=lum*vis*(vec3(.050,.046,.040)*pow(s1,110.)*1.0+(diffuseColor.rgb*2.0+.008)*pow(s2,20.)*.62)*(.55+.9*sa); outgoingLight+=diffuseColor.rgb*lum*pow(fz,2.5)*.35; }
-      else`:''} ${glo?'if(zFace.w>ZM2&&!zSkin&&zGl>.86){ vec3 rf=reflect(-V,normal); float ru=dot(rf,Up); outgoingLight=outgoingLight*.45+diffuseColor.rgb*lum*mix(vec3(.35,.30,.26),vec3(1.7,1.75,1.8),smoothstep(-.25,.55,ru+.35*dot(rf,Ld)))*.75; } else ':''}if(zSkin) outgoingLight+=diffuseColor.rgb*lum*pow(fz,3.6)*vec3(.24,.16,.12); else outgoingLight+=diffuseColor.rgb*lum*pow(fz,3.)*.20;
+      else`:''} ${glo?'if(zFace.w>ZM2&&!zSkin&&zGl>.86){ vec3 rf=reflect(-V,normal); float ru=dot(rf,Up); outgoingLight=outgoingLight*.45+diffuseColor.rgb*lum*mix(vec3(.35,.30,.26),vec3(1.7,1.75,1.8),smoothstep(-.25,.55,ru+.35*dot(rf,Ld)))*.75; } else ':''}if(zSkin){ outgoingLight+=diffuseColor.rgb*lum*pow(fz,3.6)*vec3(.24,.16,.12);${live?' /* the sky mirrors faintly in living skin */ float f2=fz*fz; outgoingLight+=hemisphereLights[0].skyColor*(RECIPROCAL_PI*zOc*(.009+.026*f2*f2)*smoothstep(-.10,.90,dot(reflect(-V,normal),Up)));':''} } else outgoingLight+=diffuseColor.rgb*lum*pow(fz,3.)*.20;
       outgoingLight+=(diffuseColor.rgb*.6+.018)*lum*smoothstep(.62,.96,fz)*smoothstep(-.30,.40,sd)*vec3(1.2,1.,.78)*.42; outgoingLight+=diffuseColor.rgb*uSunC*(zSkin?vec3(.020,.014,.012):vec3(.011,.011,.013))*(.6+.4*dot(normal,Up)); }
     else { vec3 hf=normalize(V+Ld*.8+Up*.35); float nh=max(0.,dot(normal,hf));
     ${hair?`if(zHair){ float st=sin(zUv.x*330.+zRest.y*14.)*.6+sin(zUv.x*610.+1.7)*.4; float hb=dot(normal,normalize(V+Up*.95))+.010*st; outgoingLight+=(diffuseColor.rgb*1.5+.035)*lum*(smoothstep(.86,.985,hb)*.38+smoothstep(.955,.985,hb)*.34)+vec3(.010,.011,.015)*lum;
