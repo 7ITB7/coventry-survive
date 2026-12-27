@@ -14,9 +14,10 @@ export function createGore(ctx){
   if(gV.z>0.){ gR=(1.-exp(-gV.y/gV.z))*(.68+.95*(gn-.5)); gk=(gR-gr)*gV.w; } // a pool that runs out over a few seconds
   else { float f=texture2D(uNz,gP*2.3+gV.x*3.1).b; gk=((f-.5)*1.5+(gn-.5)*.9+.34-gr*.85)*gV.w*.55; } // spots
   float gm=smoothstep(.0,.012,gk); if(gm<.01) discard; float gt=smoothstep(.0,gV.z>0.?.075:.03,gk); gD=smoothstep(18.,75.,gV.y);
-  diffuseColor.rgb=mix(mix(vec3(.105,.0085,.0070),vec3(.030,.0024,.0022),gt),mix(vec3(.070,.0160,.0105),vec3(.026,.0070,.0052),gt),gD)*(.75+.5*gn); diffuseColor.a=gm*mix(.80,.97,gt)*(1.-smoothstep(${(LIFE-14).toFixed(1)},${LIFE.toFixed(1)},gV.y));`)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.16,.72,gD);'); };
-  m.customProgramCacheKey=()=>'gore1'; const mesh=new THREE.Mesh(g,m); mesh.name='gore'; mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.renderOrder=-9; ctx.scene.add(mesh);
+  diffuseColor.rgb=mix(mix(vec3(.105,.0085,.0070),vec3(.030,.0024,.0022),gt),mix(vec3(.070,.0160,.0105),vec3(.026,.0070,.0052),gt),gD)*(.62+.42*gn); diffuseColor.a=gm*mix(.80,.97,gt)*(1.-smoothstep(${(LIFE-14).toFixed(1)},${LIFE.toFixed(1)},gV.y));`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.34,.80,gD);')
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n reflectedLight.indirectSpecular*=mix(.16,.05,gD); reflectedLight.directSpecular*=.55;'); };
+  m.customProgramCacheKey=()=>'gore2'; const mesh=new THREE.Mesh(g,m); mesh.name='gore'; mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.renderOrder=-9; ctx.scene.add(mesh);
   for(let i=0;i<N;i++){A.array[i*4+1]=-9e4;B.array[i*4+1]=-1e9;}
   function put(x,y,z,r,spread,sx,sz,wait){ if(!LK.x||y==null||y!==y)return; if(!live||Math.hypot(x-O.x,z-O.z)>600){ O.x=Math.round(x);O.z=Math.round(z); mesh.position.set(O.x,0,O.z); born.fill(-1e9); B.array.fill(-1e9); }
     const i=next=(next+1)%N; A.array.set([x-O.x,y,z-O.z,r],i*4); B.array.set([Math.random()*9,clock+wait,spread,Math.random()*6.283],i*4); C.array.set([sx,sz],i*2); born[i]=clock+wait; live=LIFE+1; A.needsUpdate=B.needsUpdate=C.needsUpdate=true; }

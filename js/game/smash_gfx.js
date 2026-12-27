@@ -58,15 +58,16 @@ export default function createSmashGfx(ctx, app, floor) {
     vertexShader: `attribute vec4 aP,aQ,aC,aV; varying vec2 vU; varying vec4 vC; varying vec3 vL; varying float vK,vG,vS;
 #include <common>
 #include <fog_pars_vertex>
-void main(){ float c=cos(aQ.x),s=sin(aQ.x); vec2 p=position.xy, p1=aQ.z>4.5&&aQ.z<5.5?p*vec2(.85,1.2):p; vec2 q=vec2(p1.x*c-p1.y*s,p1.x*s+p1.y*c)*aP.w; vK=aQ.z; vG=aV.w; vec4 mvPosition=viewMatrix*vec4(aP.xyz,1.); vec3 transformed=aP.xyz;
+varying vec2 vH; void main(){ float c=cos(aQ.x),s=sin(aQ.x); vec2 p=position.xy, p1=aQ.z>4.5&&aQ.z<5.5?p*vec2(.85,1.2):p; vec2 q=vec2(p1.x*c-p1.y*s,p1.x*s+p1.y*c)*aP.w; vK=aQ.z; vG=aV.w; vec4 mvPosition=viewMatrix*vec4(aP.xyz,1.); vec3 transformed=aP.xyz;
  if(aQ.z>3.5&&aQ.z<4.5){ vec3 v=(viewMatrix*vec4(aV.xyz,0.)).xyz; float l=length(v.xy); vec2 d=l>1e-4?v.xy/l:vec2(0.,1.); mvPosition.xy+=d*p.y*(aP.w+l*.018)+vec2(-d.y,d.x)*p.x*aP.w; }
  else if(aQ.z>2.5&&aQ.z<4.5){ transformed+=vec3(q.x,0.,q.y); mvPosition=viewMatrix*vec4(transformed,1.); }
  else mvPosition.xy+=q;
+ vH=aQ.z>2.5&&aQ.z<4.5?vec2(9.,1.):vec2(dot(mvPosition.xyz-(viewMatrix*vec4(aP.xyz,1.)).xyz,viewMatrix[1].xyz)-aC.a,aQ.z>4.5&&aQ.z<5.5?.20:min(.6,aP.w*.45)+.02);
  float cell=aQ.z>4.5?floor(aV.w*2.99):min(aQ.z,3.); vU=(vec2(mod(cell,2.),floor(cell*.5))+p*.5+.5)*.5; if(aQ.z>3.5&&aQ.z<5.5) vU=p; vS=aV.w; vC=vec4(aC.rgb,aQ.y); vec3 S=(viewMatrix*vec4(uSunV,0.)).xyz; vL=vec3(S.x*c+S.y*s,-S.x*s+S.y*c,S.z);
  gl_Position=projectionMatrix*mvPosition;
  #include <fog_vertex>
 }`.replace('attribute vec4 aP', 'uniform vec3 uSunV; attribute vec4 aP'),
-    fragmentShader: `uniform sampler2D map,uFire; uniform float uDim; uniform vec3 uSunCol,uSkyCol; varying vec2 vU; varying vec4 vC; varying vec3 vL; varying float vK,vG,vS;
+    fragmentShader: `uniform sampler2D map,uFire; uniform float uDim; uniform vec3 uSunCol,uSkyCol; varying vec2 vU; varying vec4 vC; varying vec3 vL; varying float vK,vG,vS; varying vec2 vH;
 vec3 fire(float h){ return mix(mix(vec3(.50,.035,.004),vec3(1.,.20,.012),smoothstep(.02,.40,h)),vec3(1.,.60,.17),smoothstep(.40,1.,h))*(.8+h*1.15); }
 #include <common>
 #include <fog_pars_fragment>
@@ -75,17 +76,18 @@ void main(){ vec3 c; float a;
  else if(vK>5.5){ float h=clamp((texture2D(map,vU).b*1.2-.06-(1.-vC.a)*.92)*2.3,0.,1.); if(h<.01) discard; c=fire(h); a=smoothstep(0.,.3,h)*.92; }
  else if(vK>3.5){ float d=max(0.,1.-abs(vU.x))*max(0.,1.-abs(vU.y)); a=d*d*vC.a; c=vC.rgb*2.3; }
  else { vec4 t=texture2D(map,vU); a=vK>2.5?t.a*vC.a:clamp(t.a*1.25-(1.-min(1.,vC.a*1.9))*.75,0.,1.)*min(1.,vC.a*1.25); if(a<.004) discard; vec2 n=t.xy*2.-1.; vec3 N=vec3(n,sqrt(max(0.,1.-dot(n,n)))); float l=clamp(dot(N,vL)*.62+.38,0.,1.); vec3 lit=uSkyCol*(.42+.5*t.b)+uSunCol*l*l*.62; c=vC.rgb*uDim*mix(lit*RECIPROCAL_PI*1.2,vec3(1.6),vG); }
- gl_FragColor=vec4(c,1.);
+ a*=smoothstep(-.02,vH.y,vH.x); gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  #include <fog_fragment>
  gl_FragColor=vec4(gl_FragColor.rgb*a,a*(vK>4.5?.78:1.-step(3.5,vK)*.9)*(1.-(vK>4.5?0.:vG)*.75)); }` });
   pm.uniforms.uSunV = pm.uniforms.uSun; const pmesh = new THREE.Mesh(pg, pm); pmesh.frustumCulled = false; pmesh.renderOrder = 13; pmesh.visible = false; root.add(pmesh); const parts = [];
   /** one puff. kind 0-2 cloud, 3 flat ring on the water, 4 streak */
-  function puff(x, y, z, o) { if (parts.length >= MP) parts.shift(); parts.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, g: o.g || 0, drag: o.drag ?? 1.4, t: 0, T: o.t || 1, r0: o.r0 ?? .2, r1: o.r1 ?? 1, a: o.a ?? .8, in: o.in ?? .06, c: (o.c.isColor ? o.c.clone() : pickC(o.c).clone()).multiplyScalar(o.glow || o.k > 2 ? 1 : .72 + R() * .42), k: o.k ?? (R() * 3 | 0), rot: o.rot ?? R() * TAU, w: (R() - .5) * (o.w ?? .5), glow: o.glow || 0 }); }
+  const under = (x, y, z) => { const I = app.game?.inside, h = I ? I.I.floor(x, z) : ctx.height(x, z); return h == null || h > y + .8 ? -1e4 : h; };
+  function puff(x, y, z, o) { if (parts.length >= MP) parts.shift(); parts.push({ x, y, z, f: o.k > 2 && o.k < 5 ? -1e4 : under(x, y, z), vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, g: o.g || 0, drag: o.drag ?? 1.4, t: 0, T: o.t || 1, r0: o.r0 ?? .2, r1: o.r1 ?? 1, a: o.a ?? .8, in: o.in ?? .06, c: (o.c.isColor ? o.c.clone() : pickC(o.c).clone()).multiplyScalar(o.glow || o.k > 2 ? 1 : .72 + R() * .42), k: o.k ?? (R() * 3 | 0), rot: o.rot ?? R() * TAU, w: (R() - .5) * (o.w ?? .5), glow: o.glow || 0 }); }
   function stepParts(dt) {
     let n = 0; const [A, B, D, V] = arr.map(a => a.array); for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if ((p.t += dt) >= p.T) parts.splice(i, 1); }
-    for (const p of parts) { const e = Math.exp(-p.drag * dt); p.vx *= e; p.vz *= e; p.vy = p.vy * e - p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.w * dt; const k = p.t / p.T, i = n++ * 4; A[i] = p.x; A[i + 1] = p.y; A[i + 2] = p.z; A[i + 3] = p.r0 + (p.r1 - p.r0) * (1 - (1 - k) ** 2.2); B[i] = p.rot; B[i + 1] = p.a * Math.min(1, p.t / (p.in * p.T + 1e-3)) * (1 - k) ** (p.k === 4 ? .6 : 1.3); B[i + 2] = p.k; D[i] = p.c.r; D[i + 1] = p.c.g; D[i + 2] = p.c.b; V[i] = p.vx; V[i + 1] = p.vy; V[i + 2] = p.vz; V[i + 3] = p.glow; }
+    for (const p of parts) { const e = Math.exp(-p.drag * dt); p.vx *= e; p.vz *= e; p.vy = p.vy * e - p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.w * dt; const k = p.t / p.T, i = n++ * 4; A[i] = p.x; A[i + 1] = p.y; A[i + 2] = p.z; A[i + 3] = p.r0 + (p.r1 - p.r0) * (1 - (1 - k) ** 2.2); B[i] = p.rot; B[i + 1] = p.a * Math.min(1, p.t / (p.in * p.T + 1e-3)) * (1 - k) ** (p.k === 4 ? .6 : 1.3); B[i + 2] = p.k; D[i] = p.c.r; D[i + 1] = p.c.g; D[i + 2] = p.c.b; D[i + 3] = p.f - p.y; V[i] = p.vx; V[i + 1] = p.vy; V[i + 2] = p.vz; V[i + 3] = p.glow; }
     pg.instanceCount = n; pmesh.visible = n > 0; if (n) for (const a of arr) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
   }
   // an open hydrant: one upright sheet of water that turns with the camera
