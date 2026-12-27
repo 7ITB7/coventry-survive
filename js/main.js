@@ -46,7 +46,7 @@ async function main(){
     tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+url.replace(/^\.?\//,''),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t);} return t; } };
   // everyone starts with the new look. A choice made in Settings since then (lv 2) is kept, and so is Light
   let look=1; try{const s=(JSON.parse(localStorage.getItem('coventry3d.v1'))||{}).set; look=num('look')??(s&&(s.lv===2||s.look===2)?s.look:1);}catch{} look=[0,1,2].includes(+look)?+look:1; setLK(look);
-  let stream=null,far=null,terrain=null,water=null,sky=null; const modules=[],failed={};
+  let stream=null,far=null,terrain=null,water=null,sky=null,reground=null; const modules=[],failed={};
   const env=createEnv(ctx); env.season=season; env.time=num('t')??(season==='winter'?14:15.6); env.weather=WEATHER[Q.get('weather')]?Q.get('weather'):'clear';
   const app={ctx,env,base,THREE,on,emit,world:{},roads:null,travel:null,ui:null,start:START,weathers:Object.keys(WEATHER),hours:env.time,season,weather:env.weather,modules,layers:{},params:Q,
     height:(x,z)=>ctx.height(x,z), solid:null, line:null,
@@ -56,7 +56,7 @@ async function main(){
     setQuality(q){ qMode=q==='auto'||q==null?'auto':Math.max(0,Math.min(3,+q|0)); applyQ(qMode==='auto'?autoQ:qMode); emit('quality',ctx.quality);wake(); },
     get quality(){return qMode;},
     /** 0 Classic, 1 New, 2 New Light */
-    get look(){return look;}, /** resolution the picture is really drawn at, 0..1: it drops by itself when a phone cannot keep up */ get sharp(){return scale;}, get fps(){return 1000/ema;}, setLook(n){ n=+n|0; if(n===look||n<0||n>2)return; look=n; setLK(n); env.dirty=true; env.wantEnv=true; terrain?.setLook(); far?.setSeason(ctx.season); for(const o of modules)try{o.api?.setLook?.(n);}catch(e){console.error(o.name,e);} emit('look',n); wake(); },
+    get look(){return look;}, /** resolution the picture is really drawn at, 0..1: it drops by itself when a phone cannot keep up */ get sharp(){return scale;}, get fps(){return 1000/ema;}, setLook(n){ n=+n|0; if(n===look||n<0||n>2)return; look=n; setLK(n); env.dirty=true; env.wantEnv=true; terrain?.setLook(); reground?.(); far?.setSeason(ctx.season); for(const o of modules)try{o.api?.setLook?.(n);}catch(e){console.error(o.name,e);} emit('look',n); wake(); },
     /** resolves when the full tiles around (x,z) are built (or after maxMs) */
     ready(x,z,r=260,maxMs=20000){const t0=performance.now(),p={x,z};return new Promise(y=>{const f=()=>{if(!stream||stream.progress(p,r)>=1||performance.now()-t0>maxMs)y();else setTimeout(f,60);};f();});},
     isReady(){return !stream||stream.progress(camera.position,260)>=1;},
@@ -77,8 +77,8 @@ async function main(){
   const J=(f,opt)=>fetch(base+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r.json();}).catch(e=>{if(!opt)throw e;console.warn('missing',f);return null;});
   const img=async f=>{const t=await tl.loadAsync(base+f);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=4;t.colorSpace=THREE.NoColorSpace;return t;};
   const decoder=await makeDecoder(base); const wantFar=want('far')||!only;
-  const pIndex=J('world/index.json'), pFar=wantFar||true?fetchBuf(base+'world/far.bin').then(b=>decoder.far(b)).catch(e=>{console.warn('far',e);return null;}):null, pNoise=img('tex/noise.webp'), pCloud=img('tex/cloud.webp'), pMean=J('tex/ground.json');
-  const pTex=Promise.all([fetchBuf(base+'tex/ground_alb.webp'),fetchBuf(base+'tex/ground_h.webp')]).then(([a,h])=>decoder.tex(a,h,512,LAYERS.length));
+  const pIndex=J('world/index.json'), pFar=wantFar||true?fetchBuf(base+'world/far.bin').then(b=>decoder.far(b)).catch(e=>{console.warn('far',e);return null;}):null, pNoise=img('tex/noise.webp'), pCloud=img('tex/cloud.webp'), sheetOf=n=>Promise.all([fetchBuf(base+`tex/ground_alb${n?'_n':''}.webp`),fetchBuf(base+`tex/ground_h${n?'_n':''}.webp`),J(`tex/ground${n?'_n':''}.json`)]).then(async([a,h,mean])=>({...await decoder.tex(a,h,512,LAYERS.length),mean}));
+  let sheet=LK.x; const pTex=sheetOf(sheet); // the ground: painted for the classic look, real leaves, blades and stones for the new one
   const pRoads=(async()=>{const m=await import('./roadgraph.js'); try{ const [j,b]=await Promise.all([J('world/roads.json'),fetchBuf(base+'world/roadsz.bin',{tries:2}).then(gunzip)]); const d=new DataView(b),P=d.getUint32(4,true),n=d.getUint32(8,true),B=new Uint8Array(b),f=new Float32Array(P*n); if(d.getUint32(0,true)!==0x315a4452||(j.P&&j.P!==P))throw Error('stale'); for(let c=0;c<n;c++){const s=d.getFloat32(12+4*c,true),o=12+4*n+c*P*4;let v=0;for(let i=0;i<P;i++){const u=(B[o+i]|B[o+P+i]<<8|B[o+2*P+i]<<16|B[o+3*P+i]<<24)>>>0;v+=(u>>>1)^-(u&1);f[c*P+i]=v/s;}} return new m.RoadGraph(j,f.buffer); }catch(e){console.warn('roadsz',String(e));return m.loadRoadGraph(base);}})().catch(e=>{console.warn('roads',String(e));return null;});
   const pWorld=Promise.all(['places','addr','water','landmarks'].map(k=>J('world/'+k+'.json',true).then(d=>{app.world[k]=d;})));
   const NAMES=['roads','trees','grass','houses','walls','landmarks','props'];
@@ -91,9 +91,10 @@ async function main(){
   const free=freeLook(); ctx.loading=true;
   
   load.classList.add('live'); requestAnimationFrame(tick);
-  const index=await pIndex; app.world.index=index; say(.22,'Loading the ground'); const tx=await pTex; const mean=await pMean;
+  const index=await pIndex; app.world.index=index; say(.22,'Loading the ground'); const tx=await pTex;
   const arr=(d,ch,srgb)=>{const t=new THREE.DataArrayTexture(d,512,512,LAYERS.length);t.format=ch===4?THREE.RGBAFormat:THREE.RGFormat;t.type=THREE.UnsignedByteType;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;t.anisotropy=Math.min(aMax,ctx.quality>1?8:4);t.needsUpdate=true;return t;};
-  terrain=createTerrain(ctx,env,{alb:arr(tx.alb,4,true),nrm:arr(tx.nrm,2,false),noise,mean}); ctx.ground=terrain;
+  terrain=createTerrain(ctx,env,{alb:arr(tx.alb,4,true),nrm:arr(tx.nrm,2,false),noise,mean:tx.mean}); ctx.ground=terrain;
+  reground=async()=>{ const n=LK.x; if(n===sheet)return; sheet=n; try{ const t=await sheetOf(n); if(sheet!==n)return; const u=terrain.uniforms,o=[u.tAlb.value,u.tNrm.value]; u.tAlb.value=arr(t.alb,4,true); u.tNrm.value=arr(t.nrm,2,false); t.mean.forEach((m,i)=>u.uMean.value[i].set(...m)); for(const q of o)q.dispose(); wake(); }catch(e){sheet=1-n;console.warn('ground',e);} };
   /** the ground of the new look for a tile that was loaded without it */
   ctx.grow=async t=>{ const s=t.sec&&t.sec.SPL; if(t.nc||t.growing||!s||s.len<262144)return; t.growing=1; try{const r=await decoder.grow(new Uint8Array(s.buf,s.off,262144).slice(),t.cx,t.cz); if(t.gone)return; t.nc=r.nc; if(LK.x){terrain.grown(t);app.layers.grass?.retile?.(t);} }catch(e){console.warn('grow',e);} t.growing=0; };
   say(.3,'Loading streets'); [app.roads]=await Promise.all([pRoads,pWorld]); ctx.roads=app.roads; ctx.world=app.world; ctx.landmarks=app.world.landmarks||undefined;
