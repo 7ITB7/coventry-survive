@@ -25,7 +25,7 @@ export function createGore(ctx){
     /** a pool under a body; r = half its width in metres when it has run out */
     pool:(x,y,z,r=.7,sx=0,sz=0)=>put(x,y,z,r,2.6,sx,sz,.35),
     /** the same for a figure that has just gone down: z has x, y, z, its head hp, its size and the slope it lies on. Not on water */
-    under(z,k=1){ const I=ctx.app?.game?.inside,h=I?z.y:ctx.height?.(z.x,z.z); if(h==null||Math.abs(h-z.y)>.55)return; const a=.62,c=v=>Math.max(-.8,Math.min(.8,v||0)); put(z.x+(z.hp[0]-z.x)*a,z.y+(z.hp[0]-z.x)*a*c(z.sx)+(z.hp[2]-z.z)*a*c(z.sz),z.z+(z.hp[2]-z.z)*a,(.80+.42*Math.random())*(z.scale||1)*k,3.4,c(z.sx),c(z.sz),.35); },
+    under(z,k=1){ const I=ctx.app?.game?.inside,h=I?z.y:ctx.height?.(z.x,z.z); if(h==null||Math.abs(h-z.y)>.55)return; const a=.62,c=v=>Math.max(-.8,Math.min(.8,v||0)); put(z.x+(z.hp[0]-z.x)*a,z.y+(z.hp[0]-z.x)*a*c(z.sx)+(z.hp[2]-z.z)*a*c(z.sz),z.z+(z.hp[2]-z.z)*a,(.64+.36*Math.random())*(z.scale||1)*k,3.4,c(z.sx),c(z.sz),.35); },
     /** spots on the ground behind whoever was hit, thrown along (dx,dz) */
     spots(x,y,z,dx,dz,sx=0,sz=0){ const n=1+(Math.random()<.6?1:0); for(let i=0;i<n;i++){ const d=.25+Math.random()*1.25,q=(Math.random()-.5)*.7; const ox=dx*d-dz*q,oz=dz*d+dx*q; put(x+ox,y+ox*sx+oz*sz,z+oz,.13+Math.random()*.22,0,sx,sz,.16+d*.10); } },
     update(dt){ clock+=dt; un.gT.value=clock; if(live>0)live-=dt; mesh.visible=!!LK.x&&(live>0||clock<4); if(clock>4000&&live<=0){clock=0;born.fill(-1e9);B.array.fill(-1e9);B.needsUpdate=true;} },

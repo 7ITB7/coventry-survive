@@ -34,7 +34,7 @@ vec4 lay(float l,vec2 uv,vec2 dx,vec2 dy){ return textureGrad(tAlb,vec3(uv,l),dx
 // one cover class: detail at its own scale plus a rotated, larger copy that hides the repeat. rgb relative to the layer mean, a = height
 vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float ix,out vec2 n){ vec4 k=uCls[c]; float s=k.y; vec4 a,b; vec2 Q=vec2(P.y,-P.x); float s2=s*.25; vec3 m=uMean[int(k.x)];
  if(covLook.x>.5){ // real leaves, blades and stones: the tile is cut up and shifted from patch to patch so that nobody sees it repeat, and the large copy is only a soft change of tone
-  float i=floor(ix),w=smoothstep(.36,.64,ix-i); vec2 oa=fract(sin(vec2(3.,7.)*(i+1.))*43.7),ob=fract(sin(vec2(3.,7.)*(i+2.))*43.7); if(c==3){ oa.y=0.;ob.y=0.; } vec2 U=P*s,o=oa; vec4 a2;
+  float i=floor(ix),w=smoothstep(.42,.58,ix-i); vec2 oa=fract(sin(vec2(3.,7.)*(i+1.))*43.7),ob=fract(sin(vec2(3.,7.)*(i+2.))*43.7); if(c==3){ oa.y=0.;ob.y=0.; } vec2 U=P*s,o=oa; vec4 a2;
   if(w<.999) a=lay(k.x,U+oa,dx*s,dy*s); if(w>.001){ a2=lay(k.x,U+ob,dx*s,dy*s); if(w<.999){ w=smoothstep(.40,.60,w+(a2.a-a.a)*.35); a=mix(a,a2,w); } else a=a2; if(w>.5) o=ob; }
   b=textureLod(tAlb,vec3(Q*s2+.37,k.x),max(5.,log2(max(length(dx),length(dy))*s2*512.+1e-6))); vec3 r=a.rgb/m*mix(vec3(1.),b.rgb/m,.55); r=mix(vec3(dot(r,vec3(.3,.6,.1))),r,.74);
   #ifdef COV_NRM
@@ -80,7 +80,6 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float ix,out vec2 n){ vec4 k=uCls[c]; fl
     float wet=smoothstep(.40,.06,wy-155.90+(n1.g-.5)*.26); sd*=mix(vec3(1.),vec3(.44,.45,.46),wet); near=mix(near,sd,lake*(1.-mixb*.6)); gN=mix(gN,(vec2(g3,n1.b)-.5)*.55*(1.-wet),lake); } }
   if(covLook.x>.5&&A==4&&uWint<.5){ float q1=texture2D(tNoise,P/19.+.4).g,q2=covLook.y>.5?texture2D(tNoise,P/5.3).r:.5,du=smoothstep(.52,.86,q1*.35+q2*.15+mixb*.62); // sand along the edge of parking lots and driveways, oil further in
    if(covLook.y>.5) near*=(.88+.24*q2)*(1.-.10*smoothstep(.56,.78,texture2D(tNoise,P/9.+.7).b)); near=mix(near,vec3(.265,.215,.155)*(.72+.56*a.a),du*.45); gN=mix(gN,gN*1.8,du); }
-  if(covLook.y>.5&&lake<.5&&(A==6||A==5)&&dist<26.){ vec4 g1=textureGrad(tAlb,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93); vec3 gm=g1.rgb/uMean[5]; float gk=smoothstep(26.,8.,dist)*(1.-mixb*.5); near*=mix(vec3(1.),gm*vec3(1.02,1.,.97),gk*.32); vec2 gq=textureGrad(tNrm,vec3(P*.93,5.),dFdx(P)*.93,dFdy(P)*.93).rg*2.-1.; gN+=gq*gk*.40; }
   near*=mix(1.,macro,road>.5?.35:.8); col=mix(near,cfar*macro,wfar); gN*=1.-wfar;
  } else col=cfar*macro*vec3(1.+hue*.12,1.,1.-hue*.1);
  // snow
