@@ -1,7 +1,6 @@
 // Buildings layer. Notes: out/NOTES_house-render.md. See houses_gen.js for the geometry generator (runs in houses_worker.js).
-import {ZGL,GLK,lookU} from './look.js'
+import {GLK,lookU} from './look.js'
 import {SKYFN,DOMFN,clouds,skyU} from './sky.js'
-import {IVY} from './ivy.js'
 import {ROOMS} from './rooms.js'
 import {createYard} from './yard.js'
 import {createGarden} from './garden.js'
@@ -12,28 +11,27 @@ const mkArr=(ctx,d,S,srgb)=>{const {THREE}=ctx,t=new THREE.DataArrayTexture(d,S,
 function material(ctx,tA,tB){const {THREE,u}=ctx,m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});m.name='houses';m.defines={...m.defines,COV_BREAK:1,COV_CEL:'1.3',COV_CELK:'.45'}
  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{hA:{value:tA},hB:{value:tB},uSnow:u.uSnow,uNight:u.uNight,uSkyCol:u.uSkyCol,uGroundCol:u.uGroundCol,uSun:u.uSun,uSunCol:u.uSunCol,uNz:{value:ctx.noise||null},...clouds,...skyU})
   s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
-${ZGL}varying float vZn;
+
 attribute float aLift; attribute vec4 aCol; attribute vec4 aExt;
 varying vec2 hUv; varying vec4 hCol; flat varying vec4 hExt; varying vec3 hT; varying vec3 hWN; varying vec3 hWP; varying float hAg;`)
   .replace('#include <begin_vertex>',`#include <begin_vertex>
 { vec3 wp0=(modelMatrix*vec4(position,1.)).xyz; float d2=dot(wp0-cameraPosition,wp0-cameraPosition); transformed+=normal*aLift*min(d2*1.5e-6,.12);
   vec3 wn=normalize(normal); hWN=wn; vec3 T=vec3(wn.z,0.,-wn.x); float tl=dot(T,T); T=tl<.0004?vec3(1.,0.,0.):T/sqrt(tl); hT=normalize((viewMatrix*vec4(T,0.)).xyz);
-  hUv=uv; hCol=vec4(pow(aCol.rgb*${TSCALE.toFixed(2)},vec3(2.2)),aCol.a); hExt=aExt; hAg=(aExt.w-1.)/16.; hWP=wp0; vZn=covZone(wp0.xz); }`)
+  hUv=uv; hCol=vec4(pow(aCol.rgb*${TSCALE.toFixed(2)},vec3(2.2)),aCol.a); hExt=aExt; hAg=(aExt.w-1.)/16.; hWP=wp0; }`)
   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 precision highp sampler2DArray;
 ${GLK}${SKYFN}
 ${DOMFN}
-varying float vZn; varying float hAg;
+varying float hAg;
 uniform sampler2DArray hA,hB; uniform sampler2D uNz; uniform float uSnow,uNight; uniform vec3 uSkyCol,uGroundCol,uSun,uSunCol;
 varying vec2 hUv; varying vec4 hCol; flat varying vec4 hExt; varying vec3 hT; varying vec3 hWN; varying vec3 hWP;
 float hh(float n){return fract(sin(n*12.9898)*43758.547);}
-float hSnow,hGlass,hRough,hIv=0.; vec3 hGlow; vec4 hBt; vec2 hTl=vec2(0.);
-${IVY}${ROOMS}`)
+float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;
+${ROOMS}`)
   .replace('#include <map_fragment>',`
 { float hSv=dot(vViewPosition,hT); vec2 hDu=vec2(dFdx(hUv.x),dFdy(hUv.x)),hDs=vec2(dFdx(hSv),dFdy(hSv)); float lay=hExt.x; int fl=int(hExt.y+.5); vec4 a=texture(hA,vec3(hUv,lay)); hBt=texture(hB,vec3(hUv,lay)); hRough=a.a; hGlass=hBt.a; hGlow=vec3(0.); float sd=hExt.z;
   vec3 c=a.rgb*mix(vec3(1.),hCol.rgb,hBt.b);
-  bool kept=(fl&128)!=0; // somebody looks after this one: no peeling, no dirt
-  if((fl&${F_GRIME|F_ROOF})!=0||kept){ // slow, large-scale unevenness so repeats never read as a pattern
+  if((fl&${F_GRIME|F_ROOF})!=0){ // slow, large-scale unevenness so repeats never read as a pattern
     vec2 q=(fl&${F_ROOF})!=0?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float n1=texture(hA,vec3(q*.047,${L.stucco}.)).r, n2=texture(hA,vec3(q.yx*.013+.37,${L.concrete}.)).r;
     float g=(n1-.75)*1.1+(n2-.34)*1.3; c*=1.+clamp(g,-.16,.14)*((fl&${F_ROOF})!=0?1.:.6); }
   if(hGlass>.004){ // rooms, blinds and curtains behind the pane, shifted by parallax
@@ -44,32 +42,23 @@ ${IVY}${ROOMS}`)
     float deep=0.; float pw=-dot(hDs,hDu)/max(dot(hDu,hDu),1e-12); // metres of wall per pane
     float dm=length(vViewPosition); if(hAg>-.05&&w>.9&&dm<38.&&dot(room,vec3(.3,.6,.1))<.115){ vec3 dr=vec3(-vt.xy,max(dot(V,n0),.02)); deep=smoothstep(38.,24.,dm); vec2 tw=normalize(vec2(hWN.z,-hWN.x)+1e-6); vec3 rr=(fl&${F_SHOP})!=0?roomShop(vec3(dot(hWP.xz,tw),hAg,0.),dr,mod(floor(sd/16.),4.),sd):roomHome(vec3((hUv.x-.5)*pw,hAg,0.),dr,abs(pw),sd); room=mix(room,rr*mix(1.65,.50,clamp(dot(hWN,uSun)*1.6,0.,1.)),deep); }
     c=mix(c,room*.72*(.4+.6*hBt.a),hGlass);
-    if(covLook.x>.5&&dm<60.&&(fl&${F_BROKEN})==0){ vec2 q=vec2(dot(hWP.xz,vec2(hWN.z,-hWN.x)),hWP.y); float d1=texture2D(uNz,q*vec2(.9,.11)+sd*.13).g,d2=texture2D(uNz,q*.31+sd*.07).r,df=smoothstep(.46,.74,d1*.55+d2*.45)*.15+smoothstep(.22,.0,min(min(hUv.x,1.-hUv.x)*1.6,hUv.y))*.13; c=mix(c,vec3(.30,.27,.21),df*hGlass*smoothstep(60.,30.,dm)); } // a year of dust and rain on the pane
+    if(covLook.x>.5&&dm<60.&&(fl&${F_BROKEN})==0){ vec2 q=vec2(dot(hWP.xz,vec2(hWN.z,-hWN.x)),hWP.y); float d1=texture2D(uNz,q*vec2(.9,.11)+sd*.13).g,d2=texture2D(uNz,q*.31+sd*.07).r,df=smoothstep(.46,.74,d1*.55+d2*.45)*.07+smoothstep(.22,.0,min(min(hUv.x,1.-hUv.x)*1.6,hUv.y))*.07; c=mix(c,vec3(.30,.27,.21),df*hGlass*smoothstep(60.,30.,dm)); } // a little dust on the pane
     float lit=step(hh(sd+3.),mix(.42,.20,covLook.x))*smoothstep(.25,.6,uNight); vec3 warm=mix(vec3(1.,.62,.30),vec3(1.,.80,.56),hh(sd+9.));
     hGlow=warm*lit*(.10+room*1.9)*hGlass*(.55+.9*hh(sd+5.));
     if((fl&${F_BROKEN})!=0){ // shot out: teeth of glass round a dark room, and no shine in the hole
       vec2 q=hUv-.5-(vec2(hh(sd+1.),hh(sd+2.))-.5)*.16; float an=atan(q.y,q.x)/6.2832+.5, e1=abs(fract(an*7.+hh(sd))*2.-1.), e2=abs(fract(an*17.+hh(sd+4.))*2.-1.), k=.33+.17*e1+.07*e2, r=length(q*vec2(1.,.94)); float open=1.-smoothstep(k-.008,k+.008,r), rim=smoothstep(.022,.0,abs(r-k-.012));
       c=mix(c+rim*.22,c*0.+room*mix(vec3(.13,.12,.11),vec3(.95),deep),open*step(.3,hGlass)); hGlow*=1.-.7*open; hGlass*=1.-open; } }
-  if(vZn>.01&&covLook.y<.5&&(fl&${F_ROOF})!=0&&!kept){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hh(dot(hCol.rgb,vec3(17.3,41.7,9.1)))>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*vZn); }
-  if(vZn>.01&&covLook.y>.5&&hGlass<.5&&!kept){ // the new look: weather on the boards, sun-baked roofs, and windows that sit back in the wall
-    bool roof=(fl&${F_ROOF})!=0; float hk=hh(dot(hCol.rgb,vec3(17.3,41.7,9.1))); vec2 q=roof?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float s1=texture(hA,vec3(vec2(q.x*.42,q.y*.036),${L.stucco}.)).r, s2=texture(hA,vec3(q*.115+.2,${L.concrete}.)).r; float k=vZn;
-    if(roof){ float l=dot(c,vec3(.3,.6,.1)); c=mix(c,l*(hk>.42?vec3(1.62,.93,.62):vec3(1.12,1.0,.86))*1.12,.86*k); c*=1.+k*(clamp((s2-.34)*2.2,-.30,.24)+(s1-.75)*.8); }
-    else if((fl&${F_GRIME})!=0){ vec2 tg=normalize(vec2(-hWN.z,hWN.x)+1e-5); q=vec2(dot(hWP.xz,tg),hWP.y); float z1=texture2D(uNz,vec2(q.x*.62,q.y*.040)+hk).r,z2=texture2D(uNz,q*.105+hk*7.).g,z3=texture2D(uNz,q*.83).b,lu=dot(c,vec3(.3,.6,.1)),ao=smoothstep(.95,.50,hCol.a);
-     float dirt=clamp((z1-.47)*2.2+(z2-.5)*1.4+.04+ao*.5,0.,1.); c=mix(c,c*vec3(.62,.54,.43),dirt*.62*k);
-     if((lay<=${L.shake}.||lay==${L.barn}.||lay==${L.batten}.)&&lu>.12){ float pe=smoothstep(0.,.035,z2*.50+z3*.34+z1*.16+ao*.03-mix(.655,.560,hk)); c=mix(c,vec3(.200,.168,.135)*(.55+.9*a.r)*(.8+.5*z3),pe*.86*k); } }
-    hRough=mix(hRough,min(1.,hRough*1.1),k); }
-  if(vZn>.01&&covLook.y>.5&&hAg>-.05&&lay<${L.w66}.&&(fl&${F_ROOF})==0){ // splashed dirt at the foot of the wall, moss in the corners, and ivy
-    vec2 tg=normalize(vec2(-hWN.z,hWN.x)+1e-5),q=vec2(dot(hWP.xz,tg),hAg); float hs=fract(hExt.z*.137), b1=texture2D(uNz,q*vec2(.31,.9)+hs).g; float ft=smoothstep(.85,.02,hAg+(b1-.5)*.9)*vZn; c=mix(c,c*vec3(.42,.36,.26)+vec3(.012,.012,.004),ft*.78);
-    if(hExt.z>.5&&uSnow<.7){ float sh; vec4 iv=ivy(q,hExt.z/255.*vZn,hs*3.+hWN.x*1.7,sh,hTl); c=mix(c*(1.-sh),iv.rgb,iv.a); hIv=iv.a; hRough=mix(hRough,.72,iv.a); } }
-  if(vZn>.01&&lay>=${L.w66}.&&lay<=${L.wrib}.){ float dt=1.-hUv.y; c*=mix(1.,mix(.42,1.,smoothstep(.015,.17,dt))*mix(.72,1.,smoothstep(.0,.10,min(hUv.x,1.-hUv.x))),hGlass*vZn); }
+  if(covLook.y>.5&&hAg>-.05&&lay<${L.w66}.&&(fl&${F_ROOF})==0){ // rain splashes the foot of the wall and runs down it
+    vec2 tg=normalize(vec2(-hWN.z,hWN.x)+1e-5); float u1=dot(hWP.xz,tg),b1=texture2D(uNz,vec2(u1*.31,hAg*.9)).g, ft=smoothstep(.55,.02,hAg+(b1-.5)*.7), z1=texture2D(uNz,vec2(u1*.62,hWP.y*.040)).r; c=mix(c,c*vec3(.72,.69,.62),clamp((z1-.47)*2.4+.10,0.,1.)*.30); c=mix(c,c*vec3(.56,.51,.43),ft*.55); }
+  if(covLook.x>.5&&lay>=${L.w66}.&&lay<=${L.wrib}.){ float dt=1.-hUv.y; c*=mix(1.,mix(.42,1.,smoothstep(.015,.17,dt))*mix(.72,1.,smoothstep(.0,.10,min(hUv.x,1.-hUv.x))),hGlass); } // the pane sits back in the wall
   if((fl&${F_LAMP})!=0) hGlow=vec3(1.,.70,.38)*2.2*smoothstep(.25,.6,uNight);
   float up=hWN.y; hSnow=(fl&${F_NOSNOW})!=0?0.:uSnow*smoothstep(.30,.62,up+(a.r-.5)*.25)*(1.-hGlass);
   if(lay==${L.seam}.||lay==${L.ribmetal}.) hSnow*=smoothstep(.55,.8,up);
   c=mix(c,vec3(.83,.86,.90)*(.93+.14*a.r),hSnow*(.90+.10*smoothstep(.2,.7,a.g))); diffuseColor.rgb=c; }`)
   .replace('#include <roughnessmap_fragment>',`float roughnessFactor=mix(hRough,.92,hSnow);`)
   .replace('#include <normal_fragment_maps>',`
-{ vec2 n2=(hBt.rg*255./127.5-1.)*(1.-.85*hSnow)*(1.+.75*vZn); if(hGlass>.5){ float s=hExt.z; n2+=(vec2(hh(s),hh(s+1.))-.5)*.022+vec2(sin(hUv.y*9.+s),cos(hUv.x*8.+s))*.004; }
-  n2=mix(n2,hTl,hIv); vec3 b=cross(normal,hT); normal=normalize(hT*n2.x+b*n2.y+normal*sqrt(max(.05,1.-dot(n2,n2)))); }`)
+{ vec2 n2=(hBt.rg*255./127.5-1.)*(1.-.85*hSnow)*(1.+.75*covLook.x); if(hGlass>.5){ float s=hExt.z; n2+=(vec2(hh(s),hh(s+1.))-.5)*.022+vec2(sin(hUv.y*9.+s),cos(hUv.x*8.+s))*.004; }
+  vec3 b=cross(normal,hT); normal=normalize(hT*n2.x+b*n2.y+normal*sqrt(max(.05,1.-dot(n2,n2)))); }`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 if(hGlass>.004){ vec3 V=normalize(vViewPosition); float nv=clamp(dot(normal,V),0.,1.); vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix); float F=.13+.87*pow(1.-nv,5.);
   float az=atan(R.z,R.x); float tree=.13+.06*sin(az*7.+hWP.x*.05)+.035*sin(az*19.+hWP.z*.07)+.02*sin(az*47.); float k=smoothstep(tree-.05,tree+.05,R.y);
@@ -78,7 +67,7 @@ if(hGlass>.004){ vec3 V=normalize(vViewPosition); float nv=clamp(dot(normal,V),0
   totalEmissiveRadiance+=mix(low,sky,k)*F*hGlass*(1.-hSnow); }
 totalEmissiveRadiance+=hGlow;`)
   .replace('#include <aomap_fragment>',`reflectedLight.indirectDiffuse*=hCol.a; reflectedLight.directDiffuse*=mix(1.,hCol.a,.35); reflectedLight.indirectSpecular*=hCol.a*(1.-hGlass);`)}
- m.customProgramCacheKey=()=>'houses-v5';return m}
+ m.customProgramCacheKey=()=>'houses-v6';return m}
 
 const R0=[45,75,105,140],R1=[220,400,620,900]
 export {footprints}

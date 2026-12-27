@@ -19,7 +19,7 @@ vec3 leafSummer(int k, float a){
            k==4?vec3(.036,.060,.027): k==5?vec3(.052,.074,.034): k==6?vec3(.066,.104,.032): vec3(.070,.108,.036);
   float b=h11(a*91.7+3.1), g=h11(a*37.3+7.7);
   c *= .80+.42*b; c*=mix(vec3(.90,1.0,1.06), vec3(1.16,1.02,.82), g);
-  if(covLook.x>.5){ float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.74)*vec3(1.34,1.04,.74); float dr=h11(a*63.1+2.9); if(k<3||k>5) c=mix(c,l*vec3(2.5,1.42,.42),smoothstep(.70,.98,dr)*.72); }
+  if(covLook.x>.5){ float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.90)*vec3(.88,1.0,1.22); } // full summer green
   return c;
 }
 // two colours per tree: most leaves / the leaves that turn differently
@@ -196,7 +196,7 @@ export default async function create(ctx) {
     float d=t.r*t.r*4.; gLeaf=1.-t.b; gVar=t.g;
     vec3 lf=mix(vL1,vL2,smoothstep(.45,.95,t.g))*mix(vec3(.90,.97,1.05),vec3(1.12,1.04,.86),t.g);
     d=mix(d,.34+.34*smoothstep(.20,.34,d)+.42*smoothstep(.52,.70,d),.72*(1.-covLook.x));
-    col=mix(lf*mix(vec3(1.16,1.26,.98),vec3(1.18,1.10,.86),covLook.x)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
+    col=mix(lf*mix(vec3(1.16,1.26,.98),vec3(1.10,1.16,1.0),covLook.x)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
     if(twig) col=vWd*.72*(.45+.7*d);
     col=twig?mix(col,vec3(.74,.77,.82),uSnowT*.16*smoothstep(.2,.8,nwP.y)):snowMix(col,nwP,1.,fract(t.g*3.+d));
   }

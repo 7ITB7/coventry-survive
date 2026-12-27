@@ -1,7 +1,7 @@
 // grass.js - near-camera ground vegetation (lawn, meadow, wetland, forest floor, fallen leaves). Placement follows SPL cover classes, deterministic. See out/NOTES_tree-render.md
 import { CLS, SEASONS, srgb } from './palette.js';
 import { LK, GLK, vn } from './look.js';
-const DRYT = { 0: [.190, .158, .058], 1: [.330, .235, .092], 2: [.230, .180, .068], 4: [.150, .125, .040], 5: [.105, .098, .030], 6: [.130, .110, .040] };
+const GREEN = { 0: [.104, .178, .052], 1: [.212, .200, .074], 2: [.146, .162, .058], 3: [.090, .165, .050], 4: [.088, .134, .044], 5: [.062, .100, .036], 6: [.082, .118, .042] }; // the new look, to go with GROUND in look.js
 const REC = 12, CS = 8;                                 // instance floats, cell size (m)
 //             lawn R, tall R, litter R, density
 const QUAL = [[11, 24, 9, .4], [15, 34, 13, .65], [19, 46, 18, 1], [27, 58, 24, 1.25]];
@@ -54,7 +54,7 @@ export default async function create(ctx) {
     uCamG: { value: new THREE.Vector3() }, uTintG: { value: [...Array(8)].map(() => new THREE.Vector3()) }, uTimeG: ctx.u.uTime, uSnowG: ctx.u.uSnow, uFallG: ctx.u.uFall, uWindG: ctx.u.uWind, uWinG: { value: 0 },
     uRG: { value: new THREE.Vector3() }, uA2CG: { value: a2c ? 1 : 0 }, uGr: { value: ctx.tex('tex/trees_grass.webp', { srgb: false, aniso: 4 }) }
   };
-  function applySeason(s) { season = s; const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s !== 'winter' && DRYT[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
+  function applySeason(s) { season = s; const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s !== 'winter' && GREEN[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
   applySeason(season);
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); mat.alphaToCoverage = a2c;
   mat.onBeforeCompile = s => {
@@ -64,7 +64,7 @@ export default async function create(ctx) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FP).replace('#include <lights_lambert_pars_fragment>', RE)
       .replace('#include <map_fragment>', /* glsl */`
   vec2 gdx=dFdx(vG.xy), gdy=dFdy(vG.xy); vec4 t; { vec2 px=vec2(4.,2.); vec2 g=vG.xy*px, f=fract(g); float in_=min(.3,.0025+max(length(gdx*vec2(2048.,1024.)),length(gdy*vec2(2048.,1024.)))/512.);
-    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } vec3 pq=vec3(0.); float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); float lwn=step(vFl.y,1.5)*(1.-step(.5,vG.w)),bld=1.; if(lwn>.5){ float x=fract(vG.x*4.)*46.+vFl.x*7.,i=floor(x),r=fract(sin(i*12.99+floor(vFl.x*97.)*7.7)*43758.5),r2=fract(r*17.3),v=vG.z,H=.52+.48*r,f=x-i-.5-(r2-.5)*.7*v*v; a=.42+(.40*sqrt(max(0.,1.-v/H))-abs(f))*2.2*step(v,H); bld=.80+.42*r2; } if(vFl.y>8.5){ vec2 m=fract(vG.xy*vec2(4.,2.))-.5; float k=fract(vFl.x*13.7); vec2 hs=k<.42?vec2(.30,.42):k<.66?vec2(.47,.34):k<.86?vec2(.42,.33):vec2(.36,.27); m+=(vec2(sin(m.y*19.+vFl.x*9.),sin(m.x*17.+vFl.x*31.)))*(k>.86?.05:.008); vec2 dd=hs-abs(m); a=clamp(min(dd.x,dd.y)*60.+.42,0.,1.); pq=vec3(1.,m); } { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); a*=1.+max(l,0.)*.28; }
+    t=textureGrad(uGr,(floor(g)+clamp(f,vec2(.002),vec2(1.-min(in_,.06),1.-in_)))/px,gdx,gdy); } vec3 pq=vec3(0.); float a=t.a*(vFl.y>7.5?step(.58,t.g):1.); float lwn=step(vFl.y,1.5)*(1.-step(.5,vG.w)),bld=1.; vec3 lbl=vec3(1.); if(lwn>.5){ float c=(fract(vG.x*4.)-.004)/.992*11.,k=fract(c)*2.-1.,x=c*8.,i=floor(x),r=fract(sin(i*12.99+floor(vFl.x*97.)*7.7)*43758.5),r2=fract(r*17.3),v=vG.z,H=(.40+.60*r)*(1.-.68*k*k),f=x-i-.5-(r2-.5)*.95*v*v,w=mix(.25,.44,smoothstep(.12,.50,length(vec2(gdx.x,gdy.x))*355.))*sqrt(max(0.,1.-v/H)); a=v<H?.42+(w-abs(f))*2.2:0.; bld=(.86+.24*r2)*(f>0.?1.07:.93); lbl=mix(vec3(1.),vec3(1.22,1.04,.72),step(.86,r2)); } if(vFl.y>8.5){ vec2 m=fract(vG.xy*vec2(4.,2.))-.5; float k=fract(vFl.x*13.7); vec2 hs=k<.42?vec2(.30,.42):k<.66?vec2(.47,.34):k<.86?vec2(.42,.33):vec2(.36,.27); m+=(vec2(sin(m.y*19.+vFl.x*9.),sin(m.x*17.+vFl.x*31.)))*(k>.86?.05:.008); vec2 dd=hs-abs(m); a=clamp(min(dd.x,dd.y)*60.+.42,0.,1.); pq=vec3(1.,m); } { vec2 p=vG.xy*vec2(2048.,1024.); vec2 dx=dFdx(p),dy=dFdy(p); float l=.5*log2(max(dot(dx,dx),dot(dy,dy))+1e-6); a*=1.+max(l,0.)*.28*(1.-lwn); }
   if(uA2CG>.5){ a=clamp((a-.42)/max(fwidth(a),.08)+.5,0.,1.); if(a<.03) discard; diffuseColor.a=a; } else if(a<.42) discard;
   float d=t.r*t.r*4.; gLeaf=1.-t.b*.6; vec3 col;
   if(pq.x>.5){ // paper, a newspaper, a flat box, a rag
@@ -77,8 +77,8 @@ export default async function create(ctx) {
     float fresh=uFallG*step(.35,fract(vFl.x*7.9)); if(vFl.y>7.5) fresh=uFallG; col=mix(sm,mix(sm,fa,.85),fresh)*(.25+.8*d); gLeaf=.4;
   } else {
     vec3 dry=mix(vec3(.190,.150,.082),vec3(.235,.180,.100),max(uFallG,uWinG)); float dr=clamp(max(smoothstep(.25,.9,t.b),uWinG*.8)+uFallG*.25*step(1.5,vFl.y),0.,1.);
-    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?mix(.96,1.24,covLook.x)*bld:mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d);
-    col*=mix(vFl.y<1.5?.70:.42,vFl.y<1.5?1.22:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
+    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?mix(.96,1.0,covLook.x)*bld*lbl:vec3(mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d));
+    col*=mix(vFl.y<1.5?.76:.42,vFl.y<1.5?1.16:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
     col=mix(col,vec3(.74,.77,.82),uSnowG*.35*smoothstep(.4,.9,t.g)*step(1.5,vFl.y));
   }
   diffuseColor.rgb*=col;`)
@@ -99,8 +99,8 @@ export default async function create(ctx) {
   function turf() {
     const p = [], n = [], uv = [], ix = [], R = i => hash(i, 77, 5);
     for (let k = 0; k < 11; k++) {
-      const a = R(k) * 6.283, cx = Math.cos(a), cz = Math.sin(a), nx = -cz, nz = cx, w = .075 + .05 * R(k + 20), ox = (k % 3 - 1) * .34 + (R(k + 40) - .5) * .3, oz = ((k / 3 | 0) - 1) * .34 + (R(k + 60) - .5) * .3, u0 = R(k + 80) * .78, l = (R(k + 100) - .35) * .8, t1 = .75 + .3 * R(k + 120), b = p.length / 3;
-      for (const [s, t] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { p.push(ox + cx * s * w, t * t1, oz + cz * s * w); n.push(nx, l, nz); uv.push(u0 + (s * .5 + .5) * .2, t); }
+      const a = R(k) * 6.283, cx = Math.cos(a), cz = Math.sin(a), nx = -cz, nz = cx, w = .070 + .045 * R(k + 20), ox = (k % 3 - 1) * .34 + (R(k + 40) - .5) * .3, oz = ((k / 3 | 0) - 1) * .34 + (R(k + 60) - .5) * .3, l = (R(k + 100) - .35) * .8, t1 = .75 + .3 * R(k + 120), b = p.length / 3;
+      for (const [s, t] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { const f = w * (t ? 1.7 : .85); p.push(ox + cx * s * f, t * t1, oz + cz * s * f); n.push(nx, l, nz); uv.push((k + .5 + s * .499) / 11, t); }
       ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
     }
     return { p, n, uv, ix };
@@ -117,7 +117,7 @@ export default async function create(ctx) {
   const key = (i, j) => i + '_' + j;
   function clsAt(x, z) { const i = Math.floor((x + 7680) / 512), j = Math.floor((z + 7168) / 512), T = tiles.get(key(i, j)); if (!T) return 255; return (LK.x && T.t.nc || T.c)[Math.min(511, Math.floor(z + 7168 - j * 512)) * 512 + Math.min(511, Math.floor(x + 7680 - i * 512))]; }
   const HARD = c => c === 4 || c === 10 || c === 13 || c === 8 || c === 5;
-  const tmp = new Float32Array(REC * 4096), n0 = (x, z) => vnoise(x * .31, z * .31, 41);
+  const tmp = new Float32Array(REC * 4096);
   /** plants of one 8 m cell: Float32 records, uprights first. x,z relative to the cell corner */
   function gen(ci, cj) {
     const X0 = ci * CS, Z0 = cj * CS; let nu = 0; const fl = [], tl = []; let any = false;
@@ -130,15 +130,15 @@ export default async function create(ctx) {
     const N = Math.round(CS / .36 * Math.sqrt(dens)), st = CS / N;
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       const k = (ci * 131 + a) | 0, l = (cj * 137 + b) | 0, r1 = hash(k, l, 1 + ci), r2 = hash(k, l, 2 + cj), r3 = hash(k, l, 3 + ci), r4 = hash(k, l, 4 + cj), x = (a + r1) * st, z = (b + r2) * st, wx = X0 + x, wz = Z0 + z, c = clsAt(wx, wz);
-      if (c === 255) continue; any = true; if (LK.x && (c === 4 || c === 10) && season !== 'winter') { // worn out pavement of the new look
-        const g = vn(wx * .11, wz * .11); if (LK.y > .5 && r3 < (g > .58 ? .026 : .0045)) { add(x, z, .34 + .34 * r4, 0, 7, r4, 7, 4, true); continue; }
-        const ed = !HARD(clsAt(wx + 1.1, wz)) || !HARD(clsAt(wx - 1.1, wz)) || !HARD(clsAt(wx, wz + 1.1)) || !HARD(clsAt(wx, wz - 1.1)), w = ed ? .16 : c === 10 ? .024 : .0025 + .012 * (n0(wx, wz) > .70); if (r3 < w) add(x, z, .16 + .20 * r4, (ed ? .11 : .07) + .19 * r4 * r4, r2 < .3 ? 3 : 2, r4, r2 < .5 ? 1 : 0, 0); else if (ed && r3 > .945) add(x, z, .7 + .4 * r4, 0, 7, r4, 7, 2.2, true); continue; }
+      if (c === 255) continue; any = true; if (LK.x && (c === 4 || c === 10) && season !== 'winter') { // paper on the pavement, a tuft where it ends
+        const g = vn(wx * .11, wz * .11); if (LK.y > .5 && r3 < (g > .58 ? .020 : .0035)) { add(x, z, .34 + .34 * r4, 0, 7, r4, 7, 4, true); continue; }
+        if (r3 < .05 && (!HARD(clsAt(wx + 1.1, wz)) || !HARD(clsAt(wx - 1.1, wz)) || !HARD(clsAt(wx, wz + 1.1)) || !HARD(clsAt(wx, wz - 1.1)))) add(x, z, .16 + .20 * r4, .09 + .10 * r4 * r4, 2, r4, 0, 0); continue; }
       if (HARD(c) || c === 6 || c === 7) continue;
       const e = .42; if (HARD(clsAt(wx + e, wz)) || HARD(clsAt(wx - e, wz)) || HARD(clsAt(wx, wz + e)) || HARD(clsAt(wx, wz - e))) continue;
       const verge = (c === 1 || c === 0 || c === 2 || c === 14) && (clsAt(wx + 1.7, wz) === 4 || clsAt(wx - 1.7, wz) === 4 || clsAt(wx, wz + 1.7) === 4 || clsAt(wx, wz - 1.7) === 4);
       const nz = vnoise(wx * .13, wz * .13, 11), n2 = vnoise(wx * .45, wz * .45, 12);
-      if (c === 1 || c === 12) { const golf = c === 12; add(x, z, .5 + .22 * r4, (golf ? .035 : verge ? .10 + .09 * r3 : .055 + .045 * r3 + .035 * n2), r3 * 7.7 % 1 < .22 + .3 * (n2 > .6) && !golf ? 1 : 0, r4, golf ? 3 : 0, 0); if (r3 < .13 && !golf) add(x, z, .8, 0, 7, r2, 7, 3, true); }
-      else if (c === 2 && LK.x) { // tall dry grass in clumps, with bare patches between
+      if (c === 1 || c === 12) { const golf = c === 12; add(x, z, .5 + .22 * r4, (golf ? .035 : verge ? .07 + .06 * r3 : .048 + .036 * r3 + .030 * n2), r3 * 7.7 % 1 < .22 + .3 * (n2 > .6) && !golf ? 1 : 0, r4, golf ? 3 : 0, 0); if (r3 < .13 && !golf) add(x, z, .8, 0, 7, r2, 7, 3, true); }
+      else if (c === 2 && LK.x) { // a field: tall grass in clumps with short grass between
         const full = LK.y > .5, cl = vn(wx * .55, wz * .55), hh = .30 + .42 * nz + .22 * cl, k1 = full ? .60 : .34; if (cl < .16) { if (r3 < .2) add(x, z, .34, .12 + .1 * r4, 2, r4, 0, 1); }
         else if (r3 < k1) add(x, z, .62 + .34 * r4, hh * (.72 + .5 * r4), r4 < .22 ? 9 : 8, r4, r2 < .72 ? 1 : 0, 1);
         else if (r3 < k1 + (full ? .16 : .09)) add(x, z, .62 + .3 * r4, hh * (1.15 + .55 * r4), nz > .5 && r4 < .4 ? 3 : 2, r4, 1, 1);

@@ -51,9 +51,9 @@ export function patchShaders(){
   color*=toneMappingExposure*(1.+.42*covLook.x*(1.-1.30*covLook.w)); color=LINEAR_SRGB_TO_LINEAR_REC2020*color; color=I*color; color=log2(max(color,1e-10)); color=clamp((color+12.47393)/16.5,0.,1.);
   color=agxDefaultContrastApprox(color); float l=dot(color,vec3(.2126,.7152,.0722)); color=pow(max(color,0.),vec3(1.09))*1.03; l=dot(color,vec3(.2126,.7152,.0722)); color=l+(color-l)*1.13;
   color=O*color; color=pow(max(vec3(0.),color),vec3(2.2)); color=clamp(LINEAR_REC2020_TO_LINEAR_SRGB*color,0.,1.);
-  if(covLook.x>.5){ // film: olive greens, teal in the shade, amber in the light, a soft shoulder
-   float g=max(0.,color.g-max(color.r,color.b)); color+=vec3(.46,-.10,-.04)*g; float b=max(0.,color.b-max(color.r,color.g)); color+=vec3(-.02,.36,-.10)*b*(1.-.72*covLook.w);
-   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.10,0.); color*=mix(vec3(.90,1.02,1.03),vec3(1.07,1.0,.89),smoothstep(.02,.42,l)); color+=vec3(.002,.0075,.0085)*(1.-smoothstep(0.,.12,l))*smoothstep(.0,.02,l);
+  if(covLook.x>.5){ // film: deep greens, cool shade, warm light, a soft shoulder
+   float g=max(0.,color.g-max(color.r,color.b)); color+=vec3(.05,-.06,.0)*g; float b=max(0.,color.b-max(color.r,color.g)); color+=vec3(.0,.06,-.03)*b*(1.-.72*covLook.w);
+   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.10,0.); color*=mix(vec3(.95,1.0,1.035),vec3(1.035,1.0,.945),smoothstep(.02,.42,l)); color+=vec3(.002,.0075,.0085)*(1.-smoothstep(0.,.12,l))*smoothstep(.0,.02,l);
    color=mix(color,color*color*(3.-2.*color),.22); return clamp(color,0.,1.); }
   // the painted look: richer color, cool lifted shade, warm light
   l=dot(color,vec3(.2126,.7152,.0722)); color=max(l+(color-l)*1.20,0.); color+=vec3(.010,.013,.034)*(1.-smoothstep(0.,.20,l))*smoothstep(.0,.02,l); color*=mix(vec3(1.),vec3(1.07,1.02,.93),smoothstep(.22,.75,l)); return clamp(color,0.,1.); }`);
@@ -94,7 +94,7 @@ export function createEnv(ctx){
   E.compute=()=>{ E.dirty=false; const W=WEATHER[E.weather]||WEATHER.clear,day=DAY[E.season],dst=E.season!=='winter',snow=E.season==='winter';
     sunDir(day,E.time,dst,E.sunDir); sunDir((day+182)%365,E.time+12.6,dst,E.moonDir); if(LK.x&&E.sunDir.y>0){const v=E.sunDir,a=Math.asin(Math.min(1,v.y))*LK.z,h=Math.hypot(v.x,v.z)||1,c=Math.cos(a)/h;v.set(v.x*c,Math.sin(a),v.z*c);} const mus=E.sunDir.y,mum=E.moonDir.y;
     atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
-    const sunVis=Math.min(1,Math.max(0,(mus+.018)/.03)); atm.trans(.2,Math.max(mus,.004),t); const Es=t.map((v,c)=>v*sunVis*(LK.x?[1.22,1.06,.84][c]:1));
+    const sunVis=Math.min(1,Math.max(0,(mus+.018)/.03)); atm.trans(.2,Math.max(mus,.004),t); const Es=t.map((v,c)=>v*sunVis*(LK.x?[1.14,1.05,.92][c]:1));
     const mE=[.75e-6*.72,.75e-6*.86,.75e-6*1.2]; atm.trans(.2,Math.max(mum,.004),t); const mv=Math.min(1,Math.max(0,(mum+.02)/.06)); const Em=t.map((v,c)=>v*mE[c]*mv);
     // sky table for unit solar irradiance (sun + faint moon + night glow)
     const tw=.55*Math.min(1,Math.max(0,(.03-mus)/.10)); const up=[0,0,0]; for(let y=0;y<LH;y++){const el=(y/(LH-1))**2*Math.PI/2,mu=Math.sin(Math.max(el,.004)); const dOm=Math.cos(el)*(2*y/((LH-1)**2)*Math.PI/2)*(2*Math.PI/LW);
