@@ -1,6 +1,7 @@
 // grass.js - near-camera ground vegetation (lawn, meadow, wetland, forest floor, fallen leaves). Placement follows SPL cover classes, deterministic. See out/NOTES_tree-render.md
 import { CLS, SEASONS, srgb } from './palette.js';
 import { LK, GLK, vn } from './look.js';
+const AUTUMN = { 1: [.226, .188, .072], 2: [.186, .152, .060], 3: [.150, .142, .056], 4: [.205, .132, .044], 5: [.196, .108, .040], 6: [.152, .122, .050] }; // ferns and shrubs turn in the fall
 const GREEN = { 0: [.096, .166, .050], 1: [.212, .200, .074], 2: [.146, .162, .058], 3: [.090, .165, .050], 4: [.088, .134, .044], 5: [.062, .100, .036], 6: [.082, .118, .042] }; // the new look, to go with GROUND in look.js
 const REC = 12, CS = 8;                                 // instance floats, cell size (m)
 //             lawn R, tall R, litter R, density
@@ -54,7 +55,7 @@ export default async function create(ctx) {
     uCamG: { value: new THREE.Vector3() }, uTintG: { value: [...Array(8)].map(() => new THREE.Vector3()) }, uTimeG: ctx.u.uTime, uSnowG: ctx.u.uSnow, uFallG: ctx.u.uFall, uWindG: ctx.u.uWind, uWinG: { value: 0 },
     uRG: { value: new THREE.Vector3() }, uA2CG: { value: a2c ? 1 : 0 }, uGr: { value: null }
   };
-  function applySeason(s) { season = s; u.uGr.value = ctx.tex(LK.x ? 'tex/trees_grass_n.webp' : 'tex/trees_grass.webp', { srgb: false, aniso: 4 }); const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s !== 'winter' && GREEN[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
+  function applySeason(s) { season = s; u.uGr.value = ctx.tex(LK.x ? 'tex/trees_grass_n.webp' : 'tex/trees_grass.webp', { srgb: false, aniso: 4 }); const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s === 'fall' && AUTUMN[i] || LK.x && s !== 'winter' && GREEN[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
   applySeason(season);
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); mat.alphaToCoverage = a2c;
   mat.onBeforeCompile = s => {
