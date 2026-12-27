@@ -1,8 +1,13 @@
 // Painted cel light for figures: a lit side and a shaded side with a soft turn between them, gentle gradients inside each, a warm edge towards the sun
 // and a cool one away from it, skin that glows a little at the turn, hair bands and a sheen on cloth. Used by people, the dead and the animals.
+// Skin, fur and cloth mirror nothing, so reflections are only worked out where the condition refl holds (metal, eyes), and the shadow only where the light can reach.
 // The host shader supplies: bool zSkin; uniform vec3 uSunW,uSunC; uniform float zDim; and, when asked for, zGun, zHair, zTint, zFace, uLea, zUv, zRest.
-export function cel(THREE,{gun=0,hair=0,lea=0,soft=0,dim=1,glo=0,wet=0}={}){
-  const LB=THREE.ShaderChunk.lights_fragment_begin.replaceAll('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], celA )*celH');
+export function cel(THREE,{gun=0,hair=0,lea=0,soft=0,dim=1,glo=0,wet=0,refl=''}={}){
+  const LB=THREE.ShaderChunk.lights_fragment_begin.replaceAll('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], celA )*celH').replaceAll('( directLight.visible && receiveShadow )','( directLight.visible && receiveShadow && dot( normal, directLight.direction ) > -.25 )')
+    .replace('#ifdef STANDARD','#if '+(refl?'1\n if('+refl+'){':'0')).replace('IncidentLight directLight;',(refl?'#if 1\n }\n#endif\n':'')+'IncidentLight directLight;');
+  const CELM=refl?`#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+ if(${refl}) radiance+=getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+#endif`:'', CELE=THREE.ShaderChunk.lights_fragment_end.replace('RE_IndirectSpecular( radiance',refl?`if(${refl}) RE_IndirectSpecular( radiance`:'if(false) RE_IndirectSpecular( radiance');
   const CELB='vec3 celU=(viewMatrix*vec4(0.,1.,0.,0.)).xyz,celA=covLook.x>.5?normal:normalize(normal*.75+celU*.55); vec3 celS=(viewMatrix*vec4(normalize(vec3(uSunW.x,.001,uSunW.z)),0.)).xyz; float celH=covLook.x>.5?mix(.36,1.02,smoothstep(-.80,.85,dot(normal,celU)))*(.80+.42*smoothstep(-.9,1.,dot(normal,celS))):1.;\n'+LB;
   const CELP=THREE.ShaderChunk.lights_physical_pars_fragment+`
 float zh1(float n){ return fract(sin(n*127.1)*43758.5453); } float zvn(float x){ float i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(zh1(i),zh1(i+1.),f); }
@@ -36,10 +41,12 @@ void RE_Direct_Cel(const in IncidentLight dl,const in vec3 gp,const in vec3 gn,c
     outgoingLight+=diffuseColor.rgb*uSunC*(zSkin?vec3(.078,.062,.060):vec3(.044,.045,.056)); } }
   ${dim?'outgoingLight*=zDim;':''}
 #include <opaque_fragment>`;
-  return {CELB,CELP,CELO};
+  return {CELB,CELP,CELO,CELM,CELE};
 }
 /** the shade a figure throws on the ground right where it stands: a wide soft one, and a dark one under each foot (attributes c = where the feet are, d = how firmly they stand) */
 export const FOOTV='attribute vec4 a,b,c; attribute vec2 d; varying vec3 v; varying vec2 vl,vd; varying vec4 vc; void main(){ vec2 p=position.xz*b.xy; vl=p; vc=c; vd=d; float e=cos(b.z),s=sin(b.z); vec3 q=a.xyz+vec3(p.x*e-p.y*s,0.,p.x*s+p.y*e); q.y+=.025+(q.x-a.x)*floor(b.w)/1000.+(q.z-a.z)*(fract(b.w)*2.-1.)*2.; v=vec3(position.xz,a.w); gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }';
 export const FOOTF='varying vec3 v; varying vec2 vl,vd; varying vec4 vc; void main(){ float r=dot(v.xy,v.xy),w=v.z*pow(max(0.,1.-r),1.6); vec2 e=(vl-vc.xy)/vec2(.088,.170),f=(vl-vc.zw)/vec2(.088,.170); float k=max(vd.x*exp(-dot(e,e)*1.25),vd.y*exp(-dot(f,f)*1.25))*smoothstep(1.,.72,max(abs(v.x),abs(v.y))); gl_FragColor=vec4(0.,0.,0.,1.-(1.-w)*(1.-k)); }';
 /** puts the feet of figure z, whose pose is z.P, into those attributes and gives back how far the shade has to reach forward and back. R, L = first channel of each leg */
 export function footing(z,n,c,d,R,L,k){ const p=z.P,s=z.scale,a=c.array,f=d.array,i=n*4,on=l=>k*Math.max(0,1-Math.max(0,p[l+1])/.15); a[i]=(.112+p[R])*s; a[i+1]=(p[R+2]-.045)*s; a[i+2]=-(.112+p[L])*s; a[i+3]=(p[L+2]-.045)*s; f[n*2]=on(R); f[n*2+1]=on(L); return k>0?Math.max(Math.abs(a[i+1]),Math.abs(a[i+3]))+.24:0; }
+/** how far the feet of near figures are pulled towards the eye: a little more than the depth offset of the roads (two pixels of the ground seen from here) */
+export function footBias(ctx){ const c=ctx.camera,p=c.position,h=Math.min(3,Math.max(.5,p.y-(ctx.height?.(p.x,p.z)??p.y-1.6))); return 12*c.near/(c.projectionMatrix.elements[5]*Math.max(200,ctx.renderer.domElement.height)*h); }
