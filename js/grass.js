@@ -1,7 +1,7 @@
 // grass.js - near-camera ground vegetation (lawn, meadow, wetland, forest floor, fallen leaves). Placement follows SPL cover classes, deterministic. See out/NOTES_tree-render.md
 import { CLS, SEASONS, srgb } from './palette.js';
 import { LK, GLK, vn } from './look.js';
-const GREEN = { 0: [.104, .178, .052], 1: [.212, .200, .074], 2: [.146, .162, .058], 3: [.090, .165, .050], 4: [.088, .134, .044], 5: [.062, .100, .036], 6: [.082, .118, .042] }; // the new look, to go with GROUND in look.js
+const GREEN = { 0: [.096, .166, .050], 1: [.212, .200, .074], 2: [.146, .162, .058], 3: [.090, .165, .050], 4: [.088, .134, .044], 5: [.062, .100, .036], 6: [.082, .118, .042] }; // the new look, to go with GROUND in look.js
 const REC = 12, CS = 8;                                 // instance floats, cell size (m)
 //             lawn R, tall R, litter R, density
 const QUAL = [[11, 24, 9, .4], [15, 34, 13, .65], [19, 46, 18, 1], [27, 58, 24, 1.25]];
@@ -77,8 +77,8 @@ export default async function create(ctx) {
     float fresh=uFallG*step(.35,fract(vFl.x*7.9)); if(vFl.y>7.5) fresh=uFallG; col=mix(sm,mix(sm,fa,.85),fresh)*(.25+.8*d); gLeaf=.4;
   } else {
     vec3 dry=mix(vec3(.190,.150,.082),vec3(.235,.180,.100),max(uFallG,uWinG)); float dr=clamp(max(smoothstep(.25,.9,t.b),uWinG*.8)+uFallG*.25*step(1.5,vFl.y),0.,1.);
-    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?mix(.96,1.0,covLook.x)*bld*lbl:vec3(mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d));
-    col*=mix(vFl.y<1.5?.76:.42,vFl.y<1.5?1.16:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
+    vec3 g=vCol*mix(vec3(.86,.96,1.04),vec3(1.16,1.05,.86),t.g); if(vFl.y<1.5) dr*=mix(.28,1.,uWinG); col=mix(g,dry,dr)*(vFl.y<1.5?mix(.96,1.12,covLook.x)*bld*lbl:vec3(mix(.16,.22,covLook.x)+mix(.66,.80,covLook.x)*d));
+    col*=mix(vFl.y<1.5?.80:.42,vFl.y<1.5?1.20:1.10,smoothstep(0.,vFl.y<1.5?.7:.55,vG.z)); // darker at the base
     col=mix(col,vec3(.74,.77,.82),uSnowG*.35*smoothstep(.4,.9,t.g)*step(1.5,vFl.y));
   }
   diffuseColor.rgb*=col;`)

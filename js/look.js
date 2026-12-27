@@ -3,7 +3,7 @@
 // The ground of the new look comes from groom() in decode.js and its colours from GROUND. It is the same in the whole town.
 export const LK = { x: 0, y: 0, z: 1, w: 0 };
 /** the ground of the new look by cover class (see palette.js): green lawns, fields that turn gold */
-export const GROUND = { 0: '#5d4e39', 1: '#5b7840', 2: '#838046', 4: '#666664', 5: '#8c887c', 6: '#8a785d', 8: '#6d6750', 9: '#717541', 10: '#9c9c98', 12: '#537541', 14: '#5a683a', 15: '#67533d' };
+export const GROUND = { 0: '#574d3a', 1: '#577340', 2: '#838046', 4: '#666664', 5: '#8c887c', 6: '#857a66', 8: '#6d6750', 9: '#717541', 10: '#9c9c98', 12: '#537541', 14: '#5a683a', 15: '#67533d' };
 export const LOOKS = [[0, 'Classic'], [1, 'New'], [2, 'New Light']];
 export const lookU = { covLook: { value: LK } };
 export const GLK = '#ifndef COV_LK\n#define COV_LK\nuniform vec4 covLook;\n#endif\n';

@@ -12,10 +12,12 @@ export const U = 4.3, W0 = -.2, W1 = -.78, BACK = -8.98, GL = -11.49, GF = -.8, 
 const box = (u0, u1, w0, w1) => [spot(u0, w0), spot(u1, w0), spot(u1, w1), spot(u0, w1)].flat();
 /** the steps up to the front door: [front edge, height] from the top down */
 export const STEPS = [[-.42, .0], [-.12, -.17], [.18, -.34], [.48, -.51], [.78, -.68]];
-/** the survey took two of the hydrangeas for small trees: they are planted by garden.js instead */
+/** what the survey left around the house, put right while its tile is built: two small trees make room for the plants of garden.js, your mailbox gets its own shape,
+ *  and the red car no longer blocks the garage */
 export function prune(t) {
-  const s = t.sec?.TRE; if (t.cx !== TILE[0] || t.cz !== TILE[1] || !s?.len) return; const d = new DataView(s.buf, s.off, s.len), n = d.getUint32(0, true), o = 264, X = i => d.getUint16(o + i * 2, true) / 65535 * 512 - 256, Z = i => d.getUint16(o + n * 2 + i * 2, true) / 65535 * 512 - 256;
-  for (const [u, w] of [[-2.5, 2.8], [2.4, 1.7]]) { const p = spot(u, w); for (let i = 0; i < n; i++) if (Math.hypot(X(i) - p[0], Z(i) - p[1]) < 1) { d.setUint8(o + n * 4 + i, 0); d.setUint8(o + n * 5 + i, 0); } }
+  if (t.cx !== TILE[0] || t.cz !== TILE[1]) return; const s = t.sec?.TRE, r = t.sec?.PRP, near = (u, w, m) => { const p = spot(u, w); return (x, z) => Math.hypot(x - p[0], z - p[1]) < m; };
+  if (s?.len) { const d = new DataView(s.buf, s.off, s.len), n = d.getUint32(0, true), o = 264, at = (i, k) => d.getUint16(o + n * k + i * 2, true) / 65535 * 512 - 256; for (const q of [near(-2.5, 2.8, 1), near(2.4, 1.7, 1)]) for (let i = 0; i < n; i++) if (q(at(i, 0), at(i, 2))) { d.setUint8(o + n * 4 + i, 0); d.setUint8(o + n * 5 + i, 0); } }
+  if (r?.len && !t.user.prp) try { const D = t.user.prp = JSON.parse(new TextDecoder().decode(new Uint8Array(r.buf, r.off, r.len))), a = near(-12.6, 19.2, 1.5), b = near(-10.98, 4.57, 1.5), m = D.mail?.find(q => a(q[0], q[1])), c = D.cars?.find(q => b(q[0], q[1])); if (m) { m[4] = 0; m[5] = 7; } if (c) { [c[0], c[1]] = spot(-14.5, 4.4); c[3] = IN + .06; } } catch (e) { console.warn('home', e.message); }
 }
 /** the building data with the plan put in. Only this one house is changed */
 export function planOf(b) {
