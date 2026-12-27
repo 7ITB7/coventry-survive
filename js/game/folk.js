@@ -58,7 +58,6 @@ export default function createFolk(L) {
 
   function step(dt) {
     const d = D(); if (!d || !P()) return; barkT -= dt; const me = L.riding(), base = G().base, home = d.in && d.mode === 'home' && base, stay = d.in && d.mode === 'stay';
-    if (d.in && S.mode === 'drive' && !home && !stay) { if (m) gone(); return; }
     if (!m) { if (d.sick) { if (inside() || hyp(d.x - S.x, d.z - S.z) > 110) return; if (!make(d.x, d.z)) return; m.st = 'down'; m.t = 1e9; return; } if (inside()) { if (!d.in || home || stay) return; const e = inside().I.entry; if (!make(e.x, e.z)) return; m.inn = true; m.y = inside().I.floor(e.x, e.z); }
       else { let x, z; if (!d.in) { if (hyp(d.x - S.x, d.z - S.z) > 125 || !ctx.exact(d.x, d.z)) return; x = d.x; z = d.z; } else if (home) { if (hyp(base.x - S.x, base.z - S.z) > 110) return; const q = spotNear(base.x, base.z, 5, 14); if (!q) return; [x, z] = q; } else if (stay) { if (hyp(d.x - S.x, d.z - S.z) > 110) return; x = d.x; z = d.z; } else { const q = spotNear(S.x, S.z, 1.6, 4); if (!q) return; [x, z] = q; } if (!make(x, z)) return; } }
     const pd = hyp(S.x - m.x, S.z - m.z); if ((!d.in || home || stay || d.sick) && !inside() && pd > 150) { gone(); return; } if (d.in && m.st === 'wait') m.st = 'follow';

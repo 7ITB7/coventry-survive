@@ -124,7 +124,7 @@ export default function createCrime(L) {
   const some = o => { for (const k in o) if (o[k] == null) delete o[k]; return o; };
   function gather(n, d0, d1, f) { const s = spotAt(d0, d1), o = []; if (!s) return o; for (let i = 0; i < n; i++) { const e = Q().around(s[0], s[1], 0, 5), p = f(e, i); if (p) o.push(p); } return o; }
   function hunters() {
-    const q = SQUAD[level()], n0 = men.length, o = gather(q.foot, 52, 74, (e, i) => { return Q().foe(e.x, e.z, 'hunters', some({ hot: 1, hp: 70 + level() * 12, look: { ...pick(COATS) }, wp: level() < 2 ? pick(['pistol', 'revolver', 'rifle']) : null })); }); if (q.bike && (L.riding() || S.mode === 'drive' || o.length < 2 || R() < .6)) { Q().pack(q.bike, 'hunters', 60); for (const p of men.slice(n0)) if (p.rd) { p.look0 = 1; o.push(p); } }
+    const q = SQUAD[level()], n0 = men.length, o = gather(q.foot, 52, 74, (e, i) => { return Q().foe(e.x, e.z, 'hunters', some({ hot: 1, hp: 70 + level() * 12, look: { ...pick(COATS) }, wp: level() < 2 ? pick(['pistol', 'revolver', 'rifle']) : null })); }); if (q.bike && (L.riding() || o.length < 2 || R() < .6)) { Q().pack(q.bike, 'hunters', 60); for (const p of men.slice(n0)) if (p.rd) { p.look0 = 1; o.push(p); } }
     if (q.heli && !L.air.foes.length) bird = L.air.foe('heli', 'black', 760); if (!o.length && !bird) return false; start(o); const p = o[0]; if (p) g.later(1.2, () => alive(p) && g.hud.sub(p.name, pick(SAY.hunt))); return true;
   }
   function start(o) { squad = o; sq = o.length; helped = false; for (const p of o) p.hunt = 1; }

@@ -92,7 +92,7 @@ export default function createMap(travel, app, base) {
     if (off > w * .62 || Math.abs(Math.log(view.s / (B.s || 1e-6))) > .18 || B.w !== w || B.h !== h || (now - B.t > 1500 && (B.rev !== nav.rev || opt.route || B.route)) || B.dirty || B.g !== opt.gkey) {
       Object.assign(B, { x: view.x, z: view.z, s: view.s, rev: nav.rev, t: now, w, h, dirty: false, route: !!opt.route, g: opt.gkey }); buf.width = W2 * dpr; buf.height = H2 * dpr; draw(bx, W2, H2, dpr, { x: view.x, z: view.z, s: view.s }, { mini: true, route: opt.route, game: opt.game });
     }
-    const k = view.s / B.s; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = COL.out; ctx.fillRect(0, 0, w, h); ctx.drawImage(buf, w / 2 - (view.x - B.x) * view.s - W2 * k / 2, h / 2 - (view.z - B.z) * view.s - H2 * k / 2, W2 * k, H2 * k); arrow(ctx, w / 2, h / 2, opt.you.h, .8);
+    const k = view.s / B.s; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = COL.out; ctx.fillRect(0, 0, w, h); ctx.drawImage(buf, w / 2 - (view.x - B.x) * view.s - W2 * k / 2, h / 2 - (view.z - B.z) * view.s - H2 * k / 2, W2 * k, H2 * k); opt.over?.(ctx, w, h, dpr, view); arrow(ctx, w / 2, h / 2, opt.you.h, .8);
   }
   // big map: slide and scale the last picture while a finger moves, redraw it properly a few times a second
   const buf2 = document.createElement('canvas'), b2 = buf2.getContext('2d'), C = { t: 0, s: 0, key: '' };
@@ -101,7 +101,7 @@ export default function createMap(travel, app, base) {
     const now = performance.now(), key = [w, h, dpr, opt.gkey, opt.selKey, nav.rev, opt.route?.length || 0].join(), M = 1.24, W2 = w * M, H2 = h * M, same = C.s === view.s && C.x === view.x && C.z === view.z && C.key === key && !B.dirty2;
     if (!same && (fresh || !C.s || now - C.t > Math.max(110, C.cost * 4))) { buf2.width = Math.round(W2 * dpr); buf2.height = Math.round(H2 * dpr); draw(b2, W2, H2, dpr, view, { ...opt, you: null }); Object.assign(C, { x: view.x, z: view.z, s: view.s, key, t: now, cost: performance.now() - now }); B.dirty2 = false; }
     const k = view.s / C.s; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = COL.out; ctx.fillRect(0, 0, w, h); ctx.drawImage(buf2, w / 2 - (view.x - C.x) * view.s - W2 * k / 2, h / 2 - (view.z - C.z) * view.s - H2 * k / 2, W2 * k, H2 * k);
-    if (opt.you) arrow(ctx, w / 2 + (opt.you.x - view.x) * view.s, h / 2 + (opt.you.z - view.z) * view.s, opt.you.h, 1.15); return !(C.s === view.s && C.x === view.x && C.z === view.z && C.key === key);
+    opt.over?.(ctx, w, h, dpr, view, true); if (opt.you) arrow(ctx, w / 2 + (opt.you.x - view.x) * view.s, h / 2 + (opt.you.z - view.z) * view.s, opt.you.h, 1.15); return !(C.s === view.s && C.x === view.x && C.z === view.z && C.key === key);
   }
   function arrow(ctx, x, z, a, k2) { ctx.save(); ctx.translate(x, z); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, -13 * k2); ctx.lineTo(9.5 * k2, 10 * k2); ctx.lineTo(0, 5.5 * k2); ctx.lineTo(-9.5 * k2, 10 * k2); ctx.closePath(); ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = COL.ink; ctx.fill(); ctx.restore(); }
   const inV = (p, v) => p.x > v.x0 - 60 && p.x < v.x1 + 60 && p.z > v.z0 - 60 && p.z < v.z1 + 60;

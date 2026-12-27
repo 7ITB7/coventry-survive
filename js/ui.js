@@ -85,7 +85,7 @@ export default function create(app) {
   }
   const goHere = t => app.game?.active ? warp(t) : jump(t.name, () => { T.goto({ ...t, mode: S.mode, snap: true }); T.save(true); });
   function warp(t) { const why = app.game.locked(); if (why) { toast(why); return; } jump(t.name, () => app.game.warp(t)).then(() => app.game.landed?.()); }
-  const drive = t => { closePanels(); closeMap(); if (app.game?.active && S.mode !== 'drive') { app.game.setWay(t); toast('Marked on your map: ' + t.name); return; } if (T.driveTo(t)) toast('On the way to ' + t.name + '. Tap Stop any time.'); };
+  const drive = t => { closePanels(); closeMap(); if (app.game?.active) { app.game.setWay(t); toast(app.game.life?.wheels ? `Follow the blue line to ${t.name}.` : 'Marked on your map: ' + t.name); return; } if (T.driveTo(t)) toast('On the way to ' + t.name + '. Tap Stop any time.'); };
   T.on('teleport', t => jump(t.name, t.then)); T.on('notice', s => toast(s));
   T.on('arrive', a => { const p = sights.find(q => q.name === a.name); if (p) card(p, true); else toast('You have arrived: ' + a.name); });
 
@@ -151,7 +151,7 @@ export default function create(app) {
     const item = (r, i) => `<button class="row" data-i="${i}" aria-expanded="false"><div>${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</div></button>`;
     E.res.innerHTML = v ? results.length ? results.map(item).join('') : `<p>Nothing in town matches “${esc(v)}”. Try a street name such as Silver Street.</p>` : (results.length ? '<h3>Places in town</h3>' + results.map(item).join('') : '<p>Type a street name, a house number and street, or a place.</p>'); E.res.scrollTop = 0; if (v && results.length) expand($('.row', E.res));
   }
-  function expand(b) { $('.acts', E.res)?.remove(); $$('.row', E.res).forEach(r => r.setAttribute('aria-expanded', r === b)); if (!b) return; const d = document.createElement('div'); d.className = 'acts'; d.innerHTML = `<button class="btn main" data-go="1">${app.game?.active ? 'Be there now' : 'Go there now'}</button><button class="btn" data-go="2">${app.game?.active && S.mode !== 'drive' ? 'Mark it' : 'Drive there'}</button>`; b.after(d); }
+  function expand(b) { $('.acts', E.res)?.remove(); $$('.row', E.res).forEach(r => r.setAttribute('aria-expanded', r === b)); if (!b) return; const d = document.createElement('div'); d.className = 'acts'; d.innerHTML = `<button class="btn main" data-go="1">${app.game?.active ? 'Be there now' : 'Go there now'}</button><button class="btn" data-go="2">${app.game?.active ? 'Mark it' : 'Drive there'}</button>`; b.after(d); }
   E.input.addEventListener('input', paintResults); E.input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && results.length) { E.input.blur(); goHere(target(results[0])); } if (e.key === 'Escape') closePanels(); });
   E.res.addEventListener('click', e => { const g = e.target.closest('[data-go]'), b = e.target.closest('.row'); if (g) { const r = results[+g.parentNode.previousElementSibling.dataset.i], t = target(r); E.input.blur(); g.dataset.go === '1' ? goHere(t) : drive(t); } else if (b) expand(b); });
 
@@ -160,19 +160,18 @@ export default function create(app) {
   const seg = (k, list) => `<div class="seg" data-k="${k}">${list.map(([v, n]) => `<button data-v="${v}" aria-pressed="${String(set[k]) === String(v)}">${n}</button>`).join('')}</div>`, sw = (k, n, s, on) => `<button class="switch" role="switch" data-k="${k}" aria-checked="${!!on}"><span>${n}<small>${s}</small></span><i></i></button>`;
   const share = () => nav.total ? nav.seenM / nav.total : 0, pct = f => f > 0 && f < .001 ? 'Under 0.1%' : (f * 100).toFixed(f > .1 ? 0 : 1) + '%';
   function paintMenu() {
-    const list = (app.weathers || skies.map(s => s[0])), sk = skies.filter(s => list.includes(s[0])); E.menu.innerHTML = `
+    const list = (app.weathers || skies.map(s => s[0])), sk = skies.filter(s => list.includes(s[0])), play = !!app.game?.active; /* the sightseeing drives run by themselves along the road: not in the game */ E.menu.innerHTML = `${play ? '' : `
       <div class="set"><p>Streets driven <span>${pct(share())}</span></p><div class="meter"><i style="width:${share() * 100}%"></i></div><small style="color:var(--steel)">${(nav.seenM / 1609.34).toFixed(1)} of ${Math.round(nav.total / 1609.34)} miles</small></div>
       <button class="row" data-m="explore"><div>Drive every street<small>Keeps heading for the nearest street you have not seen</small></div></button>
-      ${sights.length ? '<button class="row" data-m="tour"><div>Tour the landmarks<small>Drives from one to the next and stops at each</small></div></button>' : ''}
+      ${sights.length ? '<button class="row" data-m="tour"><div>Tour the landmarks<small>Drives from one to the next and stops at each</small></div></button>' : ''}`}
       <div class="set"><p>Time of day <span class="clk">${clock(set.hours)}</span></p><input type="range" min="5" max="22" step="0.25" value="${set.hours}" aria-label="Time of day"></div>
       <div class="set"><p>Season</p>${seg('season', seasons)}</div><div class="set"><p>Weather</p>${seg('weather', sk)}</div>
       <div class="set"><p>Look</p>${seg('look', LOOKS)}<small style="color:var(--steel)">New is film-like. Light is the same with less grass and detail, for older phones.</small></div>
       <div class="set"><p>Picture quality</p>${seg('quality', quals)}</div>
       <div class="set"><p>Slide your thumb up to</p>${seg('ud', [[0, 'Look down'], [1, 'Look up']])}</div><div class="set"><p>Slide your thumb right to</p>${seg('lr', [[0, 'Look left'], [1, 'Look right']])}</div>
-      ${sw('fps', 'Show speed', 'Frames per second and sharpness, to compare looks', !!set.fps)}${sw('sound', 'Sound', 'Wind, birds, tires and footsteps', audio.enabled)}${sw('side', 'Driveways and parking lots', 'Offer them as turns while driving', T.sideRoads)}
+      ${sw('fps', 'Show speed', 'Frames per second and sharpness, to compare looks', !!set.fps)}${sw('sound', 'Sound', 'Wind, birds, tires and footsteps', audio.enabled)}${play ? '' : sw('side', 'Driveways and parking lots', 'Offer them as turns while driving', T.sideRoads)}
       <button class="row" data-m="photo"><div>Hide the controls<small>Just the picture</small></div></button>${document.fullscreenEnabled || root.requestFullscreen ? '<button class="row" data-m="full"><div>Full screen</div></button>' : ''}
-      <button class="row" data-m="about"><div>About this model<small>What is real, what is made up, and credits</small></div></button>
-      <button class="row" data-m="reset"><div>Clear the streets I have driven</div></button>`; const r = $('input[type=range]', E.menu); r.style.setProperty('--p', (set.hours - 5) / 17 * 100 + '%');
+      <button class="row" data-m="about"><div>About this model<small>What is real, what is made up, and credits</small></div></button>${play ? '' : '<button class="row" data-m="reset"><div>Clear the streets I have driven</div></button>'}`; const r = $('input[type=range]', E.menu); r.style.setProperty('--p', (set.hours - 5) / 17 * 100 + '%');
   }
   const apply = { hours: v => app.setTime?.(v), season: v => app.setSeason?.(v), weather: v => app.setWeather?.(v), quality: v => app.setQuality?.(v), look: v => app.setLook?.(+v), ud: v => T.look.sy = +v ? -1 : 1, lr: v => T.look.sx = +v ? -1 : 1 }, store = () => writeStore({ set }); apply.ud(set.ud); apply.lr(set.lr); // which way the view goes when a thumb slides over the picture
   E.menu.addEventListener('input', e => { if (e.target.type !== 'range') return; const v = +e.target.value; set.hours = v; audio.env.hours = v; e.target.style.setProperty('--p', (v - 5) / 17 * 100 + '%'); $('.clk', E.menu).textContent = clock(v); apply.hours(v); });
@@ -198,7 +197,7 @@ export default function create(app) {
   // ------------------------------------------------------------ map
   const view = { x: 0, z: 0, s: .06 }, mc = E.big.getContext('2d'), mm = E.mini.getContext('2d'); let mapOpen = false, dirty = true, sel = null, follow = false, picked = null; map.onReady(() => dirty = true);
   const fitScale = () => { const t = map.town, w = E.big.clientWidth || innerWidth, h = E.big.clientHeight || innerHeight; let x0 = -7170, x1 = 7150, z0 = -6780, z1 = 6590; if (t) { x0 = z0 = 1e9; x1 = z1 = -1e9; for (let i = 0; i < t.length; i += 2) { x0 = Math.min(x0, t[i]); x1 = Math.max(x1, t[i]); z0 = Math.min(z0, t[i + 1]); z1 = Math.max(z1, t[i + 1]); } } return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, s: Math.min(w / (x1 - x0), h / (z1 - z0)) * .95 }; };
-  let beat = 0; const gm = () => { const a = app.game?.active && app.game.areas(); return a ? { game: a, gkey: 'g' + a.map(q => q.c + (q.r / 40 | 0)).join() } : {}; };
+  let beat = 0; const gm = () => { const a = app.game?.active && app.game.areas(); return a ? { over: app.game.trail, game: a, gkey: 'g' + a.map(q => q.c + (q.r / 40 | 0)).join() } : {}; };
   { const L = () => { root.classList.toggle('newlook', app.look > 0); root.classList.toggle('lightlook', app.look === 2); if (set.look !== app.look) { set.look = app.look; } }; app.on?.('look', L); L(); }
   const spd = document.createElement('div'); spd.className = 'spdo'; spd.hidden = !set.fps; root.append(spd); setInterval(() => { if (!spd.hidden) spd.textContent = `${Math.round(app.fps)} fps, sharpness ${Math.round(app.sharp * 100)}%, ${(LOOKS[app.look] || LOOKS[0])[1]}`; }, 500);
   let anim = null; const fly = (to, d = .35) => { anim = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : { f: { ...view }, to, t: 0, d }; if (!anim) Object.assign(view, to); dirty = true; };
@@ -222,7 +221,7 @@ export default function create(app) {
     show(SC, false); const at = { brenda: { x: 3066, z: -835, h: 1.9 }, village: { x: 3010, z: 1010, h: -1.24 }, here: { x: S.x, z: S.z, h: S.heading } }[k]; try { await app.game.start(k === 'go' ? { save: svSave } : { at }); } catch (x) { console.error('start', x); toast('The game could not start. Try again.'); } });
   function closeMap() { mapOpen = false; root.classList.remove('maps'); E.map.classList.add('off'); }
   function pick(p) { // {name,sub,t,segs}
-    picked = p; sel = p?.segs ? new Set(p.segs) : null; show(E.card, !!p); dirty = true; if (p) E.card.innerHTML = `<h3>${esc(p.name)}</h3><p>${esc(p.sub)}</p><div class="acts"><button class="btn main" data-go="1">${app.game?.active ? 'Be there now' : 'Go here'}</button><button class="btn" data-go="2">${app.game?.active && S.mode !== 'drive' ? 'Mark it' : 'Drive there'}</button></div><button class="x" data-a="unpick" aria-label="Close">${svg('x')}</button>`;
+    picked = p; sel = p?.segs ? new Set(p.segs) : null; show(E.card, !!p); dirty = true; if (p) E.card.innerHTML = `<h3>${esc(p.name)}</h3><p>${esc(p.sub)}</p><div class="acts"><button class="btn main" data-go="1">${app.game?.active ? 'Be there now' : 'Go here'}</button><button class="btn" data-go="2">${app.game?.active ? 'Mark it' : 'Drive there'}</button></div><button class="x" data-a="unpick" aria-label="Close">${svg('x')}</button>`;
   }
   E.card.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b && picked) b.dataset.go === '1' ? goHere(picked.t) : drive(picked.t); });
   const toWorld = (x, y) => ({ x: view.x + (x - E.big.clientWidth / 2) / view.s, z: view.z + (y - E.big.clientHeight / 2) / view.s });

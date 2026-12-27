@@ -1,14 +1,16 @@
 // Request handler shared by the worker and the main-thread fallback.
 import {Gen,LAYERS,footprints,parseHGT,makeEnv} from './houses_gen.js'
 import {install} from './houses_dress.js'
-install(Gen)
+import {installHome} from './homestead.js'
+import {planOf} from './homeplan.js'
+install(Gen);installHome(Gen)
 const T=new Map(),G=new Gen(),dec=new TextDecoder()
 function pack(B){const s=B.slice();let a=1e9,b=1e9,c=1e9,d=-1e9,e=-1e9,f=-1e9;for(let i=0;i<s.pos.length;i+=3){const x=s.pos[i],y=s.pos[i+1],z=s.pos[i+2];if(x<a)a=x;if(x>d)d=x;if(y<b)b=y;if(y>e)e=y;if(z<c)c=z;if(z>f)f=z}
  s.sphere=[(a+d)/2,(b+e)/2,(c+f)/2,Math.hypot(d-a,e-b,f-c)/2];return s}
 const buffers=s=>[s.pos.buffer,s.nrm.buffer,s.uv.buffer,s.col.buffer,s.ext.buffer,s.idx.buffer]
 /** returns [reply, transferList] */
 export function handle(m){
- if(m.op=='tile'){const all=JSON.parse(dec.decode(m.bld)).b||[],b=all.filter(x=>x.p&&x.p.length&&!(m.over&&m.over[x.id]&&m.over[x.id].hide));const hgt=m.hgt?parseHGT(m.hgt):null
+ if(m.op=='tile'){const all=(JSON.parse(dec.decode(m.bld)).b||[]).map(planOf),b=all.filter(x=>x.p&&x.p.length&&!(m.over&&m.over[x.id]&&m.over[x.id].hide));const hgt=m.hgt?parseHGT(m.hgt):null
   T.set(m.key,{b,over:m.over,env:makeEnv(hgt,m.spl?new Uint8Array(m.spl):null)})
   const info=new Float32Array(b.length*4);b.forEach((x,i)=>{let r=0;for(const p of x.p)if(p.t!='poly')r=Math.max(r,Math.hypot(p.x-x.x,p.z-x.z)+Math.hypot(p.l,p.w)/2);else for(let k=0;k<p.pts.length;k+=2)r=Math.max(r,Math.hypot(p.pts[k]-x.x,p.pts[k+1]-x.z));info.set([x.x,x.y,x.z,r],i*4)})
   return[{key:m.key,info,ids:b.map(x=>x.id),foot:footprints(all.filter(x=>x.p&&x.p.length))},[info.buffer]]}

@@ -68,6 +68,7 @@ export class Gen{
  constructor(){this.B=new Buf(60000)}
  /** env: {ground(x,z)->elev (tile local xz), cover(x,z)->SPL class or -1} ; origin = tile centre, y absolute */
  build(b,lod,env,over){const o=over&&over[b.id]
+  if(b.plan)return this.homestead(b,lod,env) // the one house with a plan of its own
   if(o&&o.hide)return false
   if(o&&(o.win=='store'||o.fac)&&(b.c=='house'||b.c=='other'||b.c=='barn'||b.c=='garage'))b=b._c||(b._c={...b,c:'commercial'})
   const fac=this.facInit(b,o)
@@ -800,4 +801,4 @@ export function parseHGT(buf,off=0){const n=66049,b=new Uint8Array(buf,off,n*2),
 export function makeEnv(hgt,spl){const cover=spl?(x,z)=>{const c=x+256|0,r=z+256|0;return c<0||r<0||c>511||r>511?-1:spl[r*512+c]}:()=>-1
  const E={cover,hgt,b:null,ground(x,z){if(!hgt){const b=E.b;return b?(b.y+b.y1)/2:0}let u=clamp((x+256)/2,0,255.999),v=clamp((z+256)/2,0,255.999);const i=u|0,j=v|0;u-=i;v-=j;const k=j*257+i;return(hgt[k]*(1-u)+hgt[k+1]*u)*(1-v)+(hgt[k+257]*(1-u)+hgt[k+258]*u)*v}};return E}
 /** collision footprints of a tile's buildings, tile-local: [{id,poly:[x,z,...],y0,y1}] with walls inset from the eaves */
-export function footprints(list){const o=[];for(const b of list){if(b.c=='canopy')continue;const k=b.c=='shed'?.12:.28;for(const p of b.p){if(p.op||p.base&&p.base>b.y1+2)continue;let poly;if(p.t=='poly')poly=p.pts.slice();else{const c=Math.cos(p.a),s=Math.sin(p.a),l=p.l/2-k*.7,w=p.w/2-k;poly=[];for(const[a,t]of[[-l,-w],[l,-w],[l,w],[-l,w]])poly.push(p.x+c*a-s*t,p.z+s*a+c*t)}o.push({id:b.id,poly,y0:b.y-1,y1:p.r})}}return o}
+export function footprints(list){const o=[];for(const b of list){if(b.c=='canopy')continue;if(b.foot){for(const poly of b.foot)o.push({id:b.id,poly,y0:b.y-1,y1:Math.max(...b.p.map(p=>p.r))});continue}const k=b.c=='shed'?.12:.28;for(const p of b.p){if(p.op||p.base&&p.base>b.y1+2)continue;let poly;if(p.t=='poly')poly=p.pts.slice();else{const c=Math.cos(p.a),s=Math.sin(p.a),l=p.l/2-k*.7,w=p.w/2-k;poly=[];for(const[a,t]of[[-l,-w],[l,-w],[l,w],[-l,w]])poly.push(p.x+c*a-s*t,p.z+s*a+c*t)}o.push({id:b.id,poly,y0:b.y-1,y1:p.r})}}return o}

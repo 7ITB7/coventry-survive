@@ -89,7 +89,7 @@ export default function createKinds(H) {
   const K = {
     // ---------------------------------------------------------------- stunt
     stunt: {
-      go(s, r) { lend(); r.p = 0; r.seen = {}; },
+      go(s, r) { lend(1); r.p = 0; r.seen = {}; },
       step(s, r, c, dt) {
         if (!r.on) { if (c.at && (!near(c.at, s.r || 40) || !ready(c.at))) return; r.on = 1; if (s.t) c.clock = s.t; r.R = s.fixed ? [s.fixed] : straights(c.at?.x ?? S.x, c.at?.z ?? S.z, s.ramps ?? 3).map(q => ramp(q.x, q.z, q.h, s.big ? { rise: 2.3, l: 7.5 } : {})); g.snd.play('horn'); toast(s.go1 || 'Go! Jumps, flips, spins, wheelies and drifts all count.'); } if (s.zn) feed(c, { n: 1e9, a: s.zn, ring: [8, 46], z: ['walker', 'walker', 'crawler'] }, r, { x: S.x + Math.sin(S.heading) * 40, z: S.z - Math.cos(S.heading) * 40 }, dt);
         const q = riding(); if (q && (q.air === true || q.air > .35)) { if (!r.f) r.f = { x: W.x, z: W.z, t: 0, y: q.y }; r.f.t += dt; } else if (r.f) { const D = hyp(W.x - r.f.x, W.z - r.f.z), tt = r.f.t; r.f = null; if (tt > .3 && q) { r.far = Math.max(r.far || 0, D); if (D > 6) toast(`${ft(D)} feet.`); if (!mv()?.on) this.ev('trick', { name: 'Big air', points: Math.round(tt * 90 + D * 4) }, s, r, c); } }

@@ -74,13 +74,16 @@ function hframe(lod) { // wood H-frame, 20 m, foot at 0
   for (const x of [-4.6, 0, 4.6]) b.tube([x, 17.9, 0], [x, 16.6, 0], .08, .08, lod ? 3 : 7, C.porc, T.paint); return b
 }
 function mailbox(lod, col, twin, post) {
-  const b = new B(), W = .165, H = .13, L = .5, y = 1.05, s = lod ? 3 : 7, t = col === C.gal2 ? T.galv : T.paint, pw = post ? C.wht : C.wood2
+  const b = new B(), W = .165, H = .13, L = .5, y = 1.05, s = lod ? 3 : 7, t = col === C.gal2 ? T.galv : T.paint, pw = post === 2 ? C.blk : post ? C.wht : C.wood2
   const bx = (x) => { // rounded top box, door to -Z (road)
     const z0 = -L / 2 - .1, z1 = z0 + L, pr = [[-W / 2, 0], [-W / 2, H]]; for (let i = 1; i < s; i++) { const a = Math.PI - i / s * Math.PI; pr.push([Math.cos(a) * W / 2, H + Math.sin(a) * W / 2]) } pr.push([W / 2, H], [W / 2, 0])
     for (let i = 0; i + 1 < pr.length; i++) { const a = pr[i], c = pr[i + 1]; b.q([x + a[0], y + a[1], z1], [x + c[0], y + c[1], z1], [x + c[0], y + c[1], z0], [x + a[0], y + a[1], z0], col, t) }
     for (const [z, sg] of [[z0, -1], [z1, 1]]) { const o = b.v(x, y + .1, z, 0, 0, sg, 0, 0, col, t); pr.forEach((r, i) => { b.v(x + r[0], y + r[1], z, 0, 0, sg, r[0], r[1], col, t); if (i) sg > 0 ? b.i.push(o, o + i + 1, o + i) : b.i.push(o, o + i, o + i + 1) }); const e = o + pr.length; sg > 0 ? b.i.push(o, o + 1, e) : b.i.push(o, e, o + 1) }
     if (!lod) { b.box(x, y + H + .05, z0 - .012, .045, .03, .025, C.galv, T.galv); b.box(x, y + .01, (z0 + z1) / 2, W + .012, .02, L, col, t, 't'); b.box(x + W / 2 + .008, y + .13, z0 + .2, .006, .03, .17, C.red, T.paint); b.box(x + W / 2 + .008, y + .13, z0 + .13, .006, .06, .05, C.red, T.paint) }
   }
+  if (post === 2) { // a black post behind the box, with an arm, a brace and a pointed head
+    bx(0); b.box(0, .68, .27, .10, 1.56, .10, pw, T.paint, 'd'); b.box(0, y - .03, -.02, .08, .05, .74, pw, T.paint); if (!lod) { b.tube([0, .70, .24], [0, 1.0, -.12], .024, .024, 4, pw, T.paint); b.box(0, 1.47, .27, .14, .025, .14, pw, T.paint); }
+    b.lathe(0, .27, [[.045, 1.48], [.062, 1.53], [.050, 1.58], [.004, 1.66]], lod ? 4 : 8, pw, T.paint); return b }
   if (twin) { bx(-.12); bx(.12); b.box(0, y - .02, -.05, .5, .035, .4, pw, T.wood) } else { bx(0); b.box(0, y - .02, -.08, .14, .035, .46, pw, T.wood) }
   b.box(0, .35, .06, .09, 1.42, .09, pw, T.wood, 'd'); if (!lod) { b.box(0, y - .1, -.06, .07, .08, .42, pw, T.wood); if (post) b.box(0, 1.09, .06, .12, .04, .12, pw, T.wood) }
   return b
@@ -116,7 +119,7 @@ export default async function create(ctx) {
   const L3 = (f) => [f(0), f(1), f(2)], L2 = (f) => [f(0), f(1)]
   for (const p of [0, 1]) for (const t of [0, 1]) reg('pole' + p + t, L3(l => pole(l, p, t)), [80, 260, 1400])
   reg('tower', L2(tower), [260, 1600]); reg('hframe', L2(hframe), [160, 1300])
-  const MB = [[C.blk, 0, 0], [C.blk, 0, 1], [C.wht, 0, 1], [C.gal2, 0, 0], [C.grn, 0, 0], [C.blk, 1, 0], [hx(0x5b4a3c), 0, 0]]; MB.forEach((m, i) => reg('mail' + i, L2(l => mailbox(l, m[0], m[1], m[2])), [45, 260]))
+  const MB = [[C.blk, 0, 0], [C.blk, 0, 1], [C.wht, 0, 1], [C.gal2, 0, 0], [C.grn, 0, 0], [C.blk, 1, 0], [hx(0x5b4a3c), 0, 0], [hx(0x2b2724), 0, 2]]; MB.forEach((m, i) => reg('mail' + i, L2(l => mailbox(l, m[0], m[1], m[2])), [45, 260]))
   reg('hyd', L2(hydrant), [30, 160]); reg('arm', L2(lampArm), [60, 350]); reg('post', L2(lampPost), [50, 350])
   for (const k of [0, 1, 2, 3]) reg('sig' + k, L2(l => signal(l, k)), [60, 500]); reg('sigpole', [pedestal()], [450])
   const fleet = createFleet(ctx)
@@ -182,8 +185,8 @@ export default async function create(ctx) {
       for (const s of D.signs || []) { const m = at0(), n0 = list.length; sign(s, lin, sf, list, cx, cz, hgt, w); if (lin.i.length > m[0] || list.length > n0) thing(s.t === 'signal' ? 'signal' : 'sign', s.x, s.z, hgt(s.x, s.z, s.y), s.a, s.t === 'signal' ? 6 : 2.9, m, list.slice(n0)) }
       // mailboxes
       const offBulb = (q) => { for (const b of ctx.roads?.bulbs || []) { if (b.pave) continue; const dx = q[0] + cx - b.x, dz = q[1] + cz - b.z, d = Math.hypot(dx, dz) || 1; if (d < b.r + .7) { q = q.slice(); q[0] = b.x + dx / d * (b.r + .8) - cx; q[1] = b.z + dz / d * (b.r + .8) - cz; q[2] = hgt(q[0], q[1], q[2]); q[3] = Math.atan2(-dx, dz); return q } } return q }
-      ;(D.mail || []).map(offBulb).forEach(([x, z, y, a, num]) => {
-        const r = h1(Math.round(x * 50) ^ Math.round(z * 50) << 10), v = r < .34 ? 0 : r < .5 ? 1 : r < .62 ? 2 : r < .74 ? 3 : r < .82 ? 4 : r < .86 ? 5 : 6, da = (h1(r * 1e7 | 0) - .5) * .16
+      ;(D.mail || []).map(offBulb).forEach(([x, z, y, a, num, own]) => {
+        const r = h1(Math.round(x * 50) ^ Math.round(z * 50) << 10), v = own ? own : r < .34 ? 0 : r < .5 ? 1 : r < .62 ? 2 : r < .74 ? 3 : r < .82 ? 4 : r < .86 ? 5 : 6, da = (h1(r * 1e7 | 0) - .5) * .16
         const m0 = at0(), mit = put(list, 'mail' + v, x + cx, y, z + cz, a + da, { tz: (h1(r * 3e7 | 0) - .5) * .06 }), done = () => { thing('mail', x, z, y, a + da, 1.35, m0, [mit]) }; if (!num) return done()
         const n = String(num).toUpperCase().replace(/[^0-9A-HJ-]/g, '').slice(0, 5), dark = v === 2 || v === 3, W = .036 * n.length, bw = v === 5 ? .12 + .088 : .088
         for (const sd of [-1, 1]) for (let i = 0; i < n.length; i++) { const f = -.10 + sd * (i - (n.length - 1) / 2) * .037; sf.face('g' + n[i], x, y + 1.05 + .075, z, a + da, sd * bw, f, a + da + sd * Math.PI / 2, dark ? SG.blk : [.8, .8, .78], dark ? [.62, .62, .6] : [.018, .018, .02], .036, .058) }

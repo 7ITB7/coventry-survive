@@ -1,7 +1,7 @@
 // Whole-town backdrop from far.bin (16 m): terrain with forest canopy, drawn as instanced 1 km patches in 3 LODs. Loaded near tiles are cut out exactly.
 import * as THREE from '../lib/three.module.js';
 import {CLS,SEASONS,CANOPY,srgb} from './palette.js';
-import {LK,DRY} from './look.js';
+import {LK,GROUND} from './look.js';
 const X0=-7680,Z0=-7168,RS=16,PC=32; // patch = 32 cells of 16 m = 512 m
 export function createFar(ctx,env,F,noise,cells){
   const {w,h}=F,n=w*h,a=new Uint8Array(n*4),b=new Uint8Array(n*4);
@@ -12,7 +12,7 @@ export function createFar(ctx,env,F,noise,cells){
   // height for physics / fallback: bilinear between sample centres
   const height=(x,z)=>{let fx=(x-X0)/RS-.5,fz=(z-Z0)/RS-.5; fx=Math.max(0,Math.min(w-1.001,fx));fz=Math.max(0,Math.min(h-1.001,fz)); const x0=fx|0,z0=fz|0;fx-=x0;fz-=z0;const k=z0*w+x0,H=F.H;return (H[k]*(1-fx)+H[k+1]*fx)*(1-fz)+(H[k+w]*(1-fx)+H[k+w+1]*fx)*fz;};
   const uni={fA:{value:tA},fB:{value:tB},fM:{value:tM},tNoise:{value:noise},tCell:{value:cells},uTint:{value:CLS.map(()=>new THREE.Vector3())},uDec:{value:[new THREE.Vector3(),new THREE.Vector3()]},uCon:{value:new THREE.Vector3()},uSnow:ctx.u.uSnow,uFall:ctx.u.uFall,uWint:{value:0},uSat:{value:noise},uSatK:{value:new THREE.Vector4(1,1,1,0)}};
-  const setSeason=s=>{const k=4+SEASONS.indexOf(s);CLS.forEach((c,i)=>uni.uTint.value[i].set(...srgb(LK.x&&s!=='winter'&&i!==8&&DRY[i===1||i===12?2:i]||c[k])));const C=CANOPY[s];uni.uDec.value[0].set(...srgb(C.d[0]));uni.uDec.value[1].set(...srgb(C.d[1]));uni.uCon.value.set(...srgb(C.c));uni.uWint.value=s==='winter'?1:0;}; setSeason(ctx.season);
+  const setSeason=s=>{const k=4+SEASONS.indexOf(s);CLS.forEach((c,i)=>uni.uTint.value[i].set(...srgb(LK.x&&s!=='winter'&&i!==8&&GROUND[i]||c[k])));const C=CANOPY[LK.x&&s==='summer'?'green':s];uni.uDec.value[0].set(...srgb(C.d[0]));uni.uDec.value[1].set(...srgb(C.d[1]));uni.uCon.value.set(...srgb(C.c));uni.uWint.value=s==='winter'?1:0;}; setSeason(ctx.season);
   const mat=new THREE.MeshLambertMaterial(); mat.customProgramCacheKey=()=>'covfar'; mat.shadowSide=THREE.FrontSide;
   mat.onBeforeCompile=s=>{Object.assign(s.uniforms,uni);
     s.vertexShader=`uniform highp sampler2D fA,fB,fM; uniform vec3 uTint[16]; attribute vec3 aP; varying vec3 vCol; varying vec4 vF; varying vec2 vXZ;

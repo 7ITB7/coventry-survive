@@ -2,7 +2,8 @@
 // weight, tires that hold and let go, damage, lights, a horn, and seats for whoever comes along. The inside you look out of is in cabin.js.
 // A car somebody has driven is an entry of G.rides: { k: 'car', c: kind, x, z, a, hp, fuel, pc: paint, ag: age 0..15, sd: seed, fl: 1 burnt 2 dented 4 no lettering,
 // ft: flat tires as bits, ng: 1 no glass, at: [x, z] where it stood at first, own: 1 }. While it stands it is also in the car list of its tile, so feet, bullets and blasts find it.
-import { KIND, carBox } from '../cars.js';
+// truck: 1 marks the pickup you came with (home.js): it is never taken away, and at zero its engine quits instead of burning.
+import { KIND, carBox, carPaint } from '../cars.js';
 import { WEAPONS } from './data.js';
 import createCabin, { ahead } from './cabin.js';
 const { sin, cos, abs, hypot: hyp, min, max, sign, round, random: R } = Math, TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % TAU; return a < 0 ? a + Math.PI : a - Math.PI; };
@@ -21,10 +22,13 @@ export const CARS = {
   cargo: { n: 'cargo van', v: 27, a: 4.2, o: .42, g: 6.8, s: .54, m: 3.1, t: .70, y: 5 }, box: { n: 'box truck', v: 23, a: 3.4, o: .36, g: 6, s: .52, m: 4.2, t: .52, y: 4.2, big: 1 }, ambul: { n: 'ambulance', v: 32, a: 5, o: .40, g: 7, s: .54, m: 3.8, t: .66, y: 5, siren: 1 },
   camper: { n: 'camper van', v: 21, a: 3, o: .46, g: 6.4, s: .60, m: 2.3, t: .92, y: 5.4 }, fire: { n: 'fire engine', v: 27, a: 3.8, o: .40, g: 6.2, s: .56, m: 7, t: .42, y: 3.8, siren: 1, big: 1 }, tractor: { n: 'tractor', v: 10, a: 3.4, o: 1, g: 7.2, s: .80, m: 3.2, t: .36, y: 6, open: 1, big: 1 }
 };
-export const carName = r => CARS[r.c]?.n || 'car';
+/** your own pickup has had some work done */
+const OWN = { ...CARS.oldpick, v: 29, a: 5.4, o: .78, g: 7.6, m: 3, y: 6.2 };
+const specs = r => r.truck ? OWN : CARS[r.c] || CARS.sedan;
+export const carName = r => r.truck ? 'your pickup' : CARS[r.c]?.n || 'car';
 /** how far the wheel in your hands is turned when the front wheels stand at st */
 export const turned = st => sign(st) * (1 - Math.exp(-abs(st) * 9)) * 1.9;
-const GRIP = { road: 1, gravel: .70, dirt: .68, grass: .62, wood: .55, mud: .42 }, BEDS = { crew: [1.35, 2.55, .82], oldpick: [.80, 2.20, .78] }, BACK = /cargo|box|ambul|hearse/, POSTS = { pole: .2, hyd: .2, lamp: .16, signal: .18, tower: 2.6, hframe: .5 }, MINE = 14;
+const GRIP = { road: 1, gravel: .70, dirt: .68, grass: .62, wood: .55, mud: .42 }, BEDS = { crew: [1.35, 2.55, .82], oldpick: [1.26, 2.12, .78, .44, .42] }, BACK = /cargo|box|ambul|hearse/, POSTS = { pole: .2, hyd: .2, lamp: .16, signal: .18, tower: 2.6, hframe: .5 }, MINE = 14;
 
 export default function createDrive(L) {
   const { app, ctx, g, men, T, S, W, block } = L, { THREE } = ctx, G = () => g.G, F = () => app.layers?.props?.fleet, V = () => new THREE.Vector3(), M4 = () => new THREE.Matrix4();
@@ -61,32 +65,38 @@ export default function createDrive(L) {
   // ------------------------------------------------------------------ getting in
   const gapTo = (c, x, z) => { const s = sin(c.a), k = -cos(c.a), dx = x - c.x, dz = z - c.z; return hyp(max(0, abs(dx * s + dz * k) - c.hl), max(0, abs(dz * s - dx * k) - c.hw)); };
   /** the car you could get into from where you stand */
-  function near() { if (L.riding() || g.inside || !L.brk || S.mode !== 'walk') return null; let b = null, bd = 1.3; for (const c of L.brk.carsNear(S.x, S.z, 7)) { if (c.sl || !c.it || abs(W.y - c.y) > 1) continue; const d = gapTo(c, S.x, S.z); if (d < bd) { bd = d; b = c; } } if (b && L.fp()) ahead(ctx, app, b.k, F()); return b; }
+  function near(m = 1.3) { if (L.riding() || g.inside || !L.brk || S.mode !== 'walk') return null; let b = null, bd = m; for (const c of L.brk.carsNear(S.x, S.z, 7)) { if (c.sl || !c.it || abs(W.y - c.y) > 1) continue; const d = gapTo(c, S.x, S.z); if (d < bd) { bd = d; b = c; } } if (b && L.fp()) ahead(ctx, app, b.k, F()); return b; }
   const from = c => c.was || [c.x, c.z], idOf = c => c.ride?.at || from(c).map(r1);
   const dice = c => { const [x, z] = idOf(c); return g.hash(`car ${x} ${z}`) >>> 0; };
   /** how much is in the tank: always the same for the same car */
-  const fuelOf = c => c.ride ? c.ride.fuel : G().vs ? 60 + dice(c) % 40 : dice(c) % 13 === 5 ? 0 : 14 + dice(c) % 66, condOf = c => clamp(round((L.brk.carLeft(c) || 1) * (100 - c.it.al * 2)), 15, 100);
+  const fuelOf = c => c.ride ? c.ride.fuel : G().vs ? 60 + dice(c) % 40 : dice(c) % 13 === 5 ? 0 : 14 + dice(c) % 66, condOf = c => c.ride?.truck ? c.ride.hp : clamp(round((L.brk.carLeft(c) || 1) * (100 - c.it.al * 2)), 15, 100);
   function adopt(c) {
-    if (c.ride) return c.ride; const it = c.it, q = G(), at = from(c).map(r1), r = { k: 'car', c: c.k, x: r2(c.x), z: r2(c.z), a: r3(c.a), hp: condOf(c), fuel: fuelOf(c), pc: it.c.slice(0, 3).map(r3), ag: it.al, sd: it.sd, fl: it.fl & 7, ft: q.vs ? 0 : it.flat, ng: it.ng ? 1 : 0, st: it.st ? r2(it.st) : 0, at, own: 1 };
+    if (c.ride) { if (!G().vs) c.ride.own = 1; return c.ride; } const it = c.it, q = G(), at = from(c).map(r1), r = { k: 'car', c: c.k, x: r2(c.x), z: r2(c.z), a: r3(c.a), hp: condOf(c), fuel: fuelOf(c), pc: it.c.slice(0, 3).map(r3), ag: it.al, sd: it.sd, fl: it.fl & 7, ft: q.vs ? 0 : it.flat, ng: it.ng ? 1 : 0, st: it.st ? r2(it.st) : 0, at, own: 1 };
     if (q.vs) r.vid = `c${at[0]},${at[1]}`; L.brk.moved(c, at); (q.rides ||= []).push(r); trim(r); return r;
   }
   /** a town full of cars you left behind would slow everything down: the ones farthest away go first */
-  function trim(keep) { const q = G(), A = q.rides.filter(r => r.k === 'car' && r !== keep && r !== L.riding()?.r), n = A.length - MINE; if (n <= 0) return; A.sort((a, b) => (b.fl & 1) - (a.fl & 1) || hyp(b.x - S.x, b.z - S.z) - hyp(a.x - S.x, a.z - S.z)); for (const r of A.slice(0, n)) { if (hyp(r.x - S.x, r.z - S.z) < 90) continue; L.parked.get(r)?.dispose(); L.parked.delete(r); q.rides.splice(q.rides.indexOf(r), 1); } }
+  function trim(keep) { const q = G(), A = q.rides.filter(r => r.k === 'car' && !r.truck && r !== keep && r !== L.riding()?.r), n = A.length - MINE; if (n <= 0) return; A.sort((a, b) => (b.fl & 1) - (a.fl & 1) || hyp(b.x - S.x, b.z - S.z) - hyp(a.x - S.x, a.z - S.z)); for (const r of A.slice(0, n)) { if (hyp(r.x - S.x, r.z - S.z) < 90) continue; L.parked.get(r)?.dispose(); L.parked.delete(r); q.rides.splice(q.rides.indexOf(r), 1); } }
+  /** somebody came in a car and leaves it here: it stands there like any other, and you can take it */
+  function bring(k, x, z, a) { if (!KIND[k]) k = 'crew'; const r = { k: 'car', c: k, x: r2(x), z: r2(z), a: r3(a), hp: 85, fuel: 25 + R() * 50 | 0, pc: carPaint(k, R()).slice(0, 3).map(r3), ag: 6 + R() * 5 | 0, sd: r3(R()), fl: 0, ft: 0, ng: 0, at: [r1(x), r1(z)], own: 0 }; (G().rides ||= []).push(r); trim(r); settle(r); return r; }
   function enter(c) {
-    if (fuelOf(c) <= 0) return g.hud.toast('The tank is empty. Find a gas can.'); if (condOf(c) <= 0 || c.dead) return; const r = adopt(c); let o = L.parked.get(r); if (!o) { o = make(r); if (!o) return; park(r, o); L.parked.set(r, o); } if (c.ride && L.brk.carLeft(c)) r.hp = clamp(round(L.brk.carLeft(c) * 100), 1, 100); snd('car_door', r.x, r.z); L.mount(r);
+    if (condOf(c) <= 0) return c.dead ? 0 : g.hud.toast(DEAD); if (fuelOf(c) <= 0) return g.hud.toast('The tank is empty. Find a gas can.'); if (c.dead) return; const r = adopt(c); let o = L.parked.get(r); if (!o) { o = make(r); if (!o) return; park(r, o); L.parked.set(r, o); } if (c.ride && L.brk.carLeft(c)) r.hp = clamp(round(L.brk.carLeft(c) * 100), 1, 100); snd('car_door', r.x, r.z); L.mount(r);
   }
   function offers(c) {
-    const r = c.ride, n = CARS[c.k]?.n || 'car', f = round(fuelOf(c)), flat = bits(r ? r.ft : G().vs ? 0 : c.it.flat), O = [{ t: f > 0 ? `Drive the ${n}, ${f}% gas` : `The ${n} is out of gas`, off: f <= 0 && !G().bag.gas, f: () => f > 0 ? enter(c) : fill(c), main: 1 }]; if (G().vs) return O;
-    if (f > 0 && f < 60 && G().bag.gas) O.push({ t: 'Add gas', f: () => fill(c) }); if (flat || condOf(c) < 45) O.push({ t: flat ? 'Fix the tires, 2 parts' : 'Repair, 2 parts', f: () => fix(c) }); return O;
+    const r = c.ride, own = r?.truck, n = own ? 'your pickup' : 'the ' + (CARS[c.k]?.n || 'car'), f = round(fuelOf(c)), flat = bits(r ? r.ft : G().vs ? 0 : c.it.flat), mend = { t: own ? 'Repair your pickup, 3 parts' : flat ? 'Fix the tires, 2 parts' : 'Repair, 2 parts', f: () => fix(c) }; if (own && r.hp <= 0) return [{ ...mend, main: 1 }];
+    const O = [{ t: f > 0 ? `Drive ${n}, ${f}% gas` : G().bag.gas ? `Fill up ${n}` : `${n[0].toUpperCase() + n.slice(1)} is out of gas`, off: f <= 0 && !G().bag.gas, f: () => f > 0 ? enter(c) : fill(c), main: 1 }]; if (G().vs) return O;
+    if (f > 0 && f < 60 && G().bag.gas) O.push({ t: 'Add gas', f: () => fill(c) }); if (flat || condOf(c) < (own ? 55 : 45)) O.push(mend); return O;
   }
-  function fill(c) { if (!(G().bag.gas > 0)) return g.hud.toast('You need a gas can.'); const r = adopt(c); settle(r); g.take({ gas: 1 }); r.fuel = min(100, r.fuel + 55); g.snd.play('water'); g.hud.toast(`Tank at ${round(r.fuel)}%.`); g.hud.refresh(); }
-  function fix(c) { if (!g.has({ parts: 2 })) return g.hud.toast('You need 2 machine parts.'); const r = adopt(c); g.take({ parts: 2 }); r.hp = 100; r.ft = 0; const o = settle(r); if (o) { o.it.flat = 0; L.brk.carSet(o.rec, 1); park(r, o); } g.snd.play('craft'); g.hud.toast('It runs, and it rolls.'); g.hud.refresh(); }
+  function fill(c) { if (!(G().bag.gas > 0)) return g.hud.toast('You need a gas can.'); if (fuelOf(c) > 95) return g.hud.toast('The tank is full.'); const r = adopt(c); settle(r); g.take({ gas: 1 }); r.fuel = min(100, r.fuel + 55); g.snd.play('water'); g.hud.toast(`Tank at ${round(r.fuel)}%.`); g.hud.refresh(); }
+  function fix(c) {
+    const own = c.ride?.truck, n = own ? 3 : 2; if (!g.has({ parts: n })) return g.hud.toast(`You need ${n} machine parts.`); const r = adopt(c); g.take({ parts: n }); r.hp = 100; r.ft = 0;
+    if (own) { r.fl = r.ng = 0; L.parked.get(r)?.dispose(); L.parked.delete(r); } /* yours comes out of it with new glass and without a dent */ const o = settle(r); if (o) { o.it.flat = 0; L.brk.carSet(o.rec, 1); park(r, o); } g.snd.play('craft'); g.hud.toast(own ? 'Good as old.' : 'It runs, and it rolls.'); g.hud.refresh();
+  }
   /** an entry that stands close by has a car to look at */
   function settle(r) { let o = L.parked.get(r); if (!o) { o = make(r); if (!o) return null; L.parked.set(r, o); park(r, o); } return o; }
 
   function board(q) {
-    const { r, o } = q, D = KIND[r.c] || KIND.sedan, C = CARS[r.c] || CARS.sedan, wm = F()?.meta(r.c)?.wm || [], zf = wm.length ? -min(...wm.map(w => w[2])) : D[0] * .3, zb = wm.length ? max(...wm.map(w => w[2])) : D[0] * .3; off(o); const at = loose.findIndex(p => p.r === r); if (at >= 0) loose.splice(at, 1);
-    Object.assign(q, { car: r.c, C, D, x: r.x, z: r.z, vx: 0, vz: 0, w: 0, hl: D[0] / 2, hw: D[1] / 2, L: zf + zb, b: zb, rad: F()?.meta(r.c)?.r || .33, by: 0, byv: 0, bp: 0, bpv: 0, br: 0, brv: 0, spin: 0, ax: 0, sf: 'road', gear: 0, on: 0, crank: 1.12, tries: !G().vs && r.ag > 9 && R() < .4 ? 1 : 0, hist: 0, free: 0, slip: 0, sm: 0, ns: 0, pane: 70, look: 0 });
+    const { r, o } = q, D = KIND[r.c] || KIND.sedan, C = specs(r), wm = F()?.meta(r.c)?.wm || [], zf = wm.length ? -min(...wm.map(w => w[2])) : D[0] * .3, zb = wm.length ? max(...wm.map(w => w[2])) : D[0] * .3; off(o); const at = loose.findIndex(p => p.r === r); if (at >= 0) loose.splice(at, 1);
+    Object.assign(q, { car: r.c, C, D, x: r.x, z: r.z, vx: 0, vz: 0, w: 0, hl: D[0] / 2, hw: D[1] / 2, L: zf + zb, b: zb, rad: F()?.meta(r.c)?.r || .33, by: 0, byv: 0, bp: 0, bpv: 0, br: 0, brv: 0, spin: 0, ax: 0, sf: 'road', gear: 0, on: 0, crank: 1.12, tries: !G().vs && !r.truck && r.ag > 9 && R() < .4 ? 1 : 0, hist: 0, free: 0, slip: 0, sm: 0, ns: 0, pane: 70, look: 0 });
     Object.defineProperty(q, 'v', { configurable: true, enumerable: true, get: () => q.vx * sin(q.h) - q.vz * cos(q.h), set: v => { const s = sin(q.h), c = -cos(q.h), l = q.vx * -c + q.vz * s; q.vx = s * v - c * l; q.vz = c * v + s * l; } });
     const [y, p, w] = ground(q.x, q.z, q.h, D, q.y); q.y = y; q.pit = p; q.rol = w; q.st = -(r.st || 0); o.set({ x: q.x, y, z: q.z, h: q.h, pitch: p, roll: w, steer: r.st || 0, spin: 0 }); L.moves.reset?.(); W.p = L.fp() ? p - .05 : -.14;
     if (!(G().spk ||= {}).drive) { G().spk.drive = 1; g.later(1.6, () => g.hud.toast('Stick up is gas, down is brake and reverse. Drift is the hand brake.')); } else if (bits(r.ft)) g.hud.toast('A tire is flat. It drives, but it does not like it.');
@@ -116,10 +126,10 @@ export default function createDrive(L) {
   function run(q, dt, jx, jy, mine) {
     const { C, r, D } = q, sf = q.sf = mine ? L.surf() : q.sf, snow = ctx.season === 'winter' ? .6 : 1, nf = bits(r.ft), offr = sf !== 'road', grip = C.g * GRIP[sf] * snow * (1 - .07 * nf), go = q.on && r.fuel > 0 && r.hp > 0, wade = T.wet(q.x, q.z);
     const top = C.v * (sf === 'road' ? 1 : sf === 'gravel' || sf === 'dirt' ? .5 + .5 * C.o : sf === 'wood' ? C.o * .8 : sf === 'mud' ? C.o * .6 : C.o) * (1 - min(.5, .14 * nf)) * (r.hp < 30 ? .72 : 1) * (wade > .25 ? .5 : 1), rev = min(7.5, C.v * .4);
-    if (mine && !q.on && !(q.burn > 0) && r.fuel > 0 && (q.crank -= dt) <= 0) { if (q.tries-- > 0) { q.crank = 1.9; g.snd.play('engine_crank'); g.later(.55, () => riding() === q && g.snd.play('engine_start', { rate: .96 })); if (R() < .6) g.hud.toast('Come on. Come on.'); } else { q.on = 1; if (r.ag > 11) for (let i = 0; i < 4; i++) { q.o.at(.4, .35, q.hl, P0); L.brk.fx.smoke(P0.x, P0.y, P0.z, .7, { t: 1.8 }); } } }
+    if (mine && !q.on && !(q.burn > 0) && r.fuel > 0 && r.hp > 0 && (q.crank -= dt) <= 0) { if (q.tries-- > 0) { q.crank = 1.9; g.snd.play('engine_crank'); g.later(.55, () => riding() === q && g.snd.play('engine_start', { rate: .96 })); if (R() < .6) g.hud.toast('Come on. Come on.'); } else { q.on = 1; if (r.ag > 11) for (let i = 0; i < 4; i++) { q.o.at(.4, .35, q.hl, P0); L.brk.fx.smoke(P0.x, P0.y, P0.z, .7, { t: 1.8 }); } } }
     // what is around, once per frame
     const sp0 = hyp(q.vx, q.vz), still = sp0 < .02 && abs(jy) < .06 && abs(q.w) < .01, rocks = [], others = [];
-    if (!still) { const rr = q.hl + 1 + sp0 * dt; for (const t of L.brk.treesNear(q.x, q.z, rr)) if (t.h >= 3 && t.k !== 6) rocks.push(t.x, t.z, t.r); for (const b of L.brk.near(q.x, q.z, rr)) if (POSTS[b.k]) rocks.push(b.x, b.z, POSTS[b.k]); for (const c of L.brk.carsNear(q.x, q.z, q.hl + 5.2 + sp0 * dt)) if (c !== q.o.rec) others.push(c); const t = G().truck; if (t && S.mode !== 'drive' && hyp(t.x - q.x, t.z - q.z) < 9) others.push({ x: t.x, z: t.z, a: t.a, hl: 2.6, hw: .95, y: q.y, fixed: 1, m: 3 }); const nc = G().vs && L.versus?.car; if (nc && hyp(nc.x - q.x, nc.z - q.z) < 12) others.push(nc); if (mine && sp0 > 1.6) bump(q, sp0); }
+    if (!still) { const rr = q.hl + 1 + sp0 * dt; for (const t of L.brk.treesNear(q.x, q.z, rr)) if (t.h >= 3 && t.k !== 6) rocks.push(t.x, t.z, t.r); for (const b of L.brk.near(q.x, q.z, rr)) if (POSTS[b.k]) rocks.push(b.x, b.z, POSTS[b.k]); for (const c of L.brk.carsNear(q.x, q.z, q.hl + 5.2 + sp0 * dt)) if (c !== q.o.rec) others.push(c); const nc = G().vs && L.versus?.car; if (nc && hyp(nc.x - q.x, nc.z - q.z) < 12) others.push(nc); if (mine && sp0 > 1.6) bump(q, sp0); }
     let hard = 0, hx = 0, hz = 0, thrE = 0; const n = clamp(Math.ceil((sp0 * dt + .02) / .4), 1, 14), e = dt / n;
     for (let i = 0; i < n; i++) {
       const s = sin(q.h), c = -cos(q.h); let vf = q.vx * s + q.vz * c, vl = q.vx * -c + q.vz * s; const av = abs(vf), air = q.air > .12;
@@ -153,7 +163,7 @@ export default function createDrive(L) {
     { const soft = C.g > 9 ? .65 : C.m > 3.5 ? 1.25 : 1, lat = clamp(q.w * q.v, -11, 11), sh = abs(q.v) * (offr ? .010 : .0016) + (nf ? .02 : 0), ph = q.dist = (q.dist || 0) + av * dt; const f = (x, v, to, k, c) => v + ((to - x) * k - v * c) * dt; const d2 = min(dt, .034); void d2; q.bpv = f(q.bp, q.bpv, clamp(q.ax, -12, 9) * .0052 * soft, 90, 9); q.bp = clamp(q.bp + q.bpv * dt, -.1, .1); q.brv = f(q.br, q.brv, -lat * .0068 * soft, 80, 8); q.br = clamp(q.br + q.brv * dt, -.12, .12); q.byv = f(q.by, q.byv, (sin(ph * 2.3) + sin(ph * 5.1 + 1)) * min(.018, sh * .12), 120, 10); q.by = clamp(q.by + q.byv * dt, -.14, .08); if (q.on && av < 1) q.br += sin(clock * 61) * .0006; }
     // damage from whatever it was
     q.scr -= dt; if (hard > 2.6) { const f = min(hard, 34); hurt(q, (f - 2.4) ** 1.24 * 1.75 / (C.m > 5 ? 2.2 : C.m > 2.9 ? 1.35 : 1), hx, hz, mine, f); } else if (hard > .7 && !(q.scr > 0)) { q.scr = .3; g.snd.play('hit_metal', { vol: .3, rate: .8, dist: mine ? 0 : hyp(q.x - S.x, q.z - S.z) }); L.brk.fx.sparks(hx, q.y + .5, hz, 3, L.brk.fx.colors.EMBER, 2.4); }
-    people(q, dt, mine); sweep(q, dt); r.fuel = max(0, r.fuel - (av / (C.m > 3 ? 190 : 300) + (q.on ? .004 : 0)) * dt); if (!r.fuel && !q.dry) { q.dry = 1; q.on = 0; if (mine) g.hud.toast('Out of gas.'); } if (r.hp <= 0 && !(q.burn > 0)) ignite(q, mine);
+    people(q, dt, mine); sweep(q, dt); r.fuel = max(0, r.fuel - (av / (C.m > 3 ? 190 : 300) + (q.on ? .004 : 0)) * dt); if (!r.fuel && !q.dry) { q.dry = 1; q.on = 0; if (mine) g.hud.toast('Out of gas.'); } if (r.hp <= 0 && !(q.burn > 0)) r.truck ? quit(q, mine) : ignite(q, mine);
     show(q, dt, mine, thrE, top, n); if (q.burn > 0) flames(q, dt, mine);
   }
   /** two boxes: my corners in the other car, and its corners in mine */
@@ -198,6 +208,9 @@ export default function createDrive(L) {
   function gap(x, z) { const q = riding(); if (!q) return 99; const s = sin(q.h), c = -cos(q.h), dx = x - q.x, dz = z - q.z; return hyp(max(0, abs(dx * s + dz * c) - q.hl), max(0, abs(dx * -c + dz * s) - q.hw)); }
 
   // ------------------------------------------------------------------ smoke, fire and the end of it
+  const DEAD = 'The engine is dead. Repair it with 3 machine parts.';
+  /** your own pickup does not burn: the engine quits, and it rolls to a stop */
+  function quit(q, mine) { if (q.quit) return; q.quit = 1; q.on = 0; q.o.at(0, q.D[3], -q.hl * .6, P0); for (let i = 0; i < 7; i++) L.brk.fx.smoke(P0.x, P0.y + i * .1, P0.z, 1.3, { t: 3 }); if (mine) { g.snd.loop('car', false); g.snd.play('hit_metal', { rate: .5 }); g.hud.toast(DEAD); g.hud.refresh(); } }
   function ignite(q, mine) { q.on = 0; q.burn = 5.2; q.r.hp = 0; if (mine) { g.hud.toast('The engine is on fire. Get out!'); g.snd.loop('car', false); } g.snd.loop('fire', true, .6); snd('whoosh', q.x, q.z); }
   function flames(q, dt, mine) { q.burn -= dt; q.o.at(0, q.D[3] * .92, -q.hl * .62, P0); if ((q.ft = (q.ft || 0) - dt) <= 0) { q.ft = .06; const k = 1.35 - q.burn / 6; L.brk.fx.flame(P0.x, P0.y - .1, P0.z, .5 + k * .5, .8 + k * .5); if (R() < .4) L.brk.fx.smoke(P0.x, P0.y + .7, P0.z, .9 + k); } if (q.burn > 0) return; q.burn = 0; q.done = 1; const { r, o } = q; if (mine && L.riding() === q) { q.vx *= .3; q.vz *= .3; L.dismount(); g.hurt(26); } const i = loose.indexOf(q); if (i >= 0) { loose.splice(i, 1); r.x = r2(q.x); r.z = r2(q.z); r.a = r3(q.h); } tellAt(r); burnt(r, o); }
   /** it goes up, and only the shell is left */
@@ -245,7 +258,7 @@ export default function createDrive(L) {
   // ------------------------------------------------------------------ who comes along
   const SA = { seat: V(), gripL: V(), gripR: V(), pegL: V(), pegR: V(), rc: 0 };
   function spots(q) {
-    if (q.beds) return q.beds; const n = q.o.inner, k = q.car, O = [], low = q.D[2] < 1.62; if (BEDS[k]) { const [a, b, y] = BEDS[k]; O.push([-.38, y, a, 0], [.38, y, a, 0], [-.34, y, b, .25], [.34, y, b, -.25]); } else if (BACK.test(k)) O.push([-.4, .62, .5, 0], [.4, .62, .5, 0], [-.4, .62, 1.4, 0], [.4, .62, 1.4, 0]); else { for (const [z, y, X] of n.seats.slice(1)) for (const x of X.length > 1 ? X : [-.42, .42]) O.push([x, y + .15, z - .06, x * -.3, low]); const a = n.seats[1]; if (a && O.length < 4) O.push([0, a[1] + .15, a[0] - .1, 0, low]); if (a && O.length < 4 && /suv|wagon|cross|van7|fire/.test(k)) O.push([0, a[1] + .18, a[0] + .75, .5, 1]); if (O.length < 4) { const [z, y] = n.seats[0]; O.push([.02, y + .16, z + .16, .1, low]); } }
+    if (q.beds) return q.beds; const n = q.o.inner, k = q.car, O = [], low = q.D[2] < 1.62; if (BEDS[k]) { const [a, b, y, x = .38, e = .34] = BEDS[k]; O.push([-x, y, a, 0], [x, y, a, 0], [-e, y, b, .25], [e, y, b, -.25]); } else if (BACK.test(k)) O.push([-.4, .62, .5, 0], [.4, .62, .5, 0], [-.4, .62, 1.4, 0], [.4, .62, 1.4, 0]); else { for (const [z, y, X] of n.seats.slice(1)) for (const x of X.length > 1 ? X : [-.42, .42]) O.push([x, y + .15, z - .06, x * -.3, low]); const a = n.seats[1]; if (a && O.length < 4) O.push([0, a[1] + .15, a[0] - .1, 0, low]); if (a && O.length < 4 && /suv|wagon|cross|van7|fire/.test(k)) O.push([0, a[1] + .18, a[0] + .75, .5, 1]); if (O.length < 4) { const [z, y] = n.seats[0]; O.push([.02, y + .16, z + .16, .1, low]); } }
     return q.beds = O;
   }
   /** a dog in the car. false = it has to run */
@@ -275,5 +288,5 @@ export default function createDrive(L) {
   const tellAt = r => { if (G().vs && r.vid != null) L.versus.broke(['P', r.vid, r.x, r.z, r.a, r.fl, r.ng, r.ft]); };
   function place([, id, x, z, a, fl, ng, ft], now) { const r = G().rides.find(r => r.vid === id); if (!r || r === L.riding()?.r) return; Object.assign(r, { x, z, a, fl, ng, ft, set: now === id ? 1 : 0 }); const o = L.parked.get(r); if (o) { if (ng || fl & 2) o.look(ng, fl & 2); park(r, o); } }
   const D2 = r => KIND[r.c] || KIND.sedan;
-  return { CARS, make, spawn, park, near, offers, enter, adopt, settle, board, leave, exits, move, eye, late, grips, mate, dog, shield, solid, gap, horn, step, clear, hurt, fired, burning, burnt, blast, pack, unpack, theirs, place, tellAt, off, on, name: carName, size: D2, get cab() { return cab; }, get loose() { return loose; }, lamp() { const q = riding(); if (!q) return null; q.o.at(0, .68, -q.hl - .12, P0); return { x: P0.x, y: P0.y, z: P0.z, h: q.h + q.st * .35, p: q.pit + q.bp - .05, wide: 1 }; }, /** camera from behind: how far, how high */ chase: () => { const q = riding(); return [q.hl + 4 + abs(q.v) * .06, q.D[2] * .75 - .95]; }, marks: q => (q.rides || []).filter(r => r.k === 'car' && r.own && !(r.fl & 1)).slice(-4) };
+  return { CARS, make, spawn, park, near, offers, enter, adopt, settle, board, leave, exits, move, eye, late, grips, mate, dog, shield, solid, gap, horn, step, clear, hurt, fired, burning, burnt, blast, pack, unpack, theirs, place, tellAt, off, on, name: carName, size: D2, get cab() { return cab; }, get loose() { return loose; }, lamp() { const q = riding(); if (!q) return null; q.o.at(0, .68, -q.hl - .12, P0); return { x: P0.x, y: P0.y, z: P0.z, h: q.h + q.st * .35, p: q.pit + q.bp - .05, wide: 1 }; }, /** camera from behind: how far, how high */ chase: () => { const q = riding(); return [q.hl + 4 + abs(q.v) * .06, q.D[2] * .75 - .95]; }, marks: q => { const A = (q.rides || []).filter(r => r.k === 'car' && r.own && !(r.fl & 1)); return [...A.filter(r => r.truck), ...A.filter(r => !r.truck).slice(-4)]; }, /** is there a car of yours within m that runs */ mine: m => (G().rides || []).some(r => r.k === 'car' && r.own && r.hp > 0 && r.fuel > 4 && !(r.fl & 1) && hyp(r.x - S.x, r.z - S.z) < m), fill, bring };
 }

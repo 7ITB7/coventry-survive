@@ -94,7 +94,7 @@ async function main(){
   const index=await pIndex; app.world.index=index; say(.22,'Loading the ground'); const tx=await pTex; const mean=await pMean;
   const arr=(d,ch,srgb)=>{const t=new THREE.DataArrayTexture(d,512,512,LAYERS.length);t.format=ch===4?THREE.RGBAFormat:THREE.RGFormat;t.type=THREE.UnsignedByteType;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;t.anisotropy=Math.min(aMax,ctx.quality>1?8:4);t.needsUpdate=true;return t;};
   terrain=createTerrain(ctx,env,{alb:arr(tx.alb,4,true),nrm:arr(tx.nrm,2,false),noise,mean}); ctx.ground=terrain;
-  /** the overgrown ground of the new look for a tile that was loaded without it */
+  /** the ground of the new look for a tile that was loaded without it */
   ctx.grow=async t=>{ const s=t.sec&&t.sec.SPL; if(t.nc||t.growing||!s||s.len<262144)return; t.growing=1; try{const r=await decoder.grow(new Uint8Array(s.buf,s.off,262144).slice(),t.cx,t.cz); if(t.gone)return; t.nc=r.nc; if(LK.x){terrain.grown(t);app.layers.grass?.retile?.(t);} }catch(e){console.warn('grow',e);} t.growing=0; };
   say(.3,'Loading streets'); [app.roads]=await Promise.all([pRoads,pWorld]); ctx.roads=app.roads; ctx.world=app.world; ctx.landmarks=app.world.landmarks||undefined;
   if(want('water')){try{water=createWater(ctx,env,far,noise);water.setStreams(app.world.water?.streams);}catch(e){console.error('water',e);}} if(water)env.dirty=true;

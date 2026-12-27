@@ -19,7 +19,7 @@ vec3 leafSummer(int k, float a){
            k==4?vec3(.036,.060,.027): k==5?vec3(.052,.074,.034): k==6?vec3(.066,.104,.032): vec3(.070,.108,.036);
   float b=h11(a*91.7+3.1), g=h11(a*37.3+7.7);
   c *= .80+.42*b; c*=mix(vec3(.90,1.0,1.06), vec3(1.16,1.02,.82), g);
-  if(covLook.x>.5){ float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.74)*vec3(1.34,1.04,.74); float dr=h11(a*63.1+2.9); if(k<3||k>5) c=mix(c,l*vec3(2.5,1.42,.42),smoothstep(.70,.98,dr)*.72); }
+  if(covLook.x>.5){ float l=dot(c,vec3(.3,.6,.1)); c=mix(vec3(l),c,.90)*vec3(.88,1.0,1.22); } // full summer green
   return c;
 }
 // two colours per tree: most leaves / the leaves that turn differently
@@ -196,7 +196,7 @@ export default async function create(ctx) {
     float d=t.r*t.r*4.; gLeaf=1.-t.b; gVar=t.g;
     vec3 lf=mix(vL1,vL2,smoothstep(.45,.95,t.g))*mix(vec3(.90,.97,1.05),vec3(1.12,1.04,.86),t.g);
     d=mix(d,.34+.34*smoothstep(.20,.34,d)+.42*smoothstep(.52,.70,d),.72*(1.-covLook.x));
-    col=mix(lf*mix(vec3(1.16,1.26,.98),vec3(1.18,1.10,.86),covLook.x)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
+    col=mix(lf*mix(vec3(1.16,1.26,.98),vec3(1.10,1.16,1.0),covLook.x)*(.20+1.06*d), vec3(.115,.098,.082)*(.4+.75*d), t.b);
     if(twig) col=vWd*.72*(.45+.7*d);
     col=twig?mix(col,vec3(.74,.77,.82),uSnowT*.16*smoothstep(.2,.8,nwP.y)):snowMix(col,nwP,1.,fract(t.g*3.+d));
   }
@@ -335,7 +335,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
       for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
         const ci = ((q >> 1) * 4 + r) * 8 + (q & 1) * 4 + c; cs[ci] = w; let lo = 1e9, hi = -1e9;
         for (let i = cell[ci]; i < cell[ci + 1]; i++) {
-          const h = Math.max(HMIN, Hh[i] * .2); let rr = Math.max(.3, Rr[i] * .1), bb = Bc[i] / 255, bx = 0; let k = K[i] > 8 ? 0 : K[i];
+          const h = Hh[i] ? Math.max(HMIN, Hh[i] * .2) : .01; let rr = Math.max(.3, Rr[i] * .1), bb = Bc[i] / 255, bx = 0; let k = K[i] > 8 ? 0 : K[i];
           const lx = X[i] / 65535 * 512 - 256, lz = Z[i] / 65535 * 512 - 256; let y = ctx.height ? ctx.height(tile.cx + lx, tile.cz + lz) : 0; if (y == null || y !== y) { y = 0; T.needY = true; }
           const gi = ((Z[i] >> 10) + 1) * G + (X[i] >> 10) + 1; let sa = 0, sh = 0, se = 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const j = gi + a * G + b; sa += ca[j]; sh += ch[j]; se += ce[j]; }
           const rd = roadDist(lx + 256, lz + 256, rr); if (rd < 90) { if (h > 7.2) { bb = Math.max(bb, (4.9 + (rd < 1 ? .6 : 0)) / h); bx = .72; } else rr = Math.max(.4, Math.min(rr, rd * .85)); }

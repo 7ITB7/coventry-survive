@@ -23,4 +23,4 @@ export const CLS=[
 export const srgb=h=>[1,3,5].map(i=>{const c=parseInt(h.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4});
 export const SEASONS=['summer','fall','winter'];
 /** canopy colours seen from afar (linear rgb): deciduous a/b, conifer */
-export const CANOPY={summer:{d:['#46512d','#525c36'],c:'#2f3a27'},fall:{d:['#77622f','#7d5a2f'],c:'#313c28'},winter:{d:['#6b5f56','#776b61'],c:'#323b2b'}};
+export const CANOPY={summer:{d:['#46512d','#525c36'],c:'#2f3a27'},fall:{d:['#77622f','#7d5a2f'],c:'#313c28'},winter:{d:['#6b5f56','#776b61'],c:'#323b2b'},green:{d:['#3b4e32','#46583a'],c:'#2a3728'}}; // green: summer in the new look

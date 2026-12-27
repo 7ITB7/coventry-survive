@@ -17,8 +17,8 @@ vec2 domUv(vec3 d){ float e=asin(clamp(d.y,0.,1.))/1.5707963,r=(1.55-sqrt(.2025+
 vec4 domLit(vec4 q,vec3 d,vec3 S,vec3 E,vec3 A,vec3 hz){ q.rgb*=q.rgb; vec2 v=normalize(d.xz+1e-5),s=normalize(S.xz+1e-5); float sn=dot(vec2(-v.y,v.x),s),cs=dot(v,s),fr=.5*(q.r+q.g),wv=clamp(S.y,0.,1.),wh=sqrt(1.-wv*wv);
  float lit=q.b*wv*.9+wh*(abs(sn)*(sn>0.?q.g:q.r)+(cs<0.?-cs*fr*1.25:cs*(fr*.45+(1.-q.a)*.7))); vec3 c=(E*vec3(.80,.96,1.20)*1.42*lit+A*vec3(.70,1.03,1.22)*(.30+.70*q.b))*.31831;
  float k=smoothstep(0.,.22,d.y); return vec4(mix(hz,c,k*.93+.05),q.a*smoothstep(.004,.05,d.y)); }
-// teal air overhead, pale at the horizon
-vec3 skyNew(vec3 col,vec3 d,float nt){ float L=max(dot(col,vec3(.2126,.7152,.0722)),0.),e=smoothstep(.0,.42,d.y); return mix(col,L*mix(vec3(1.0,1.10,1.02),vec3(.36,1.20,1.32),e)*mix(1.,1.16,e),.86*(1.-nt)); }`;
+// deep blue air overhead, pale at the horizon
+vec3 skyNew(vec3 col,vec3 d,float nt){ float L=max(dot(col,vec3(.2126,.7152,.0722)),0.),e=smoothstep(.0,.42,d.y); return mix(col,L*mix(vec3(1.0,1.06,1.06),vec3(.52,1.0,1.84),e)*mix(1.,1.16,e),.86*(1.-nt)); }`;
 const FS=`precision highp float; varying vec3 vD; ${SKYFN}
 ${DOMFN}
 uniform sampler2D uNoise,uCloud;
