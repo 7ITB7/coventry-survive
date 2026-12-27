@@ -2,7 +2,7 @@
 // Meshes and textures are our own, baked by gw/bake (see out/game/NOTES_gear.md). Everything shares one patched MeshStandardMaterial.
 import * as THREE from '../../lib/three.module.js';
 import {haze} from '../env.js';
-import {LK} from '../look.js';
+import {LK,GLK,lookU} from '../look.js';
 import {detail,flannel} from './rifle_gfx.js';
 const HERE=new URL('../../tex/game/',import.meta.url).href;
 // ---------- shared assets
@@ -30,7 +30,7 @@ const GL_COMMON=`uniform sampler2DArray uAlb,uNrm; varying vec4 vC; varying vec3
 const vec4 WC[16]=vec4[16](${WC.map(w=>`vec4(${w.slice(0,4).map(v=>v.toFixed(3))})`).join()}); const float WR[16]=float[16](${WC.map(w=>w[4].toFixed(2)).join()});\n`;
 export function gearMaterial(ctx,{view=false,U={},transparent=false}={}){ const A=assets(ctx); const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:1}); m.defines={...m.defines,COV_CEL:'1.15',COV_CELK:'.85',COV_INK:'.30'}; if(transparent){m.transparent=true;}
   const un=Object.assign({uAlb:A.alb,uNrm:A.nrm,uTint:{value:new THREE.Vector4(1,1,1,0)},uAdd:{value:new THREE.Vector3()},uSnowA:ctx.u?.uSnow||{value:0}},U); m.userData.un=un;
-  m.onBeforeCompile=s=>{ Object.assign(s.uniforms,un);
+  m.onBeforeCompile=s=>{ Object.assign(s.uniforms,un,lookU);
     s.vertexShader=s.vertexShader.replace('#include <common>',`#include <common>
 attribute vec4 aC,aM,aB; varying vec4 vC; varying vec3 vM; varying float vWr,vL; varying vec2 vU; varying vec3 vTP,vTN; varying mat3 vO;
 ${view?'uniform mat4 uB[14]; uniform mat4 uVP; mat4 gB;':''}`)
@@ -39,11 +39,15 @@ ${view?'gB=uB[int(aB.x+.5)]; if(aB.z>.5){float w=aB.z/255.; gB=gB*(1.-w)+uB[int(
     .replace('#include <begin_vertex>',view?'vec3 transformed=(gB*vec4(position,1.)).xyz;':'#include <begin_vertex>');
     if(view)s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
 gl_Position=uVP*mvPosition; gl_Position.z=gl_Position.z*.02-gl_Position.w*.98;`); // own field of view and a thin slice of depth right at the camera: never cuts into walls
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+GL_COMMON+`uniform vec4 uTint; uniform vec3 uAdd; uniform float uSnowA;${view?'uniform vec4 uFP; uniform vec3 uFC,uVF;':''}\n#define G_LAYER float(int(vL+.5)&15)`)
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+GL_COMMON+`uniform vec4 uTint; uniform vec3 uAdd; uniform float uSnowA;${view?'uniform vec4 uFP; uniform vec3 uFC,uVF;':''}\n#define G_LAYER float(int(vL+.5)&15)${view?`
+${GLK}
+// wool: dark and light bands both ways. Where they cross you see either the warp or the weft thread, in a twill
+vec3 plaid(vec2 uv,vec3 base,vec4 t){ vec2 q=uv*2.,w=fwidth(q)+1e-4,g=abs(fract(q+.25)-.5),b=clamp((.25-g)/w+.5,0.,1.); float d=(q.x+q.y)*42.,tw=clamp((.25-abs(fract(d)-.5))/(fwidth(d)+1e-4)+.5,0.,1.); vec3 bk=base*.050+.004; vec3 c=mix(base,bk,mix(b.x,b.y,tw)); return c*(.72+.56*t.a); }`:''}`)
     .replace('#include <map_fragment>',`gTri=vL>15.5; int li=int(vL+.5)&15; vec4 tA,tN; float ly=float(li); vec3 tw=vec3(0.);
 if(gTri){ tw=abs(normalize(vTN)); tw=pow(tw,vec3(4.)); tw/=tw.x+tw.y+tw.z; vec3 q=vTP/(li==0?.05:.09); vec4 a=texture(uAlb,vec3(q.zy,ly)),b=texture(uAlb,vec3(q.xz,ly)),c=texture(uAlb,vec3(q.xy,ly)); tA=a*tw.x+b*tw.y+c*tw.z; vec4 na=texture(uNrm,vec3(q.zy,ly)),nb=texture(uNrm,vec3(q.xz,ly)),nc=texture(uNrm,vec3(q.xy,ly)); tN=na*tw.x+nb*tw.y+nc*tw.z; na=na*2.-1.;nb=nb*2.-1.;nc=nc*2.-1.; gN=vO*(vec3(0.,na.y,na.x)*tw.x+vec3(nb.x,0.,nb.y)*tw.y+vec3(nc.xy,0.)*tw.z); }
 else { tA=texture(uAlb,vec3(vU,ly)); tN=texture(uNrm,vec3(vU,ly)); gN=vec3(tN.xy*2.-1.,0.); }
-gW=smoothstep(.60,.80,vWr*.72+tA.a*.45); vec4 wc=WC[li]; vec3 bc=vC.rgb*tA.rgb*2.; if(li==13||li==3||li==4||li==7)wc.rgb*=.5+tA.a*.9; gW*=step(.004,vWr); diffuseColor.rgb=mix(bc,wc.rgb,gW); gR=mix(clamp(tN.z*vM.x,.05,1.),WR[li]+(tA.a-.5)*.14,gW); gMt=mix(vM.y,wc.w,gW); diffuseColor.rgb*=uTint.rgb;
+gW=smoothstep(.60,.80,vWr*.72+tA.a*.45); vec4 wc=WC[li]; vec3 bc=vC.rgb*tA.rgb*2.;${view?`
+if(covLook.x>.5){ if(li==2) bc=plaid(vU,vC.rgb,tA); else if(li==5||li==6||li==14||li==7){ gW=smoothstep(.76,1.02,vWr*.72+tA.a*.45)*.62; wc.rgb*=.46; bc*=.62; } else if(li==3||li==4||li==13){ float gr=dot(tA.rgb,vec3(.33)); bc=vC.rgb*mix(vec3(1.),tA.rgb/max(gr,.05),.7)*clamp((gr-.46)*2.4+.86,.24,1.15); gW*=.45; wc.rgb*=.55; } else if(li==0) bc=mix(vec3(dot(bc,vec3(.3,.59,.11))),bc,1.15)*vec3(.68,.585,.525); }`:''} if(li==13||li==3||li==4||li==7)wc.rgb*=.5+tA.a*.9; gW*=step(.004,vWr); diffuseColor.rgb=mix(bc,wc.rgb,gW); gR=mix(clamp(tN.z*vM.x,.05,1.),WR[li]+(tA.a-.5)*.14,gW); gMt=mix(vM.y,wc.w,gW); diffuseColor.rgb*=uTint.rgb;
 ${view?'':'if(uSnowA>.01){float up=normalize(transpose(mat3(viewMatrix))*normalize(vNormal)).y; float sn=uSnowA*smoothstep(.55,.85,up+tA.a*.25-.12)*smoothstep(.25,.6,vC.a); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.85,.9),sn); gR=mix(gR,.9,sn);gMt*=1.-sn;}'}`)
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=gR;').replace('#include <metalnessmap_fragment>','float metalnessFactor=gMt;')
     .replace('#include <normal_fragment_maps>',`{ vec3 N0=normal; if(gTri) normal=normalize(N0+gN*.9); else { vec3 p=-vViewPosition,q0=dFdx(p),q1=dFdy(p); vec2 s0=dFdx(vU),s1=dFdy(vU); vec3 a=cross(q1,N0),b=cross(N0,q0); vec3 T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float dt=max(dot(T,T),dot(B,B)); float sc=dt==0.?0.:inversesqrt(dt); normal=normalize(T*(gN.x*sc)+B*(gN.y*sc)+N0*sqrt(max(.05,1.-dot(gN.xy,gN.xy)))); } }`)
@@ -186,7 +190,7 @@ void main(){ if(vA<=.001)discard; vec4 o; if(vI<.5){ float r=length(v),a=atan(v.
   // the new look brings its own rifle and sleeves; the old set stays untouched beside it
   let look=-1; function wear(){ if(!A.view)return; const n=LK.x?1:0; if(n===look)return; look=n; A.view0||=A.view; if(n&&!A.view1){try{A.view1={...A.view0,sleeve:flannel(THREE,A.view0.sleeve),w_scoped:detail(THREE,A.view0.w_scoped)};}catch(e){console.error('rifle',e);A.view1=A.view0;}} A.view=n?A.view1:A.view0; if(shirt)A.view={...A.view,sleeve:sewn(A.view.sleeve,shirt,n)}; cache.clear(); if(id)apply(id); }
   // your own shirt on your own arms
-  let shirt=null,shirtK=''; function sewn(s,c,n){ const g=s.g.clone(),C=g.attributes.aC.array,M=g.attributes.aM.array,T=c.map(v=>255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)); for(let i=0;i<C.length/4;i++){ if(n&&!(M[i*4]===2&&M[i*4+1]===160))continue; const v=n?C[i*4]/83.6*.62:C[i*4]/150; for(let k=0;k<3;k++)C[i*4+k]=Math.min(255,T[k]*v); } return {...s,g}; }
+  let shirt=null,shirtK=''; function sewn(s,c,n){ const g=s.g.clone(),C=g.attributes.aC.array,M=g.attributes.aM.array,T=c.map(v=>255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)); for(let i=0;i<C.length/4;i++){ if(n&&!(M[i*4]===2&&M[i*4+1]===160))continue; const v=n?C[i*4]/102*.84:C[i*4]/150; for(let k=0;k<3;k++)C[i*4+k]=Math.min(255,T[k]*v); } return {...s,g}; }
   const api={ group,bars(o){ bars=o; if(!o&&id==='_bars'){apply(want);raise=0;swapT=2;} },setLook:wear,tint(c){ const k=c?c.map(v=>v.toFixed(3)).join():''; if(k===shirtK||!A.view)return; shirtK=k; shirt=c; look=-1; wear(); },ready:Promise.all([A.pt,A.pv]).then(()=>{wear();return true;},()=>false),get id(){return want;},get visible(){return group.visible;},set visible(v){group.visible=v;},ids:Object.keys(D),timings:D,
     /** weapon id or null; lowers the old one, raises the new one (about 0.4 s); {instant:true} skips that */
     set(n,o={}){ if(n in ALIAS)n=ALIAS[n]; if(n&&!D[n]){console.warn('unknown gear',n);n='fists';} if(n===want&&!o.instant)return .0; want=n; if(o.instant){swapT=0;raise=1;apply(n);pend=!A.view;return 0;} swapT=.001;pend=false; return .42; },

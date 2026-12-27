@@ -1,17 +1,17 @@
 // Painted cel light for figures: a lit side and a shaded side with a soft turn between them, gentle gradients inside each, a warm edge towards the sun
 // and a cool one away from it, skin that glows a little at the turn, hair bands and a sheen on cloth. Used by people, the dead and the animals.
 // The host shader supplies: bool zSkin; uniform vec3 uSunW,uSunC; uniform float zDim; and, when asked for, zGun, zHair, zTint, zFace, uLea, zUv, zRest.
-export function cel(THREE,{gun=0,hair=0,lea=0,soft=0,dim=1,glo=0}={}){
+export function cel(THREE,{gun=0,hair=0,lea=0,soft=0,dim=1,glo=0,wet=0}={}){
   const LB=THREE.ShaderChunk.lights_fragment_begin.replaceAll('getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal )','getHemisphereLightIrradiance( hemisphereLights[ i ], celA )*celH');
-  const CELB='vec3 celU=(viewMatrix*vec4(0.,1.,0.,0.)).xyz,celA=covLook.x>.5?normal:normalize(normal*.75+celU*.55); float celH=covLook.x>.5?mix(.42,1.02,smoothstep(-.80,.85,dot(normal,celU))):1.;\n'+LB;
+  const CELB='vec3 celU=(viewMatrix*vec4(0.,1.,0.,0.)).xyz,celA=covLook.x>.5?normal:normalize(normal*.75+celU*.55); vec3 celS=(viewMatrix*vec4(normalize(vec3(uSunW.x,.001,uSunW.z)),0.)).xyz; float celH=covLook.x>.5?mix(.36,1.02,smoothstep(-.80,.85,dot(normal,celU)))*(.80+.42*smoothstep(-.9,1.,dot(normal,celS))):1.;\n'+LB;
   const CELP=THREE.ShaderChunk.lights_physical_pars_fragment+`
 float zh1(float n){ return fract(sin(n*127.1)*43758.5453); } float zvn(float x){ float i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(zh1(i),zh1(i+1.),f); }
 void RE_Direct_Cel(const in IncidentLight dl,const in vec3 gp,const in vec3 gn,const in vec3 gv,const in vec3 gc,const in PhysicalMaterial material,inout ReflectedLight rl){
   ${gun?'if(zTint.a>8.5){ RE_Direct_Physical(dl,gp,gn,gv,gc,material,rl); return; }':''}
   if(covLook.x>.5){ // the new look: light sinks a little into skin and comes out red at the turn, cloth is plain and matt
     float nlr=dot(gn,dl.direction); vec3 H=normalize(dl.direction+gv); float nh=saturate(dot(gn,H)),fr=pow(1.-saturate(dot(gv,H)),5.);
-    if(zSkin){ vec3 w=smoothstep(vec3(-.30,-.13,-.09),vec3(1.02,1.0,1.0),vec3(nlr)); rl.directDiffuse+=w*.80*dl.color*BRDF_Lambert(material.diffuseContribution); rl.directSpecular+=dl.color*saturate(nlr*1.5)*(.030+.97*fr)*(pow(nh,22.)*.40+pow(nh,95.)*.75)*.5${glo?'*(zGl*zGl*4.)':''}; ${glo?'if(zGl>.93) rl.directSpecular+=dl.color*saturate(nlr*2.)*pow(nh,420.)*.9;':''} return; }
-    float w=saturate((nlr+.08)/1.08); rl.directDiffuse+=w*dl.color*BRDF_Lambert(material.diffuseContribution); rl.directSpecular+=dl.color*w*(.020+.4*fr)*pow(nh,9.)*.22; ${glo?'if(zFace.w>ZM2){ if(zGl>.86){ rl.directSpecular+=material.diffuseContribution*dl.color*w*(pow(nh,26.)*1.3+pow(nh,140.)*2.6); } else rl.directSpecular+=dl.color*w*(.032+.5*fr)*pow(nh,mix(6.,70.,smoothstep(.35,.8,zGl)))*smoothstep(.30,.72,zGl)*.85; }':''} return; }
+    if(zSkin){ vec3 w=smoothstep(vec3(-.30,-.13,-.09),vec3(1.02,1.0,1.0),vec3(nlr)); rl.directDiffuse+=w*.80*dl.color*BRDF_Lambert(material.diffuseContribution); ${wet?'rl.directSpecular+=dl.color*saturate(nlr*1.5)*zWet*(.05+.8*fr)*pow(nh,60.)*1.8;':''} rl.directSpecular+=dl.color*saturate(nlr*1.5)*(.030+.97*fr)*(pow(nh,22.)*.40+pow(nh,95.)*.75)*.5${glo?'*(zGl*zGl*4.)':''}; ${glo?'if(zGl>.93) rl.directSpecular+=dl.color*saturate(nlr*2.)*pow(nh,420.)*.9;':''} return; }
+    float w=saturate((nlr+.08)/1.08); rl.directDiffuse+=w*dl.color*BRDF_Lambert(material.diffuseContribution); rl.directSpecular+=dl.color*w*(.020+.4*fr)*pow(nh,9.)*.22; ${wet?'rl.directSpecular+=dl.color*w*zWet*(.05+.8*fr)*pow(nh,48.)*1.6;':''} ${glo?'if(zFace.w>ZM2){ if(zGl>.86){ rl.directSpecular+=material.diffuseContribution*dl.color*w*(pow(nh,26.)*1.3+pow(nh,140.)*2.6); } else rl.directSpecular+=dl.color*w*(.032+.5*fr)*pow(nh,mix(6.,70.,smoothstep(.35,.8,zGl)))*smoothstep(.30,.72,zGl)*.85; }':''} return; }
   float nl=dot(gn,dl.direction)-(zSkin?.0:.05),k=smoothstep(${soft?'-.10,.18':'-.03,.13'},nl); k*=.74+.26*smoothstep(.05,.95,nl);
   vec3 w=zSkin?mix(vec3(1.13,.85,.75),vec3(1.),smoothstep(.02,.34,nl)):mix(vec3(1.06,.95,.90),vec3(1.),smoothstep(.05,.30,nl)); rl.directDiffuse+=(k*.86)*w*dl.color*BRDF_Lambert(material.diffuseContribution); }
 #undef RE_Direct
