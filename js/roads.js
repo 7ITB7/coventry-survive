@@ -1,4 +1,4 @@
-import { GLK } from './look.js'
+import { GLK, LK } from './look.js'
 import { SKYFN, DOMFN, clouds, skyU } from './sky.js'
 // Road, driveway and path surfaces: one blended ribbon mesh per tile + one opaque "structure" mesh (bridges, curbs).
 // All pavement detail (wheel paths, cracks, sealing, patches, paint, sand, leaves, ploughed snow) is computed in the fragment
@@ -427,8 +427,8 @@ function roadMaterial(ctx) {
   const { THREE, u: U } = ctx, m = new THREE.MeshStandardMaterial({ roughness: .9, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
   m.defines = { ...m.defines, RQ: 2 }
   const zero = { value: 0 }, T = {
-    tA: { value: ctx.tex('tex/road_asph.jpg', { repeat: true, aniso: 8 }) }, tG: { value: ctx.tex('tex/road_grav.jpg', { repeat: true, aniso: 4 }) },
-    tM: { value: ctx.tex('tex/road_macro.jpg', { repeat: true, aniso: 8 }) }, tL: { value: ctx.tex('tex/road_leaf.webp', { repeat: true, aniso: 4, srgb: true }) } }
+    tA: { value: ctx.tex('tex/road_asph.jpg', { repeat: true, aniso: 8 }) }, tG: { get value() { return ctx.tex(LK.x ? 'tex/road_grav_n.webp' : 'tex/road_grav.jpg', { repeat: true, aniso: 4 }) } },
+    tM: { value: ctx.tex('tex/road_macro.jpg', { repeat: true, aniso: 8 }) }, tL: { get value() { return ctx.tex(LK.x ? 'tex/road_leaf_n.webp' : 'tex/road_leaf.webp', { repeat: true, aniso: 4, srgb: true }) } } }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, T, {
       uEnv: { get value() { return ctx.scene?.environment ? 0 : .32 } }, uSnow: U.uSnow || zero, uFall: U.uFall || zero, uWet: U.uWet || zero, uSkyC: U.uSkyCol || { value: new THREE.Color(.5, .6, .7) }, uNt: U.uNight || zero, ...clouds, ...skyU
@@ -547,9 +547,9 @@ const FRAG_MAIN = `
     if(covLook.x>.5&&uSnow<.002){ col*=vec3(.96,1.0,1.05);
       if(asph){ float gg=texture2D(tM,p*(19./512.)+.17).b, tr=exp(-sq((abs(abs(u)-hw*.5)-.35)/.55)); float wd=smoothstep(3.3,4.4,hw)*(1.-smoothstep(.15,.7,vLot*2.)); float du=-.30*wd-.10+.60*(gg-.5)*2.+.40*n1+.35*n2-.30*tr+(.85+.30*wd)*smoothstep(1.0,-.1,e+.4*n1); du=smoothstep(.12,1.05,du)*.80;
         vec3 dc=mix(vec3(.272,.212,.146),vec3(.205,.157,.106),mid)*mix(1.,lg,.62)*(1.+.12*n1); col=mix(col,dc,du*.93); nn=mix(nn,(tg.gb-.5)*2.6,du); rRough=mix(rRough,.97,du);
-        if(covLook.y>.5&&dist<70.&&uSnow<.002){ float pw=textureLod(tM,p*(13./512.)+.61,3.).b*.62+textureLod(tM,p*(7./512.)+.31,3.).b*.38, pd=smoothstep(.664,.682,pw+.005*(ta.r-.5))*smoothstep(-.05,.35,e)*(1.-du*.85)*smoothstep(70.,45.,dist); float rim=smoothstep(.612,.672,pw)*smoothstep(-.05,.35,e); col*=1.-.38*rim*(1.-du*.6); rPud=pd; nn*=1.-pd; rRough=mix(rRough,.12,pd); } } }
+        float wq=max(uWet,covLook.w*.80); if(covLook.y>.5&&wq>.05&&dist<70.&&uSnow<.002){ float pw=textureLod(tM,p*(13./512.)+.61,3.).b*.62+textureLod(tM,p*(7./512.)+.31,3.).b*.38, pd=smoothstep(.664,.682,pw+.018*(wq-.80)+.005*(ta.r-.5))*smoothstep(-.05,.35,e)*(1.-du*.85)*smoothstep(70.,45.,dist); float rim=smoothstep(.612,.672,pw)*smoothstep(-.05,.35,e); col*=1.-mix(.13,.38,min(wq*1.25,1.))*rim*(1.-du*.6); rPud=pd; nn*=1.-pd; rRough=mix(rRough,.12,pd); } } }
     // ---------------- leaf litter
-    float ld=clamp(leaf,0.,1.)*(1.-uSnow); float lk=lf.a*smoothstep(1.02-ld*1.02,1.12-ld*.72,fract(lf.r*7.+mid*3.)*.55+.45*texture2D(tM,p*(97./512.)).b+.12);
+    float ld=clamp(leaf,0.,1.)*(1.-uSnow); float lv=covLook.x>.5?clamp((lf.a-.3)/.7,0.,1.):fract(lf.r*7.+mid*3.); if(covLook.x>.5) lf.a=smoothstep(.10,.28,lf.a); float lk=lf.a*smoothstep(1.02-ld*1.02,1.12-ld*.72,lv*.55+.45*texture2D(tM,p*(97./512.)).b+.12);
     vec3 lc2=mix(lf.rgb*vec3(.62,.62,.66),lf.rgb*vec3(1.,.88,.74),uFall); col=mix(col,lc2,lk); a=max(a,lk*smoothstep(-1.,-.55,e)*step(.01,ld)); nn*=1.-.6*lk;
     // ---------------- water
     float wet=uWet; 

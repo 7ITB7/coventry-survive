@@ -58,7 +58,7 @@ export function detail(THREE, old) {
   g.setAttribute('position', A(new Float32Array(P), 3)); g.setAttribute('normal', A(i8(N), 4, true)); g.setAttribute('uv', A(new Float32Array(U), 2)); g.setAttribute('aC', A(u8(C), 4, true)); g.setAttribute('aM', A(u8(M), 4)); g.setAttribute('aB', A(u8(B), 4)); g.setIndex(A(new Uint16Array(X), 1)); g.computeBoundingSphere();
   return { g, rng: [[0, X.length]], meta: { ...old.meta, muzzle: [0, .066, -.708] }, n };
 }
-/** sleeves of the new look: a worn red flannel shirt instead of flat red */
+/** sleeves of the new look: a red wool shirt. The plaid itself is woven in the shader (gear_gfx.js) */
 export function flannel(THREE, old, base) {
-  const g = old.g.clone(), C = g.attributes.aC.array, M = g.attributes.aM.array, n = C.length / 4; for (let i = 0; i < n; i++) { const l = Math.min(1.25, C[i * 4] / 150); if (M[i * 4] % 16 !== 15) continue; M[i * 4] = 2; M[i * 4 + 1] = 160; const y = 82 * l; C[i * 4] = y * 1.02; C[i * 4 + 1] = y * .62; C[i * 4 + 2] = y * .60; } return { ...old, g };
+  const g = old.g.clone(), C = g.attributes.aC.array, M = g.attributes.aM.array, n = C.length / 4; for (let i = 0; i < n; i++) { const l = Math.min(1.25, C[i * 4] / 150); if (M[i * 4] % 16 !== 15) continue; M[i * 4] = 2; M[i * 4 + 1] = 160; C[i * 4] = 102 * l; C[i * 4 + 1] = 27 * l; C[i * 4 + 2] = 25 * l; } return { ...old, g };
 }
