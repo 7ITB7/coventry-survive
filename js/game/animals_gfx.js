@@ -1,6 +1,6 @@
 // Animals: The four dogs and the local wildlife. One sculpted mesh per kind pulled from data textures, one draw call per detail level,
 import {cel} from './cel.js';
-import {LK} from '../look.js';
+import {LK,GMIST} from '../look.js';
 // 31-bone skeleton posed on the CPU (procedural gaits, two-bone leg IK, planted feet). Notes: out/game/NOTES_animals.md
 const SHELLS=9,NB=31,ROWW=NB*3+8,PN=62,NM=16;
 const S=Math.sin,C=Math.cos,PI=Math.PI,D=PI/180,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x);},fr=x=>x-Math.floor(x),mix=(a,b,k)=>a+(b-a)*k;
@@ -133,7 +133,7 @@ export default async function create(ctx,{max=24}={}){
   const main0=[...main,furL,...inks],FURN=[0,1,3,6];
   // ---- contact shade
   const bg=new THREE.InstancedBufferGeometry(); bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,0,-1,-1,0,1,1,0,1,1,0,-1]),3)); bg.setIndex([0,1,2,0,2,3]); const ba=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4),bb=new THREE.InstancedBufferAttribute(new Float32Array(max*4),4); ba.setUsage(THREE.DynamicDrawUsage);bb.setUsage(THREE.DynamicDrawUsage); bg.setAttribute('a',ba);bg.setAttribute('b',bb); bg.instanceCount=0; bg.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e6); geos.push(bg);
-  const bm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,vertexShader:'attribute vec4 a,b; varying vec3 v; void main(){ vec2 p=position.xz*b.xy; float c=cos(b.z),s=sin(b.z); vec3 q=a.xyz+vec3(p.x*c-p.y*s,0.,p.x*s+p.y*c); q.y+=.025+(q.x-a.x)*floor(b.w)/1000.+(q.z-a.z)*(fract(b.w)*2.-1.)*2.; v=vec3(position.xz,a.w); gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }',fragmentShader:'varying vec3 v; void main(){ float r=dot(v.xy,v.xy); gl_FragColor=vec4(0.,0.,0.,v.z*pow(max(0.,1.-r),1.5)); }'}); mats.push(bm);
+  const bm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,vertexShader:GMIST+'attribute vec4 a,b; varying vec3 v; void main(){ vec2 p=position.xz*b.xy; float c=cos(b.z),s=sin(b.z); vec3 q=a.xyz+vec3(p.x*c-p.y*s,0.,p.x*s+p.y*c); q.y+=.025+(q.x-a.x)*floor(b.w)/1000.+(q.z-a.z)*(fract(b.w)*2.-1.)*2.; v=vec3(position.xz,a.w); vClr=covClear((modelMatrix*vec4(q,1.)).xyz-cameraPosition); gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }',fragmentShader:'varying float vClr; varying vec3 v; void main(){ float r=dot(v.xy,v.xy); gl_FragColor=vec4(0.,0.,0.,vClr*v.z*pow(max(0.,1.-r),1.5)); }'}); mats.push(bm);
   const blob=new THREE.Mesh(bg,bm); blob.frustumCulled=false; blob.renderOrder=-8; group.add(blob);
   // ---- instances
   const Z=new Array(max).fill(null),free=Array.from({length:max},(_,i)=>max-1-i),live=[]; let gen=1,tick=0; const O={x:0,y:0,z:0},cam={x:0,y:0,z:0}; let Qd=[[4,13,3],[8,22,5],[11,30,7],[16,46,12]],q=Math.max(0,Math.min(3,ctx.quality??1));

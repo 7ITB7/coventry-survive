@@ -1,3 +1,4 @@
+import {GMIST} from '../look.js';
 // Painted cel light for figures: a lit side and a shaded side with a soft turn between them, gentle gradients inside each, a warm edge towards the sun
 // and a cool one away from it, skin that glows a little at the turn, hair bands and a sheen on cloth. Used by people, the dead and the animals.
 // Skin, fur and cloth mirror nothing, so reflections are only worked out where the condition refl holds (metal, eyes), and the shadow only where the light can reach.
@@ -45,8 +46,8 @@ void RE_Direct_Cel(const in IncidentLight dl,const in vec3 gp,const in vec3 gn,c
   return {CELB,CELP,CELO,CELM,CELE};
 }
 /** the shade a figure throws on the ground right where it stands: a wide soft one, and a dark one under each foot (attributes c = where the feet are, d = how firmly they stand) */
-export const FOOTV='attribute vec4 a,b,c; attribute vec2 d; varying vec3 v; varying vec2 vl,vd; varying vec4 vc; void main(){ vec2 p=position.xz*b.xy; vl=p; vc=c; vd=d; float e=cos(b.z),s=sin(b.z); vec3 q=a.xyz+vec3(p.x*e-p.y*s,0.,p.x*s+p.y*e); q.y+=.025+(q.x-a.x)*floor(b.w)/1000.+(q.z-a.z)*(fract(b.w)*2.-1.)*2.; v=vec3(position.xz,a.w); gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }';
-export const FOOTF='varying vec3 v; varying vec2 vl,vd; varying vec4 vc; void main(){ float r=dot(v.xy,v.xy),w=v.z*pow(max(0.,1.-r),1.6); vec2 e=(vl-vc.xy)/vec2(.088,.170),f=(vl-vc.zw)/vec2(.088,.170); float k=max(vd.x*exp(-dot(e,e)*1.25),vd.y*exp(-dot(f,f)*1.25))*smoothstep(1.,.72,max(abs(v.x),abs(v.y))); gl_FragColor=vec4(0.,0.,0.,1.-(1.-w)*(1.-k)); }';
+export const FOOTV=GMIST+'attribute vec4 a,b,c; attribute vec2 d; varying vec3 v; varying vec2 vl,vd; varying vec4 vc; void main(){ vec2 p=position.xz*b.xy; vl=p; vc=c; vd=d; float e=cos(b.z),s=sin(b.z); vec3 q=a.xyz+vec3(p.x*e-p.y*s,0.,p.x*s+p.y*e); q.y+=.025+(q.x-a.x)*floor(b.w)/1000.+(q.z-a.z)*(fract(b.w)*2.-1.)*2.; v=vec3(position.xz,a.w); vClr=covClear((modelMatrix*vec4(q,1.)).xyz-cameraPosition); gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }';
+export const FOOTF='varying float vClr; varying vec3 v; varying vec2 vl,vd; varying vec4 vc; void main(){ float r=dot(v.xy,v.xy),w=v.z*pow(max(0.,1.-r),1.6); vec2 e=(vl-vc.xy)/vec2(.088,.170),f=(vl-vc.zw)/vec2(.088,.170); float k=max(vd.x*exp(-dot(e,e)*1.25),vd.y*exp(-dot(f,f)*1.25))*smoothstep(1.,.72,max(abs(v.x),abs(v.y))); gl_FragColor=vec4(0.,0.,0.,vClr*(1.-(1.-w)*(1.-k))); }';
 /** puts the feet of figure z, whose pose is z.P, into those attributes and gives back how far the shade has to reach forward and back. R, L = first channel of each leg */
 export function footing(z,n,c,d,R,L,k){ const p=z.P,s=z.scale,a=c.array,f=d.array,i=n*4,on=l=>k*Math.max(0,1-Math.max(0,p[l+1])/.15); a[i]=(.112+p[R])*s; a[i+1]=(p[R+2]-.045)*s; a[i+2]=-(.112+p[L])*s; a[i+3]=(p[L+2]-.045)*s; f[n*2]=on(R); f[n*2+1]=on(L); return k>0?Math.max(Math.abs(a[i+1]),Math.abs(a[i+3]))+.24:0; }
 /** how far the feet of near figures are pulled towards the eye: a little more than the depth offset of the roads (two pixels of the ground seen from here) */
