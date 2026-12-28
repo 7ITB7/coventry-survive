@@ -2,6 +2,7 @@
 // createMoves(L) -> g.life.moves. travel.js asks walk() first every frame; it says true while it moves the player itself and false for plain walking on the ground.
 // W.y is always the true height of the feet. air = metres above the ground below (0 on foot), up = standing on a roof, car or wall.
 import { blocked } from './line.js';
+import { waves, LAKE } from '../waves.js';
 const hyp = Math.hypot, abs = Math.abs, sin = Math.sin, cos = Math.cos, PI = Math.PI, R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const GRAV = 12.5, JUMP = 5.7, REACH = 3.45, CELL = 32, EYE = 1.66, LOW = -1e8;
 export const RAMPS = [{ x: 2280.7, z: 1160, h: 3.69 }, { x: 3172.4, z: 1062.2, h: 1.81 }, { x: 2782.4, z: 871.1, h: 2.19 }, { x: 3028.1, z: 1017.7, h: 1.81 }, { x: 2400.6, z: -118.7, h: 5.61, rise: 2, l: 6 }, { x: 707.7, z: -709.4, h: 4.86 }];
@@ -57,7 +58,9 @@ export default function createMoves(L) {
   const ground = (x, z) => T.floor(x, z) ?? W.y;
   const lakes = (app.world?.water?.bodies || []).filter(b => b.rings?.[0]?.length > 5 && b.level != null).map(b => { const r = b.rings[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); } return { r, y: b.level, x0, x1, z0, z1 }; });
   /** height of the water when this is deep enough to swim, else null */
-  function lake(x, z, far = 4.5) { if (!(T.wet(x, z) > far)) return null; const y = level(x, z); if (y == null) return null; const f = T.floor(x, z); return f != null && f > y + .25 ? null : y; }
+  function lake(x, z, far = 4.5) { if (!(T.wet(x, z) > far)) return null; const y = swell(x, z); if (y == null) return null; const f = T.floor(x, z); return f != null && f > y + .25 ? null : y; }
+  /** the same with the waves of the new look on top: for everything that swims */
+  const swell = (x, z) => { const y = level(x, z); return y != null && Math.abs(y - LAKE) < .3 && waves.on ? y + waves.y(x, z, y - (ctx.height(x, z) ?? y - 9)) : y; };
   const level = (x, z) => { for (const b of lakes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && inPts(b.r, x, z)) return b.y; return null; };
   function surf(x, z, y) { const gy = ground(x, z), m = top(x, z, y + .55); O.up = m > gy + .08; O.solid = O.up && tSolid; O.h = O.up ? m : gy; return O.h; }
   const D8 = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.71, .71], [-.71, .71], [.71, -.71], [-.71, -.71]];
@@ -188,7 +191,7 @@ export default function createMoves(L) {
   function swimStep(dt, jx, jy) {
     const q = G(), w = T.wet(W.x, W.z), wl = level(W.x, W.z); if (wl == null || w < 2.6) { set('ground'); W.y = ground(W.x, W.z); up = false; tired = false; swimT = 0; return false; }
     const m = hyp(jx, jy), fast = m > .9 && q.sta > 6; tired = true; swimT += dt; q.sta = Math.max(0, q.sta - (m < .1 ? .6 : fast ? 5.5 : 1.6) * dt); if (q.sta <= 0) { q.hp -= 3 * dt; hint('drown', 'You are going under. Get to shore.', 6); if (q.hp <= 0) g.hurt(1); } steer(dt, jx, jy, q.sta <= 0 ? .9 : fast ? 2.9 : 1.7, 2.6); const nx = W.x + W.vx * dt, nz = W.z + W.vz * dt; if (!app.solid?.(nx, nz, .3)) { const f = T.floor(nx, nz); if (f != null && f > wl + .25 && T.wet(nx, nz) > 0) { if (jy > .2 || m > .5) { const c = findOut(W.vx / (hyp(W.vx, W.vz) || 1), W.vz / (hyp(W.vx, W.vz) || 1)); if (c) { path(c); return done(dt); } } W.vx = W.vz = 0; } else { W.x = nx; W.z = nz; } }
-    W.y = damp(W.y, wl - Math.min(1.3, .3 + w * .22) + sin(cl * 1.8) * .04, 6, dt); if (hyp(W.vx, W.vz) > .3) face = Math.atan2(W.vx, -W.vz); peak = W.y; if ((swimT % 1.1) < dt && m > .1) { snd('water', { vol: .18, rate: fast ? 1.3 : 1 }); g.noise(W.x, W.z, fast ? 14 : 6); } done(dt); S.y = Math.max(S.y, wl + .3); air = 0; return true;
+    W.y = damp(W.y, (swell(W.x, W.z) ?? wl) - Math.min(1.3, .3 + w * .22) + sin(cl * 1.8) * .04, 6, dt); if (hyp(W.vx, W.vz) > .3) face = Math.atan2(W.vx, -W.vz); peak = W.y; if ((swimT % 1.1) < dt && m > .1) { snd('water', { vol: .18, rate: fast ? 1.3 : 1 }); g.noise(W.x, W.z, fast ? 14 : 6); } done(dt); S.y = Math.max(S.y, (swell(W.x, W.z) ?? wl) + .3); air = 0; return true;
   }
   function pathStep(dt) {
     const m = M; m.q = Math.min(1, m.q + dt / m.T); const q = m.q; let k; if (m.k === 'vault') { W.x = m.x0 + (m.x1 - m.x0) * q; W.z = m.z0 + (m.z1 - m.z0) * q; W.y = m.y0 + (m.y1 - m.y0) * q + m.arc * 4 * q * (1 - q); }
@@ -244,7 +247,7 @@ export default function createMoves(L) {
     m.cool -= dt; m.shoot -= dt; let f = null, bd = 28; for (const z of g.foes()) { if (z.st === 'dead' || z.inn || !(z.st === 'chase' || z.mv || z.man)) continue; const d = hyp(z.x - m.x, z.z - m.z); if (d < bd) { bd = d; f = z; } } const o = { aim: 0 }; let n = 'idle', rate = 1; if (f && !crouch) { hold?.(); const a = Math.atan2(f.x - m.x, -(f.z - m.z)); m.h += clamp(wrap(a - m.h), -7 * dt, 7 * dt); o.aim = Math.atan2(f.y + 1.2 - m.y - 1.35, bd); n = m.shoot > 0 ? 'shoot' : 'aim'; if (m.cool <= 0 && abs(wrap(a - m.h)) < .3) { m.cool = 1.1 + R() * .7; L.shootAt(m, f, bd); } }
     else { const x = S.x - m.x, z = S.z - m.z, d = hyp(x, z); if (d > 2.6) { const s = Math.min(3, d) * dt, X = m.x + x / d * s, Z = m.z + z / d * s, y = top(X, Z, m.y + .6); if (y > m.y - .7 && !hits(X, Z, .16, m.y)) { m.x = X; m.z = Z; m.y = y; m.h += clamp(wrap(Math.atan2(x, -z) - m.h), -8 * dt, 8 * dt); n = 'walk'; rate = 2; } } if (crouch) n = 'crouch'; } L.P.set(m.id, m.x, m.y, m.z, m.h, n, rate, o); return true;
   }
-  const afloat = (x, z, y, k = .4) => { const w = T.wet(x, z), l = w > .2 ? level(x, z) : null; return l == null || y > l + .25 ? y : l - Math.min(k, .1 + w * .11); }; // paws under, head out
+  const afloat = (x, z, y, k = .4) => { const w = T.wet(x, z), l = w > .2 ? swell(x, z) : null; return l == null || y > l + .25 ? y : l - Math.min(k, .1 + w * .11); }; // paws under, head out
 
   // ------------------------------------------------------------------ bikes: ramps, boost, drift, tricks
   function rampAt(r, x, z) { const dx = x - r.x, dz = z - r.z, s = sin(r.h), c = -cos(r.h), u = dx * s + dz * c, v = dx * -c + dz * s; if (u < 0 || u > r.l || abs(v) > r.w / 2) return null; return r.y0 + r.rise * u / r.l; }
@@ -307,7 +310,7 @@ export default function createMoves(L) {
     get off() { return !ride() && (up && air > 1.2 && (onSolid || air > 2.2) || st !== 'ground' && st !== 'roll' && st !== 'slide'); }, get hi() { return !ride() && (up || st !== 'ground' && st !== 'swim'); }, get slowed() { return crouch ? .62 : 1; }, get button() { return act; }, get button2() { const r = ride(); return r && !r.fly && !r.boat ? 'Drift' : ''; }, get holding() { return held; }, get brake() { return held2 && !!ride(); }, /** how deep the feet are in shallow water */
     get sink() { return st === 'ground' && !up && S.wading ? Math.min(.6, .1 + T.wet(W.x, W.z) * .12) : 0; }, get canCrouch() { return !ride() && !L.quests.dog; }, get holding2() { return held2; },
     get safe() { return !ride() && !g.inside && (up || st !== 'ground' || T.wet(W.x, W.z) > 0) ? safe : null; },
-    do: doIt, on(f) { ls.push(f); return () => { const i = ls.indexOf(f); if (i >= 0) ls.splice(i, 1); }; }, zips, ramps, roofs: (x, z) => { const h = top(x, z); return h > LOW + 1 ? h : null; }, top, hits, car: (x, z, r) => car(x, z, r), barrier, lake, level,
+    do: doIt, on(f) { ls.push(f); return () => { const i = ls.indexOf(f); if (i >= 0) ls.splice(i, 1); }; }, zips, ramps, roofs: (x, z) => { const h = top(x, z); return h > LOW + 1 ? h : null; }, top, hits, car: (x, z, r) => car(x, z, r), barrier, lake, level, swell,
     /** is a line at height y clear of whatever stands at x, z? */
     over: (x, z, y) => { const h = Math.max(top(x, z, 1e9, true), fortTop(x, z)); return h > LOW + 1 && y > h - .15; }, walk, step, pose, press, press2, flick, actions, strike, reset, safeFrom, stepZ, mate, afloat, bike, rampWall, bail, aim, victim, takedown, get kite() { return st === 'glide' ? M : null; }, get dive() { return st === 'glide' || st === 'zip' || st === 'grapple' || st === 'fall' && air > 5; }
   };

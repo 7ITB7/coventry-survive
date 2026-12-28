@@ -1,6 +1,7 @@
 // grass.js - near-camera ground vegetation (lawn, meadow, wetland, forest floor, fallen leaves). Placement follows SPL cover classes, deterministic. See out/NOTES_tree-render.md
 import { CLS, SEASONS, srgb } from './palette.js';
 import { LK, GLK, vn } from './look.js';
+import { eroU } from './erosion.js';
 const AUTUMN = { 1: [.226, .188, .072], 2: [.186, .152, .060], 3: [.150, .142, .056], 4: [.205, .132, .044], 5: [.196, .108, .040], 6: [.152, .122, .050] }; // ferns and shrubs turn in the fall
 const GREEN = { 0: [.096, .166, .050], 1: [.212, .200, .074], 2: [.146, .162, .058], 3: [.090, .165, .050], 4: [.088, .134, .044], 5: [.062, .100, .036], 6: [.082, .118, .042] }; // the new look, to go with GROUND in look.js
 const REC = 12, CS = 8;                                 // instance floats, cell size (m)
@@ -12,15 +13,18 @@ const TINT = {
   fall: [null, null, null, null, [.250, .165, .055], [.200, .110, .034], [.140, .115, .042], [.235, .118, .046]],
   winter: [null, null, null, null, [.150, .100, .060], [.120, .095, .070], [.150, .115, .075], [.150, .105, .065]]
 };
-const VP = /* glsl */`
+const VP = GLK + /* glsl */`
+uniform sampler2D tEr; uniform vec4 uErU;
 attribute vec4 iA, iB, iC; uniform vec3 uCamG, uTintG[8]; uniform float uTimeG, uSnowG, uWinG; uniform vec2 uWindG; uniform vec3 uRG;
 varying vec4 vG; varying vec3 vCol, vNg; varying vec2 vFl;
 void main() {
   float tl_=step(7.6,iB.z), cell=iB.z-8.*tl_, rnd=iB.w, flat_=step(6.5,cell); int ti=int(iC.z+.5);
   float R=iC.w<.5?uRG.x:iC.w<1.5?uRG.y:uRG.z; vec3 base=iA.xyz; float d=distance(base.xz,uCamG.xz);
   float e=R*(.5+.5*fract(rnd*17.3)); float s=1.-smoothstep(e*.82,e,d);
+  // where rain has cut a gully (erosion.js) no leaves lie and little grows, and its sides are darker
+  float eD=0.; vec2 eN=vec2(0.); if(uErU.w>.5&&covLook.y>.5&&uWinG<.5){ vec2 q=(base.xz-uErU.xy)*uErU.z; if(max(abs(q.x),abs(q.y))<.46){ vec4 er=textureLod(tEr,q+.5,1.); eD=er.b; eN=(er.rg-.5)*2.; s*=1.-(flat_>.5?1.:cell<1.5?.70:.85)*smoothstep(.10,.30,eD+(fract(rnd*5.71)-.5)*.16); } }
   float c=cos(iA.w), sn=sin(iA.w); vec3 p=position; vec3 transformed; float v=uv.y;
-  if(flat_>.5){ vec2 q=vec2(p.x*c+p.z*sn,-p.x*sn+p.z*c)*iB.x*s; transformed=base+vec3(q.x,.012+.03*rnd+(iC.w>3.5||fract(iC.w)>.1?.055:0.)-(q.x*iC.x+q.y*iC.y),q.y); s*=1.-smoothstep(.2,.6,uSnowG); if(s<.01) transformed.y=-9e5; vNg=normalize(vec3(iC.x,1.,iC.y)); }
+  if(flat_>.5){ vec2 q=vec2(p.x*c+p.z*sn,-p.x*sn+p.z*c)*iB.x*s; transformed=base+vec3(q.x,.012+.03*rnd+(iC.w>3.5||fract(iC.w)>.1?.055:0.)-(q.x*iC.x+q.y*iC.y),q.y); s*=1.-smoothstep(.2,.6,uSnowG); if(s<.01) transformed.y=-9e5; vNg=normalize(vec3(iC.x+eN.x*1.3,1.,iC.y+eN.y*1.3)); }
   else {
     float snowH=uSnowG*.12; float h=iB.y*s*(1.-uWinG*.15); if(cell<1.5||(cell>3.5&&cell<4.5)) h*=1.-smoothstep(.15,.7,uSnowG); if(cell>4.5&&cell<5.5) h*=1.-uWinG;
     if(h<.012) transformed=vec3(0.,-9e5,0.); else {
@@ -31,7 +35,7 @@ void main() {
   }
   vec2 cuv=vec2(mod(cell,4.),floor(cell/4.)); float u=fract(rnd*9.7)>.5?uv.x:1.-uv.x;
   vG=vec4((cuv.x+mix(.004,.996,u))*.25, 1.-(cuv.y+1.-mix(.004,.996,v))*.5, v, flat_); vFl=vec2(rnd,iC.w>3.5?9.:iC.w>2.5?8.:tl_>.5?2.:cell);
-  vec3 t=uTintG[ti]; { float lw=cell<1.5?.35:1.; vCol=t*mix(vec3(1.),(.86+.28*fract(rnd*5.3))*mix(vec3(.93,1.,1.05),vec3(1.10,1.0,.85),fract(rnd*3.1)),lw); }
+  vec3 t=uTintG[ti]; { float lw=cell<1.5?.35:1.; vCol=t*mix(vec3(1.),(.86+.28*fract(rnd*5.3))*mix(vec3(.93,1.,1.05),vec3(1.10,1.0,.85),fract(rnd*3.1)),lw)*(1.-.20*smoothstep(.04,.50,eD)); }
 `;
 const FP = GLK + /* glsl */`
 uniform sampler2D uGr; uniform float uFallG, uSnowG, uWinG, uA2CG; varying vec4 vG; varying vec3 vCol, vNg; varying vec2 vFl; float gLeaf;
@@ -53,7 +57,7 @@ export default async function create(ctx) {
   let q = ctx.quality ?? 2, Q = QUAL[q], season = ctx.season || 'summer';
   const u = {
     uCamG: { value: new THREE.Vector3() }, uTintG: { value: [...Array(8)].map(() => new THREE.Vector3()) }, uTimeG: ctx.u.uTime, uSnowG: ctx.u.uSnow, uFallG: ctx.u.uFall, uWindG: ctx.u.uWind, uWinG: { value: 0 },
-    uRG: { value: new THREE.Vector3() }, uA2CG: { value: a2c ? 1 : 0 }, uGr: { value: null }
+    uRG: { value: new THREE.Vector3() }, uA2CG: { value: a2c ? 1 : 0 }, uGr: { value: null }, ...eroU
   };
   function applySeason(s) { season = s; u.uGr.value = ctx.tex(LK.x ? 'tex/trees_grass_n.webp' : 'tex/trees_grass.webp', { srgb: false, aniso: 4 }); const k = 4 + SEASONS.indexOf(s); u.uWinG.value = s === 'winter' ? 1 : 0; const T = TINT[s], map = [1, 2, 9, 12]; for (let i = 0; i < 8; i++) { const c = LK.x && s === 'fall' && AUTUMN[i] || LK.x && s !== 'winter' && GREEN[i] || T[i] || srgb(CLS[map[i]][k]).map((v, n) => T[i] || s === 'winter' ? v : v * [.82, .98, .84][n]); u.uTintG.value[i].set(...c); } }
   applySeason(season);

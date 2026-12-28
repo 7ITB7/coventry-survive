@@ -130,7 +130,9 @@ void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryP
   float back=saturate(dot(-geometryViewDir,directLight.direction));
   vec3 tr=material.diffuseColor*vec3(1.35,1.42,.62)*(.30*saturate(.35-nl)+.95*back*back*back)*gLeaf*(1.-uSnowT*.6);
   float ao=mix(.42,1.,gAO);
-  reflectedLight.directDiffuse += directLight.color*(w*material.diffuseColor+tr*.75)*RECIPROCAL_PI*ao*mix(1.,.24,gOcc*smoothstep(uShadeFar*.55,uShadeFar*.95,vX.w));
+  // the waxy skin of a leaf: it glances white where the sun, the leaf and the eye line up
+  float sh=0.; if(covLook.y>.5&&nl>0.){ vec3 hv=directLight.direction+geometryViewDir; float hh=max(dot(hv,hv),1e-4), nh=max(dot(geometryNormal,hv),0.), q=1.-.955*nh*nh/hh, f=1.-sqrt(hh)*.5; sh=.0143/(q*q)*(.04+.96*f*f*f*f*f)*gLeaf*(.25+1.5*gVar*gVar)*(1.-.6*uSnowT); }
+  reflectedLight.directDiffuse += directLight.color*((w*material.diffuseColor+tr*.75)*RECIPROCAL_PI+min(sh,.30)*.55)*ao*mix(1.,.24,gOcc*smoothstep(uShadeFar*.55,uShadeFar*.95,vX.w));
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
