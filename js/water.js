@@ -55,12 +55,12 @@ vec4 lakeNew(vec3 V,float d,vec2 p,float dep){
  if(covMist.x>0.){ vec3 hm=mix(hz,vec3(dot(hz,vec3(.3,.6,.1))),.55)*1.22+uSunE*.10*pow(max(dot(R,uSunD),0.),9.); sky=mix(hm,sky,exp(-(covMist.x/covMist.y*2.4+.30)/max(R.y+.02,.02))); } // the sky in the mirror is behind the mist too
  float block=0.; vec3 tree=uTree*(uAmb*.42+uSunE*.15)*.31831;
  #ifdef REFL
- { float l=max(length(R.xz),1e-3); vec2 rd=R.xz/l; float tl=R.y/l,t=11.; for(int i=0;i<REFL;i++){ float h=farTop(p+rd*t)-vW.y,y=tl*t; block=max(block,smoothstep(y-.8-t*.012,y+.8+t*.012,h)*step(1.5,h)); if(block>.98||y>70.)break; t*=REFL>10?1.42:1.68; }
+ { float l=max(length(R.xz),1e-3); vec2 rd=R.xz/l; float tl=R.y/l,t=11.,ww=.012+rough*.11+min(fwidth(tl)*.55,.20); for(int i=0;i<REFL;i++){ float h=farTop(p+rd*t)-vW.y,y=tl*t,sf=.8+t*ww; block=max(block,smoothstep(y-sf,y+sf,h)*smoothstep(.5,2.5,h)); if(block>.98||y>70.)break; t*=REFL>10?1.42:1.68; }
    vec2 q=p+rd*t; float v1=textureLod(tNoise,q/210.,1.).g,v2=textureLod(tNoise,q/61.+R.y*2.,2.).r; tree=mix(tree*vec3(.62,1.18,.72),tree*vec3(1.35,1.02,.70),smoothstep(.42,.62,v1))*(.45+1.1*v2); tree=mix(tree,covHazeColor(vec3(rd.x,.02,rd.y))*mix(1.,covMist.w,step(1e-6,covMist.x)),1.-exp(-t*(3e-5+covHzA.w+covMist.x*1.15))); }
  #else
  block=smoothstep(.10,.04,R.y);
  #endif
- vec3 refl=mix(sky,tree,smoothstep(.25,.66,block)), E=uAmb+uSunE*max(uSunD.y,0.);
+ vec3 refl=mix(sky,tree,smoothstep(.12,.86,block)), E=uAmb+uSunE*max(uSunD.y,0.);
  // light that comes back out of the water: brown-green over the shallows, teal where it is deep, a little more in the sunny side of a wave
  float tr=exp(-max(dep,0.)*1.55); vec3 body=mix(vec3(.050,.052,.030),vec3(.0075,.026,.028),smoothstep(.1,2.6,dep))*E*.31831*(1.+2.2*clamp(dot(n*ns-sl.xy,uSunD.xz)*2.,-.25,.5));
  body+=vec3(.004,.034,.029)*(uSunE*(.35+max(uSunD.y,0.)))*.31831*smoothstep(-.02,.20,sl.z)*pow(clamp(dot(V,uSunD)*.5+.5,0.,1.),3.)*(1.-tr)*2.2; // the sun shines through a crest
@@ -69,7 +69,7 @@ vec4 lakeNew(vec3 V,float d,vec2 p,float dep){
  vec3 gl=uSunE*g*mix(1.5,.55,far)*(.06+.94*pow(1.-clamp(dot(-V,H),0.,1.),4.))*(1.-smoothstep(.3,.7,block)*.93);
  // thin broken foam where small waves run up the shore
  float lap=.045+.035*sin(uTime*.9+gs.g*26.+dot(p,vec2(.21,.17))), fm=texture2D(tNoise,p/1.7+uTime*.015).r*.6+texture2D(tNoise,p/.62-uTime*.02).g*.4, fo=smoothstep(lap+.05,lap,dep)*smoothstep(.46,.60,fm);
- if(big>.5){ float ph=dep*20.+uTime*1.55+gs.g*9.+dot(p,vec2(.13,-.09)); float ln=smoothstep(.62,.98,sin(ph))*smoothstep(.50,.16,dep)*smoothstep(.0,.05,dep); fo=max(fo,ln*smoothstep(.36,.62,fm)*.9); fo=max(fo,smoothstep(.72,1.,sl.z/(uWt.y*.165+1e-4))*smoothstep(.95,1.5,uWt.y)*smoothstep(.50,.66,fm)*.8); }
+ if(big>.5){ float ph=dep*20.+uTime*1.55+gs.g*9.+dot(p,vec2(.13,-.09)); float ln=smoothstep(.62,.98,sin(ph))*smoothstep(.50,.16,dep)*smoothstep(.0,.05,dep); fo=max(fo,ln*smoothstep(.36,.62,fm)*.9); float cr=smoothstep(.66,1.18,sl.z/(uWt.y*.165+1e-4)+(gs.r-.5)*.55)*smoothstep(1.0,1.42,uWt.y); if(cr>0.){ float t=fm*.62+texture2D(tNoise,vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/vec2(.95,.38)+uTime*.02).g*.38; fo=max(fo,smoothstep(0.,.10,t-mix(.66,.47,cr))*(.35+.65*cr)*.9); } }
  float a=1.-tr*(1.-F)*.97; vec3 c=(body*(1.-tr)*(1.-F)+refl*F+gl)/max(a,.02); c=mix(c,(uAmb*.8+uSunE*.5)*.31831,fo*.7); a=max(a,fo*.75); return vec4(c,a*smoothstep(0.,.035,dep)); }
 #endif
 void main(){ vec3 V=normalize(vFogW); float d=length(vFogW); vec2 p=vW.xz; float dep=vDep;
