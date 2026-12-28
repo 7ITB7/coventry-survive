@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.js';
 import {patchShaders,createEnv,WEATHER,haze} from './env.js';
 import {createSky} from './sky.js';
 import {createShafts} from './shafts.js';
+import {createMotion} from './motion.js';
 import touchGuard from './touch.js';
 touchGuard();
 import {createTerrain,sampleH} from './terrain.js';
@@ -48,7 +49,7 @@ async function main(){
     tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+url.replace(/^\.?\//,''),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t);} return t; } };
   // everyone starts with the new look. A choice made in Settings since then (lv 2) is kept, and so is Light
   let look=1; try{const s=(JSON.parse(localStorage.getItem('coventry3d.v1'))||{}).set; look=num('look')??(s&&(s.lv===2||s.look===2)?s.look:1);}catch{} look=[0,1,2].includes(+look)?+look:1; setLK(look);
-  let stream=null,far=null,terrain=null,water=null,sky=null,beams=null,reground=null; const modules=[],failed={};
+  let stream=null,far=null,terrain=null,water=null,sky=null,beams=null,blur=null,reground=null; const modules=[],failed={};
   const env=createEnv(ctx); env.season=season; env.time=num('t')??(season==='winter'?14:15.6); env.weather=WEATHER[Q.get('weather')]?Q.get('weather'):'clear';
   const app={ctx,env,base,THREE,on,emit,world:{},roads:null,travel:null,ui:null,start:START,weathers:Object.keys(WEATHER),hours:env.time,season,weather:env.weather,modules,layers:{},params:Q,
     height:(x,z)=>ctx.height(x,z), solid:null, line:null,
@@ -63,7 +64,7 @@ async function main(){
     ready(x,z,r=260,maxMs=20000){const t0=performance.now(),p={x,z};return new Promise(y=>{const f=()=>{if(!stream||stream.progress(p,r)>=1||performance.now()-t0>maxMs)y();else setTimeout(f,60);};f();});},
     isReady(){return !stream||stream.progress(camera.position,260)>=1;},
     stats:()=>({fps:+(1000/ema).toFixed(1),dpr:+(DPR[ctx.quality]*scale).toFixed(2),calls:renderer.info.render.calls,tris:renderer.info.render.triangles,geo:renderer.info.memory.geometries,tex:renderer.info.memory.textures,prog:renderer.info.programs.length,tiles:stream?stream.live.size:0,q:ctx.quality,far:far?.stats(),mb:stream?+(stream.stats.bytes/1e6).toFixed(1):0,mod:Object.fromEntries(modules.map(o=>[o.name,o.nt?+(o.ms/o.nt).toFixed(0):0])),failed,gpu}),
-    get stream(){return stream;},get far(){return far;},get water(){return water;},get terrain(){return terrain;},get sky(){return sky;},get beams(){return beams;}, wake:()=>wake(), 
+    get stream(){return stream;},get far(){return far;},get water(){return water;},get terrain(){return terrain;},get sky(){return sky;},get beams(){return beams;},get blur(){return blur;}, wake:()=>wake(), 
     /** test helper: fixed camera {x,z,h,p,up,t,season,weather}; resolves when the surroundings are built and drawn */
     async view(o){ app.camLock=o.x==null?app.camLock:o; if(o.t!=null)app.setTime(o.t);if(o.season)app.setSeason(o.season);if(o.weather)app.setWeather(o.weather); const c=app.camLock; ctx.loading=true; wake(); await new Promise(r=>setTimeout(r,300)); await app.ready(c.x,c.z,o.r||330,o.max||300000); ctx.loading=false; env.wantEnv=true;env.envAge=1e9; app.renderOnce();app.renderOnce(); if(Q.has('freeze'))frozen=true; return app.stats(); },
     renderOnce(){camera.updateMatrixWorld();frame(0,true);} };
@@ -85,7 +86,7 @@ async function main(){
   const pWorld=Promise.all(['places','addr','water','landmarks'].map(k=>J('world/'+k+'.json',true).then(d=>{app.world[k]=d;})));
   const NAMES=['roads','trees','grass','houses','walls','landmarks','props'];
   const pMods=Promise.all(NAMES.map(n=>want(n)?import('./'+n+'.js').then(m=>[n,m]).catch(e=>{failed[n]=String(e).slice(0,200);console.warn('module '+n+': '+String(e).slice(0,200));return null;}):null));
-  const noise=await pNoise; const cloud=await pCloud; ctx.noise=noise; grainU.uGn.value=noise; sky=createSky(ctx,env,noise,cloud); beams=createShafts(ctx,env); env.dirty=true;
+  const noise=await pNoise; const cloud=await pCloud; ctx.noise=noise; grainU.uGn.value=noise; sky=createSky(ctx,env,noise,cloud); beams=createShafts(ctx,env); blur=createMotion(ctx,app); env.dirty=true;
   const F=await pFar; if(F){far=createFar(ctx,env,F,noise,cloud);}
   // intro view while the streets load: from the air, turning slowly
   running=true;last=performance.now();
@@ -129,7 +130,7 @@ async function main(){
     if(app.game?.active)try{app.game.update(dt);}catch(e){app.gameErr=(app.gameErr||0)+1;if(app.gameErr<6)console.error('game: '+(e&&e.stack||e));}
     snow&&snow.update(dt);
     beams?.update(!!app.game?.inside); water?.step(dt,camera);
-    if(!(Q.has('freeze')&&ctx.loading)) draw(); emit('frame',dt);
+    if(!(Q.has('freeze')&&ctx.loading)){ draw(); blur?.draw(force?0:dt); } emit('frame',dt);
     if(ms>0)ema+=(Math.min(ms,1200)-ema)*.06; if(!force&&app.loaded&&!Q.has('freeze'))adapt(ms);
     sliceEnd=performance.now()+(ctx.loading?45:Math.max(4.5,Math.min(80,ema*.28))); pump(); }
   // a module whose material breaks the renderer is found, hidden and switched off, so the rest keeps running
@@ -167,15 +168,15 @@ void main(){ vec2 q=gl_PointCoord-.5; float a=smoothstep(.25,.05,dot(q,q))*vA; g
 }
 const pick=o=>{const r={};for(const k of['addTile','removeTile','update','setQuality','setSeason'])if(typeof o[k]==='function')r[k]=o[k].bind(o);return r;};
 // wooden docks and small boats from water.json: [{x,z,a,l,w,y}]; docksGuess = plausible seasonal docks, not in winter
-function docks(ctx,wj){ const {THREE}=ctx, mat=grain(new THREE.MeshLambertMaterial({vertexColors:true}),155.9); let run=[0,0,0,0]; const by=new Map(),put=(L,k)=>{for(const d of L||[]){if(!(d.l>0))continue;const b=Math.floor((d.x+7680)/512)+'_'+Math.floor((d.z+7168)/512);let a=by.get(b);if(!a)by.set(b,a=[]);a.push([d,k]);}}; put(wj.docks,0);put(wj.docksGuess,1);put(wj.boats,2); const live=new Set();
+function docks(ctx,wj){ const {THREE}=ctx, mat=grain(new THREE.MeshLambertMaterial({vertexColors:true}),155.9); let run=[0,0,0,0],mid=[0,0,0]; const by=new Map(),put=(L,k)=>{for(const d of L||[]){if(!(d.l>0))continue;const b=Math.floor((d.x+7680)/512)+'_'+Math.floor((d.z+7168)/512);let a=by.get(b);if(!a)by.set(b,a=[]);a.push([d,k]);}}; put(wj.docks,0);put(wj.docksGuess,1);put(wj.boats,2); const live=new Set();
   const vis=()=>{for(const t of live)if(t.user.dock2)t.user.dock2.visible=ctx.season!=='winter';};
-  return {addTile(t){const L=by.get(t.i+'_'+t.j);if(!L)return; for(const grp of [0,1]){ const P=[],N=[],C=[],A0=[]; let col=[.25,.23,.2];
-    const quad=(a,b,c,d,n)=>{for(const v of[a,b,c,a,c,d]){P.push(v[0]-t.cx,v[1],v[2]-t.cz);N.push(...n);C.push(...col);A0.push(...run);}};
-    const box=(cx,cy,cz,dx,dz,l,w,h)=>{const nx=-dz,nz=dx; { const r=14+Math.abs(Math.sin(cx*12.9898+cz*78.233+cy)*43758.5453%1)*112|0; run=h>l&&h>w?[0,127,0,r]:w>l?[nx*127|0,0,nz*127|0,r]:[dx*127|0,0,dz*127|0,r]; } const c=(a,b,s)=>[cx+dx*a*l/2+nx*b*w/2,cy+s*h/2,cz+dz*a*l/2+nz*b*w/2];const A=c(-1,-1,1),B=c(1,-1,1),Q=c(1,1,1),D=c(-1,1,1),a=c(-1,-1,-1),b=c(1,-1,-1),q=c(1,1,-1),d=c(-1,1,-1);quad(A,D,Q,B,[0,1,0]);quad(a,A,B,b,[-nx,0,-nz]);quad(q,Q,D,d,[nx,0,nz]);quad(b,B,Q,q,[dx,0,dz]);quad(d,D,A,a,[-dx,0,-dz]);};
+  return {addTile(t){const L=by.get(t.i+'_'+t.j);if(!L)return; for(const grp of [0,1]){ const P=[],N=[],C=[],A0=[],A1=[]; let col=[.25,.23,.2];
+    const quad=(a,b,c,d,n)=>{for(const v of[a,b,c,a,c,d]){P.push(v[0]-t.cx,v[1],v[2]-t.cz);N.push(...n);C.push(...col);A0.push(...run);A1.push(mid[0]-t.cx,mid[1],mid[2]-t.cz);}};
+    const box=(cx,cy,cz,dx,dz,l,w,h)=>{const nx=-dz,nz=dx; { const r=14+Math.abs(Math.sin(cx*12.9898+cz*78.233+cy)*43758.5453%1)*112|0; mid=[cx,cy,cz]; run=h>l&&h>w?[0,127,0,r]:w>l?[nx*127|0,0,nz*127|0,r]:[dx*127|0,0,dz*127|0,r]; } const c=(a,b,s)=>[cx+dx*a*l/2+nx*b*w/2,cy+s*h/2,cz+dz*a*l/2+nz*b*w/2];const A=c(-1,-1,1),B=c(1,-1,1),Q=c(1,1,1),D=c(-1,1,1),a=c(-1,-1,-1),b=c(1,-1,-1),q=c(1,1,-1),d=c(-1,1,-1);quad(A,D,Q,B,[0,1,0]);quad(a,A,B,b,[-nx,0,-nz]);quad(q,Q,D,d,[nx,0,nz]);quad(b,B,Q,q,[dx,0,dz]);quad(d,D,A,a,[-dx,0,-dz]);};
     for(const [d,k] of L){ if((k===1)!==(grp===1))continue; const dx=Math.cos(d.a),dz=Math.sin(d.a),{x,z,l,w}=d; let y=d.y; const r=Math.abs(Math.sin(x*12.9+z*78.2)*43758.5)%1;
       if(k===2){ run=[0,0,0,0]; const base=y-Math.min(1.1,d.h||.8),h=Math.min(1,Math.max(.45,(d.h||.8)*.7)),n=9,L0=[],L1=[],cc=[[.62,.62,.6],[.35,.38,.4],[.16,.2,.26],[.45,.42,.36]][r*4|0]; const at=(u,side,k2)=>{const hw=w/2*Math.pow(Math.sin(Math.PI*Math.min(1,.5+.5*(1-u)*1.02)),.6)*(k2?1:.72);return [x+dx*(u-.5)*l*(k2?1:.93)-dz*side*hw,base+(k2?h+u*u*.22:0.02),z+dz*(u-.5)*l*(k2?1:.93)+dx*side*hw];};
         for(const s of[-1,1])for(let i=0;i<n;i++){const u=i/n,v=(i+1)/n;col=cc;const nn=[-dz*s,.25,dx*s],a=at(u,s,0),b=at(v,s,0),c=at(v,s,1),e=at(u,s,1); s>0?quad(a,b,c,e,nn):quad(b,a,e,c,nn);} for(let i=0;i<n;i++){const u=i/n,v=(i+1)/n;col=[.3,.29,.27];const f=q=>[q[0],q[1]-h*.45,q[2]];quad(f(at(u,-1,1)),f(at(u,1,1)),f(at(v,1,1)),f(at(v,-1,1)),[0,1,0]);} col=cc;box(x-dx*l*.49,base+h/2,z-dz*l*.49,dx,dz,.08,w*.9,h);continue; }
       const g=.75+r*.45; const n=Math.max(1,Math.round(l/.155)); if(l<45)for(let q=0;q<n;q++){const s=(q+.5)/n*l-l/2,v=g*(.85+.3*(Math.abs(Math.sin(q*91.7+x)*4375.5)%1));col=[.24*v,.215*v,.18*v];box(x+dx*s,y,z+dz*s,dx,dz,l/n*.93,w,.04);}
       col=[.15*g,.13*g,.105*g];for(const s of[-1,1]){box(x-dz*s*(w/2-.05),y-.1,z+dx*s*(w/2-.05),dx,dz,l,.05,.16);const m=Math.max(1,Math.ceil(l/2.8));for(let q=0;q<=m;q++){const e=q/m*(l-.2)-l/2+.1;box(x-dz*s*w/2+dx*e,y-.55,z+dx*s*w/2+dz*e,dx,dz,.11,.11,1.7);}} }
-    if(!P.length)continue;const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(P,3));ge.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));ge.setAttribute('color',new THREE.Float32BufferAttribute(C,3));ge.setAttribute('aG',new THREE.BufferAttribute(new Int8Array(A0),4,true));ge.computeBoundingSphere();const m=new THREE.Mesh(ge,mat);m.castShadow=m.receiveShadow=true;t.user['dock'+(grp+1)]=m;t.group.add(m);} live.add(t);vis();},
+    if(!P.length)continue;const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.Float32BufferAttribute(P,3));ge.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));ge.setAttribute('color',new THREE.Float32BufferAttribute(C,3));ge.setAttribute('aG',new THREE.BufferAttribute(new Int8Array(A0),4,true));ge.setAttribute('aO',new THREE.Float32BufferAttribute(A1,3));ge.computeBoundingSphere();const m=new THREE.Mesh(ge,mat);m.castShadow=m.receiveShadow=true;t.user['dock'+(grp+1)]=m;t.group.add(m);} live.add(t);vis();},
    removeTile(t){live.delete(t);t.user.dock1?.geometry.dispose();t.user.dock2?.geometry.dispose();},setSeason(){vis();}}; }

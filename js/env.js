@@ -3,7 +3,7 @@ import * as THREE from '../lib/three.module.js';
 import {Atmos,sunDir} from './atmos.js';
 import {SunLight} from './sunlight.js';
 import {LK,lookU,GLK} from './look.js';
-import {grade,setGrade,GRADE} from './grade.js';
+import {grade,setMood,stepMood,moodOf,GRADE} from './grade.js';
 import {shadeU} from './clouds.js';
 const {ShaderChunk:SC,UniformsLib,ShaderLib}=THREE;
 // Uniform values shared BY REFERENCE with every material: plain objects survive UniformsUtils.clone() (it only clones three.js types).
@@ -105,12 +105,12 @@ export function createEnv(ctx){
   const curve=l=>{ if(l<=B[0][0])return B[0][1]; for(let i=1;i<B.length;i++) if(l<=B[i][0]){const a=B[i-1],b=B[i],f=(l-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;} return 1; };
   E.compute=()=>{ E.dirty=false; const W=WEATHER[E.weather]||WEATHER.clear,day=DAY[E.season],dst=E.season!=='winter',snow=E.season==='winter';
     sunDir(day,E.time,dst,E.sunDir); sunDir((day+182)%365,E.time+12.6,dst,E.moonDir); if(LK.x&&E.sunDir.y>0){const v=E.sunDir,a=Math.asin(Math.min(1,v.y))*LK.z,h=Math.hypot(v.x,v.z)||1,c=Math.cos(a)/h;v.set(v.x*c,Math.sin(a),v.z*c);} const mus=E.sunDir.y,mum=E.moonDir.y;
-    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; if(LK.x)setGrade(LK.w); E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
+    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; if(LK.x)setMood(moodOf(mus,E.time<12,E.weather,W.ov)); E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
     const sunVis=Math.min(1,Math.max(0,(mus+.018)/.03)); atm.trans(.2,Math.max(mus,.004),t); const Es=t.map((v,c)=>v*sunVis*(LK.x?[1.14,1.05,.92][c]:1));
     const mE=[.75e-6*.72,.75e-6*.86,.75e-6*1.2]; atm.trans(.2,Math.max(mum,.004),t); const mv=Math.min(1,Math.max(0,(mum+.02)/.06)); const Em=t.map((v,c)=>v*mE[c]*mv);
     // sky table for unit solar irradiance (sun + faint moon + night glow)
-    const tw=.55*Math.min(1,Math.max(0,(.03-mus)/.10)); const up=[0,0,0]; for(let y=0;y<LH;y++){const el=(y/(LH-1))**2*Math.PI/2,mu=Math.sin(Math.max(el,.004)); const dOm=Math.cos(el)*(2*y/((LH-1)**2)*Math.PI/2)*(2*Math.PI/LW);
-      for(let x=0;x<LW;x++){const az=x/(LW-1)*Math.PI,o=(y*LW+x)*3; atm.radiance(mu,az,mus,r);
+    const tw=.55*Math.min(1,Math.max(0,(.03-mus)/.10)); const up=[0,0,0]; for(let y=0;y<LH;y++){const el=(y/(LH-1))**2*Math.PI/2,mu=Math.sin(Math.max(el,.004)); const dO=Math.cos(el)*(2*y/((LH-1)**2)*Math.PI/2)*2*Math.PI/((LW-1)**2);
+      for(let x=0;x<LW;x++){const az=(x/(LW-1))**2*Math.PI,o=(y*LW+x)*3,dOm=dO*2*x*(x===LW-1?.5:1); /* finer towards the sun, where the sky changes fast */ atm.radiance(mu,az,mus,r);
         if(mus<.0){ const a2=Math.PI-az; const q=E._q||(E._q=[0,0,0]); atm.radiance(mu,a2,Math.max(mum,.02),q); for(let c=0;c<3;c++) r[c]=Math.max(0,r[c])+q[c]*mE[c]*mv+[.30e-7,.36e-7,.52e-7][c]*(1+1.2*(1-mu)**4); }
         if(tw>0){const l=lum(r);r[0]+=(l*.90-r[0])*tw;r[1]+=(l*.985-r[1])*tw;r[2]+=(l*1.32-r[2])*tw;}
         for(let c=0;c<3;c++){lutF[o+c]=r[c]; up[c]+=r[c]*mu*dOm;} } }
@@ -134,7 +134,7 @@ export function createEnv(ctx){
     u.uSun.value.copy(sun.position); u.uSunCol.value.setRGB(main[0]*k,main[1]*k,main[2]*k,THREE.LinearSRGBColorSpace); u.uSkyCol.value.setRGB(up[0]*k,up[1]*k,up[2]*k,THREE.LinearSRGBColorSpace); u.uGroundCol.value.setRGB(...g,THREE.LinearSRGBColorSpace);
     E.night=Math.min(1,Math.max(0,(-mus-.03)/.14)); u.uNight.value=Math.min(1,Math.max(0,(.06-mus)/.13));
     // haze colours: the table just above the horizon at 0, 90 and 180 degrees from the sun
-    const at=(az,y)=>{const x=Math.round(az/Math.PI*(LW-1)),o=(y*LW+x)*3;return [lutF[o]*k,lutF[o+1]*k,lutF[o+2]*k];}, y=8,a=at(Math.PI/2,y),b0=at(0,y),m45=at(Math.PI/4,y),c0=at(Math.PI,y);
+    const at=(az,y)=>{const x=Math.round(Math.sqrt(az/Math.PI)*(LW-1)),o=(y*LW+x)*3;return [lutF[o]*k,lutF[o+1]*k,lutF[o+2]*k];}, y=8,a=at(Math.PI/2,y),b0=at(0,y),m45=at(Math.PI/4,y),c0=at(Math.PI,y);
     const f=(lum(m45)-lum(a))/Math.max(1e-9,lum(b0)-lum(a)); const p=Math.min(24,Math.max(1.2,Math.log(Math.max(1e-4,Math.min(.95,f)))/Math.log(.7071)));
     const mieB=(6.5e-6*(W.m/3.2))*W.vis*1.6; const set=(o,v,w)=>{o.x=v[0];o.y=v[1];o.z=v[2];o.w=w;};
     set(haze.covHzA.value,a,mieB);set(haze.covHzB.value,b0.map(v=>v*Math.min(1,(5*lum(a)+.4)/lum(b0))),p);set(haze.covHzC.value,c0,0); const sd=E.sunDir,hh=Math.hypot(sd.x,sd.z)||1; set(haze.covHzS.value,[sd.x/hh,1/1100,sd.z/hh],haze.covHzS.value.w||1);
@@ -144,7 +144,7 @@ export function createEnv(ctx){
   // reflections
   let pm=null,rt=null; const envScene=new THREE.Scene(); E.envScene=envScene;
   E.refreshEnv=()=>{ if(!envScene.children.length)return; pm=pm||new THREE.PMREMGenerator(renderer); const old=rt,tm=renderer.toneMapping; renderer.toneMapping=THREE.NoToneMapping; rt=pm.fromScene(envScene,0,.1,100,{size:128}); renderer.toneMapping=tm; scene.environment=rt.texture; scene.environmentIntensity=1; if(old)old.dispose(); E.envAge=0; };
-  let sAge=0; E.update=(dt,cam,ground)=>{ haze.covHzS.value.w=Math.exp(-Math.max(0,cam.position.y-150)/1100); if(E.dirty){const n=performance.now();if(!E._c||n-E._c>110){E._c=n;E.compute();}} E.envAge+=dt; if(E.envAge>1e8||(E.wantEnv&&E.envAge>2)){E.wantEnv=false;E.refreshEnv();}
+  let sAge=0; E.update=(dt,cam,ground)=>{ stepMood(); haze.covHzS.value.w=Math.exp(-Math.max(0,cam.position.y-150)/1100); if(E.dirty){const n=performance.now();if(!E._c||n-E._c>110){E._c=n;E.compute();}} E.envAge+=dt; if(E.envAge>1e8||(E.wantEnv&&E.envAge>2)){E.wantEnv=false;E.refreshEnv();}
     const alt=Math.max(0,cam.position.y-ground),sh=sun.shadow; sh.near0=Math.max(E.near0||24,alt*1.6); sh.dist=Math.max(E.shadowDist*(LK.x&&!LK.y?.7:1),Math.min(900,alt*3.2)); sAge+=dt; if(sh.stale(cam)||sAge>(E.shadowEvery||.12)){renderer.shadowMap.needsUpdate=true;sAge=0;} };
   E.contextLost=()=>{pm=null;rt=null;scene.environment=null;E.envAge=1e9;};
   return E;

@@ -10,13 +10,13 @@ float underCloud(vec3 w){ return covShU.w<=0.?1.:textureLod(covShT,(w.xz-covShU.
 `;
 export function createShafts(ctx, env) {
   const { THREE, u } = ctx, S = { uSh: { value: null }, uM: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uC: { value: new THREE.Vector4(24, 150, 0, 0) }, ...shadeU }, sun = u.uSun;
-  const U = { ...S, uT: { value: new THREE.Vector4() }, uSun: sun, uE: { value: new THREE.Vector3() }, uD: { value: new THREE.Vector4() }, uTime: u.uTime, uNz: { value: ctx.noise || null } };
+  const U = { ...S, uT: { value: new THREE.Vector4() }, uSun: sun, uE: { value: new THREE.Vector3() }, uD: { value: new THREE.Vector4() }, uLk: { value: -1e9 }, uTime: u.uTime, uNz: { value: ctx.noise || null } };
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, uniforms: U,
     vertexShader: `uniform vec4 uT; attribute vec3 aZ; varying vec3 vW; varying vec4 vZ; ${SHADOW}
 void main(){ vec3 v=vec3(position.xy*uT.xy*aZ.z,-aZ.z); vW=(vec4(v,0.)*viewMatrix).xyz; vZ=vec4(aZ,underCloud(cameraPosition)); gl_Position=projectionMatrix*vec4(v,1.); }`,
-    fragmentShader: `precision highp float; varying vec3 vW; varying vec4 vZ; uniform vec3 uSun,uE; uniform vec4 uD; uniform float uTime; uniform sampler2D uNz; ${SHADOW}
+    fragmentShader: `precision highp float; varying vec3 vW; varying vec4 vZ; uniform vec3 uSun,uE; uniform vec4 uD; uniform float uTime,uLk; uniform sampler2D uNz; ${SHADOW}
 float hg(float c,float g){ return .0795775*(1.-g*g)/pow(1.+g*g-2.*g*c,1.5); }
-void main(){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+vZ.z*vec2(17.31,31.77),vec2(.06711056,.00583715)))), k=mix(vZ.x,vZ.y,j)/vZ.z; vec3 r=vW*k,w=cameraPosition+r; float d=length(r), y=w.y-uD.z;
+void main(){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy+vZ.z*vec2(17.31,31.77),vec2(.06711056,.00583715)))), k=mix(vZ.x,vZ.y,j)/vZ.z; vec3 r=vW*k,w=cameraPosition+r; float d=length(r), y=w.y-uD.z; if(w.y<uLk) discard; // behind the surface of the lake
  float t=uD.x*exp(-clamp(y*uD.y,-1.2,30.)); t*=.55+.9*texture2D(uNz,w.xz*.021+vec2(uTime*.006,w.y*.03)).r; if(t<2e-5) discard; float l=inSun(w,d); if(l<=0.) discard;
  float c=dot(r/d,uSun), ph=.72*hg(c,.62)+.022; vec3 q=uE*(l*vZ.w*ph*t*(vZ.y-vZ.x)*(d/vZ.z/k)*exp(-d*uD.x*.8)); gl_FragColor=vec4(1.-exp(-q*uD.w),1.); }` });
   let mesh = null, n = 0; function build() { const N = [0, 0, 10, 14][ctx.quality] || 0; if (N === n) return; n = N; mesh?.geometry.dispose(); mesh?.removeFromParent(); mesh = null; if (!N) return; const g = new THREE.BufferGeometry(), P = [], Z = [], I = [], a = 1.5, b = 78, z = i => a * (b / a) ** (i / N); for (let i = N - 1; i >= 0; i--) { const o = P.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { P.push(x, y, 0); Z.push(z(i), z(i + 1), Math.sqrt(z(i) * z(i + 1))); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aZ', new THREE.Float32BufferAttribute(Z, 3)); g.setIndex(I); mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 960; mesh.name = 'beams'; mesh.visible = false; ctx.scene.add(mesh); }
@@ -32,7 +32,7 @@ void main(){ float r=length(vP); if(r>1.) discard; float a=atan(vP.y,vP.x), f=1.
   return { get mesh() { return mesh; }, glare, U, k: 1,
     update(inside) { const on = LK.x > 0 && LK.y > 0 && !inside, y = sun.value.y, sh = env.sun.shadow, map = sh.map?.depthTexture; build(); if (!on || !map || !env.mainIsSun) { if (mesh) mesh.visible = false; glare.visible = false; return; }
       S.uSh.value = map; for (let i = 0; i < 2; i++) S.uM.value[i].copy(sh._matrices[i]); S.uC.value.set(sh._cascadeData[0].y, sh._cascadeData[1].y, 0, 0); const c = ctx.camera, t = Math.tan(c.fov * Math.PI / 360); U.uT.value.set(t * c.aspect, t, .62 / t * .62, 0); const s = u.uSunCol.value; U.uE.value.set(s.r, s.g, s.b);
-      const mist = env.weather === 'mist', low = Math.min(1, Math.max(0, (.46 - y) / .34)), up = Math.min(1, Math.max(0, (y - .004) / .03)), am = env.time < 11 ? 1 : .72, k = (mist ? .0052 : .0040 * low * am) * up * (1 - env.ov * (mist ? 0 : 1)) * this.k;
-      if (mesh) { mesh.visible = k > 1.5e-4; const g = (ctx.height(c.position.x, c.position.z) ?? c.position.y - 1.6); U.uD.value.set(k, mist ? .06 : .045, g, 1.5); }
+      const mist = env.weather === 'mist', low = Math.min(1, Math.max(0, (.46 - y) / .34)), up = Math.min(1, Math.max(0, (y - .004) / .03)), am = env.time < 11 ? 1 : .72, k = (mist ? .0030 : .0040 * low * am) * up * (1 - env.ov * (mist ? 0 : 1)) * this.k;
+      if (mesh) { mesh.visible = k > 1.5e-4; const g = (ctx.height(c.position.x, c.position.z) ?? c.position.y - 1.6); U.uD.value.set(k, mist ? .06 : .045, g, 1.5); const p = c.position; U.uLk.value = p.x > 0 && p.x < 2460 && p.z > -830 && p.z < 1380 && p.y > 155.9 ? 155.95 : -1e9; }
       G.uG.value = (1 - env.ov) * (mist ? .45 : .9) * Math.min(1, U.uE.value.length() * .5); glare.visible = G.uG.value > .02; } };
 }

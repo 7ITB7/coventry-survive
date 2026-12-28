@@ -49,7 +49,7 @@ vec4 lakeNew(vec3 V,float d,vec2 p,float dep){
  vec4 gs=texture2D(tNoise,p/540.+vec2(uTime*.0031,uTime*.0017)); float wind=uWindA*mix(.42,1.30,smoothstep(.36,.68,gs.r))*mix(.30,1.,smoothstep(.1,2.4,dep)), nr=1./(1.+d*.035);
  vec2 a1=texture2D(tN,p/14.3+vec2(uTime*.017,uTime*.011)).ba-.5, a2=texture2D(tN,p.yx/5.3+vec2(-uTime*.026,uTime*.019)).ab-.5, a3=texture2D(tN,vec2(p.x*.8+p.y*.6,p.y*.8-p.x*.6)/1.55+vec2(uTime*.057,-uTime*.041)).ba-.5;
  float big=step(1e-4,uWt.y); vec2 n=a1*mix(.75,.30,big)+a2*.90+a3*.80*nr; float ns=.36*wind; vec2 fp=fwidth(p); vec3 sl=waveSlope(p,dep,max(fp.x,fp.y)); vec3 N=normalize(vec3(n.x*ns-sl.x,1.,n.y*ns-sl.y)); float ndv=clamp(dot(-V,N),0.,1.), rough=(ns+uWt.y*.09)*(.35+.65*smoothstep(0.,240.,d));
- vec3 R=reflect(V,N); R.y=abs(R.y)+.004+rough*.05; R=normalize(R); float F=.02+.98*pow(1.-ndv,5.)/(1.+rough*4.5);
+ vec3 R=reflect(V,N); { float m=mix(.004,.26*rough,big); R.y=mix(abs(R.y)+rough*.05,sqrt(R.y*R.y+m*m),big)+.004; } R=normalize(R); float F=.02+.98*pow(1.-ndv,5.)/(1.+rough*4.5);
  float nt=max(uNight,uOv*.9); vec3 hz=skyNew(skyLut(normalize(vec3(R.x,.015,R.z))),vec3(0.,.015,0.),nt), sky=skyNew(skyLut(R)*1.12,R,nt);
  if(uOv<.5&&uDomR.z>.5){ vec4 c=domLit(textureLod(uDome,domUv(R),2.+rough*9.),R,uKeyD,uKeyE,uAmb,hz); sky=mix(sky,c.rgb,c.a*.94); }
  float block=0.; vec3 tree=uTree*(uAmb*.42+uSunE*.15)*.31831;

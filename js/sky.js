@@ -4,7 +4,7 @@ import {LK,lookU} from './look.js';
 import {createClouds} from './clouds.js';
 const VS=`varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.); gl_Position=p.xyww; gl_Position.z*=.9999995; }`;
 export const SKYFN=`uniform sampler2D uLut; uniform vec4 uAz; // xy = sun azimuth dir, z = how much the film's own blue counts, w = how far the sky is held back (env.js)
-vec3 skyLut(vec3 d){ float l=length(d.xz); float c=l>1e-4?clamp(dot(d.xz/l,uAz.xy),-1.,1.):0.; float e=asin(clamp(d.y,0.,1.))/1.5707963; return texture2D(uLut,vec2((acos(c)/3.14159265*63.+.5)/64.,(sqrt(e)*47.+.5)/48.)).rgb; }`;
+vec3 skyLut(vec3 d){ float l=length(d.xz); float c=l>1e-4?clamp(dot(d.xz/l,uAz.xy),-1.,1.):0.; float e=asin(clamp(d.y,0.,1.))/1.5707963; return texture2D(uLut,vec2((sqrt(acos(c)*.31830989)*63.+.5)/64.,(sqrt(e)*47.+.5)/48.)).rgb; }`;
 /** the clouds of the new look: one round picture of a whole sky (middle = straight up, rim = horizon). Costs one look-up instead of a march.
  *  uDomR.z = 2: the living sky from clouds.js (red = sunlight that comes out of the cloud, green = light from the sky, blue = how high up, alpha = cover; xy = drift, w = closed grey lid).
  *  uDomR.z = 1: a ready-made picture for slow phones (red = light from the left, green = light from the right, blue = light from above, alpha = cover; xy = turn). */
