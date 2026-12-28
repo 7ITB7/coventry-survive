@@ -4,7 +4,7 @@
 // It costs nothing while nothing moves fast: then the picture is not touched at all.
 import * as THREE from '../lib/three.module.js';
 import { LK } from './look.js';
-const OPEN = .0145; // seconds the shutter is open
+const OPEN = 1 / 48; // seconds the shutter is open: what a film camera does
 export function createMotion(ctx, app) {
   const R = ctx.renderer, scene = new THREE.Scene(), cam0 = new THREE.Camera(); scene.matrixWorldAutoUpdate = false; let tex = null, w = 0, h = 0, last = null, has = false, bad = false, k = 0;
   const U = { t: { value: null }, uT: { value: new THREE.Vector4() }, uR: { value: new THREE.Vector3() }, uM: { value: new THREE.Vector3() }, uG: { value: new THREE.Vector4() }, uD: { value: new THREE.Vector3() }, uP: { value: new THREE.Vector2() }, uS: { value: new THREE.Vector2(1, 1) }, uPx: { value: new THREE.Vector2(1, 1) }, uMVP: { value: new THREE.Matrix4() } };
@@ -33,7 +33,7 @@ void main(){ vec2 s=v*uT.xy; vec3 r=vec3(s,-1.); float g=dot(uG.xyz,r), D=g<-1e-
     // a slow walk and a steady hand leave no trace
     const v = go.length(), t = turn.length(), want = Math.max(Math.min(1, Math.max(0, (v - 5.5) / 6)), Math.min(1, Math.max(0, (t - .9) / 2))); k = O.force || k + (want - k) * (1 - Math.exp(-dt * 14)); O.k = k; if (k < .06) return;
     try { const cv = R.domElement, W = cv.width, H = cv.height; if (!tex || W !== w || H !== h) { tex?.dispose(); tex = new THREE.FramebufferTexture(W, H); tex.format = THREE.RGBFormat; tex.internalFormat = 'RGB8'; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = false; w = W; h = H; U.t.value = tex; }
-      R.setRenderTarget(null); R.copyFramebufferToTexture(tex); const pm = c.projectionMatrix.elements, ty = 1 / pm[5], tx = 1 / pm[0]; U.uT.value.set(tx, ty, W, H); U.uP.value.set(pm[10], pm[14]); U.uS.value.set(k, 0); Q2.copy(Q).invert(); U.uR.value.copy(turn).multiplyScalar(OPEN * .68); // turning is what you aim with: less U.uM.value.copy(go).applyQuaternion(Q2).multiplyScalar(OPEN);
+      R.setRenderTarget(null); R.copyFramebufferToTexture(tex); const pm = c.projectionMatrix.elements, ty = 1 / pm[5], tx = 1 / pm[0]; U.uT.value.set(tx, ty, W, H); U.uP.value.set(pm[10], pm[14]); U.uS.value.set(k, 0); Q2.copy(Q).invert(); U.uR.value.copy(turn).multiplyScalar(OPEN * .47); /* turning is what you aim with: less */ U.uM.value.copy(go).applyQuaternion(Q2).multiplyScalar(OPEN);
       // the ground as a plane: its tilt from the land ahead, its distance from the height of the eye
       const gy = ctx.height(P.x, P.z) ?? P.y - 1.6, l = Math.hypot(go.x, go.z), dx = l > .5 ? go.x / l : 0, dz = l > .5 ? go.z / l : 0, r = 9, a = (ctx.height(P.x + dx * r, P.z + dz * r) ?? gy) - gy; up.set(-dx * a / r, 1, -dz * a / r).normalize().applyQuaternion(Q2); U.uG.value.set(up.x, up.y, up.z, Math.max(.5, P.y - gy));
       const b = own(); box.visible = !!b; if (b) { M.compose(SC.set(b.x, b.y, b.z), Q2.setFromEuler(E.set(0, -b.h, 0)), up.set(b.a, b.b, b.c)); U.uMVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).multiply(M); }
