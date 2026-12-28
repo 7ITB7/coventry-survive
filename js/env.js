@@ -136,7 +136,7 @@ export function createEnv(ctx){
     const at=(az,y)=>{const x=Math.round(Math.sqrt(az/Math.PI)*(LW-1)),o=(y*LW+x)*3;return [lutF[o]*k,lutF[o+1]*k,lutF[o+2]*k];}, y=8,a=at(Math.PI/2,y),b0=at(0,y),m45=at(Math.PI/4,y),c0=at(Math.PI,y);
     const f=(lum(m45)-lum(a))/Math.max(1e-9,lum(b0)-lum(a)); const p=Math.min(24,Math.max(1.2,Math.log(Math.max(1e-4,Math.min(.95,f)))/Math.log(.7071)));
     const mieB=(6.5e-6*(W.m/3.2))*W.vis*1.6; const set=(o,v,w)=>{o.x=v[0];o.y=v[1];o.z=v[2];o.w=w;};
-    set(haze.covHzA.value,a,mieB);set(haze.covHzB.value,b0.map(v=>v*Math.min(1,(5*lum(a)+.4)/lum(b0))),p);set(haze.covHzC.value,c0,0); const sd=E.sunDir,hh=Math.hypot(sd.x,sd.z)||1; set(haze.covHzS.value,[sd.x/hh,1/1100,sd.z/hh],haze.covHzS.value.w||1);
+    const pl=LK.x&&E.weather==='mist'?.55:0,pale=v=>{const l=lum(v)*pl;return v.map(q=>q*(1-pl)+l);}; /* mist is white, whatever color the sun has */ set(haze.covHzA.value,pale(a),mieB);set(haze.covHzB.value,pale(b0.map(v=>v*Math.min(1,((pl?3:5)*lum(a)+.4)/lum(b0)))),p);set(haze.covHzC.value,pale(c0),0); const sd=E.sunDir,hh=Math.hypot(sd.x,sd.z)||1; set(haze.covHzS.value,[sd.x/hh,1/1100,sd.z/hh],haze.covHzS.value.w||1);
     const mist=E.weather==='mist'?LK.x?.0088:.0032:0; set(haze.covMist.value,[mist,LK.x?1/13:1/9,LK.x&&E.mistY!=null?E.mistY:163],1.3);
     {const q=at(Math.PI*.6,24);haze.covHzW.value.x=q[0];haze.covHzW.value.y=q[1];haze.covHzW.value.z=q[2];} scene.fog.color.setRGB(...a,THREE.LinearSRGBColorSpace); E.sunHoriz=[sd.x/hh,sd.z/hh]; E.envAge=1e9; renderer.shadowMap.needsUpdate=true; for(const f of E.listeners) f(E);
   };
