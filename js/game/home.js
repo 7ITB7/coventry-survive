@@ -21,8 +21,8 @@ const SCENE = [['watchtower', 3065.9, -810.6, -1.57], ['watchtower', 3088, -832.
 const GEAR = [at('bed', -10.7, -6.6, OUT), at('workbench', -8.6, -8.25, OUT), at('stash', -5.9, -8.25, OUT), at('campfire', 8.8, 6.3, 0), at('barrel', 11.85, -2.6, OUT), at('barrel', 11.85, -3.5, OUT), ['planter', 3095.9, -820.5, .785], ['planter', 3097.6, -818.8, .785], ['spikes', 3064.1, -815.5, NW], ['spikes', 3067.6, -819, NW], ['spikes', 3071.1, -822.5, NW], ['spikes', 3084.6, -836, NW]];
 const turn = a => +Math.atan2(Math.sin(a), Math.cos(a)).toFixed(2);
 export const RIDES0 = [['quad', 'red', ...place(-4.5, 8.8), turn(LEFT - .3)], ['dirt', 'green', ...place(-4.4, 6.9), turn(LEFT - .2)]];
-const GUNS = ['ar15', 'mp5', 'shotgun', 'scoped', 'pistol', 'crossbow'], AMMO = { ammo556: 180, ammo9: 150, shells: 40, ammo30: 40, xbolt: 16, molotov: 3, pipebomb: 2, bandage: 3, water: 2, beans: 2 };
-const SHELF = { ammo556: 240, ammo9: 200, shells: 60, ammo30: 60, xbolt: 20, wood: 60, nails: 90, scrap: 24, parts: 6, cloth: 14, rope: 3, gas: 2, seeds: 4, beans: 6, water: 6, bandage: 5, pipebomb: 3 };
+const GUNS = ['ar15', 'mp5', 'shotgun', 'scoped', 'rpg', 'pistol', 'crossbow'], AMMO = { ammo556: 180, ammo9: 150, shells: 40, ammo30: 40, rocket: 4, xbolt: 16, molotov: 3, pipebomb: 2, bandage: 3, water: 2, beans: 2 };
+const SHELF = { ammo556: 240, ammo9: 200, shells: 60, ammo30: 60, rocket: 10, xbolt: 20, wood: 60, nails: 90, scrap: 24, parts: 6, cloth: 14, rope: 3, gas: 2, seeds: 4, beans: 6, water: 6, bandage: 5, pipebomb: 3 };
 
 /** the wall line as pieces of about three meters, outside to the left of their direction, with the gates in it */
 export function pieces() {
@@ -30,6 +30,10 @@ export function pieces() {
     const ax = YARD[i * 2], az = YARD[i * 2 + 1], j = (i + 1) % n, bx = YARD[j * 2], bz = YARD[j * 2 + 1], L = hyp(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L, at = t => [r2(ax + dx * t), r2(az + dz * t)], C = [];
     GATES.forEach((g, k) => { const t = (g.x - ax) * dx + (g.z - az) * dz, d = Math.abs((g.x - ax) * dz - (g.z - az) * dx); if (t > 0 && t < L && d < 1.5) C.push([t - g.w / 2 - EDGE, t + g.w / 2 + EDGE, k]); }); C.sort((p, q) => p[0] - q[0]); let s = 0; const run = (u, v) => { const m = Math.max(1, Math.round((v - u) / 3)); for (let q = 0; q < m; q++) { const [x0, z0] = at(u + (v - u) * q / m), [x1, z1] = at(u + (v - u) * (q + 1) / m); O.push({ x0, z0, x1, z1, hp: 100, f: 1 }); } };
     for (const [u, v, k] of C) { if (u - s > .25) run(s, u); const [x0, z0] = at(u), [x1, z1] = at(v); O.push({ x0, z0, x1, z1, hp: 100, f: 1, gate: 1, g: k }); s = v; } if (L - s > .25) run(s, L); } return O;
+}
+/** the rocket launcher came later: a game that already has the starting guns gets it once, with rockets in the bag and more in the locker. True = it was added now */
+export function launcher(G) {
+  if (G.vs || G.tube || !G.kit) return false; G.tube = 1; const had = G.wp.some(w => w.id === 'rpg'); if (!had) G.wp.push({ id: 'rpg', dur: 0 }); if (!G.mag.rpg) G.mag.rpg = WEAPONS.rpg.mag; G.bag.rocket = (G.bag.rocket || 0) + AMMO.rocket; (G.stash ||= {}).rocket = (G.stash.rocket || 0) + SHELF.rocket; return !had;
 }
 /** the pickup you came with: one of your rides, but it can not be lost. Whatever hits it, parts bring it back */
 export const pickup = (x, z, a, hp = 100, fuel = 34) => ({ k: 'car', c: 'oldpick', truck: 1, own: 1, x: r2(x), z: r2(z), a: r2(a), hp: Math.round(hp), fuel: Math.round(fuel), pc: [.10, .20, .20], ag: 11, sd: .37, fl: 0, ft: 0, ng: 0, at: [Math.round(x), Math.round(z)] });
@@ -46,7 +50,7 @@ export function moveInto(G) {
   const under = p => p && typeof p.x === 'number' && [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]].some(([a, b]) => inYard(p.x + a, p.z + b)); if (under(G)) { G.x = DOOR.x; G.z = DOOR.z; G.h = DOOR.h; } if (under(G.start)) G.start = { ...DOOR }; let k = 0; for (const r of G.rides || []) if (r.air == null && under(r)) { if (r.k === 'car') { Object.assign(r, { x: 3067, z: -833.2, a: .97 }); continue; } const [, , x, z, a] = RIDES0[k++ % 2]; Object.assign(r, { x: x + (k > 2 ? 1.8 * (k - 2) : 0), z, a }); }
   const put = (o, L) => { for (const k in L) o[k] = (o[k] || 0) + L[k]; }; put(G.stash ||= {}, SHELF);
   for (const id of GUNS) { if (!G.wp.some(w => w.id === id)) G.wp.push({ id, dur: 0 }); G.mag[id] = WEAPONS[id].mag; } if (!G.wp.some(w => w.id === 'machete')) G.wp.push({ id: 'machete', dur: WEAPONS.machete.dur }); put(G.bag, AMMO);
-  const best = (a, id) => !a || WEAPONS[a].rank < WEAPONS[id].rank ? id : a; G.gun = best(G.gun, 'ar15'); G.melee = best(G.melee, 'machete'); if (G.eq === 'fists') G.eq = G.gun;
+  G.tube = 1; const best = (a, id) => !a || WEAPONS[a].rank < WEAPONS[id].rank ? id : a; G.gun = best(G.gun, 'ar15'); G.melee = best(G.melee, 'machete'); if (G.eq === 'fists') G.eq = G.gun;
 }
 
 export default function createHome(L) {
