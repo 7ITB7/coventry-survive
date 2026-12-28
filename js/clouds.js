@@ -47,7 +47,7 @@ void main(){ vec2 v=gl_FragCoord.xy/uP.x*2.-1.; float r=length(v); oC=vec4(.62,.
   float od=0.,l=.045; vec3 g=p,up=uC.w>.5?normalize(uS*vec3(.6,1.,.6)+vec3(0.,.8,0.)):uS; float gh=h; for(int j=0;j<5;j++){ g+=up*l; gh+=up.y*l/uC.y; od+=dens(g,gh,j<2?fine:0.)*l; l*=1.75; }
   float e=uC.z*k*ds, tr=exp(-e), s=uC.w>.5?2./(1.+.20*od*uC.z):dot(ph,exp(-od*uC.z*vec3(1.,.32,.062)));
   if(uC.w<.5) s*=mix(1.,1.-exp(-(k*uC.z*.16+od*uC.z*2.)),.42*sat(.5-cs*.7)); // edges seen with the sun behind you are a little darker
-  float w=T*(1.-tr); L+=w*s; A+=w*mix(.40,1.,sat(h*1.15))*(.78+.44*n)*(.55+.45*exp(-k*2.))*(.72+.28*exp(-od*uC.z*.05));  Hm+=w*h; W+=w; T*=tr; t+=ds; }
+  float w=T*(1.-tr); L+=w*s; A+=w*mix(.55,1.,sat(h*1.15))*(.78+.44*n)*(.55+.45*exp(-k*2.))*(.72+.28*exp(-od*uC.z*.05));  Hm+=w*h; W+=w; T*=tr; t+=ds; }
  if(W<1e-4) return; oC=vec4(sqrt(sat(L/W*.5)),sat(A/W),sat(Hm/W),1.-T); }`;
 /** how much sun gets through to the ground: one flat picture of the land around, 14 km wide */
 const SHADE = HEAD + FIELD + `uniform vec4 uP; // picture size, width in km, lowest sun
@@ -56,7 +56,7 @@ void main(){ vec2 g=(gl_FragCoord.xy/uP.x-.5)*uP.y; vec3 s=normalize(vec3(uS.x,m
 const shade = new THREE.WebGLRenderTarget(384, 384, { depthBuffer: false, type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
 { const t = shade.texture; t.colorSpace = THREE.NoColorSpace; t.isRenderTargetTexture = false; t.clone = function () { return this; }; } // three.js would leave it out of the materials otherwise
 export const shadeU = { covShT: { value: shade.texture }, covShU: { value: { x: 0, y: 0, z: 0, w: 0 } } };
-const WIND = [.0158, .0051], MID = 1.7, WIDE = 14, FREE = { clear: [.42, 2.2, 42, .72], hazy: [.40, 1.3, 30, .5], mist: [.36, 1.2, 30, .4] };
+const WIND = [.0158, .0051], MID = 1.7, WIDE = 14, FREE = { clear: [.375, 2.0, 40, .72], hazy: [.40, 1.3, 30, .5], mist: [.36, 1.2, 30, .4] };
 /** size of the round picture, steps along a ray, pieces per side, size of the noise, by quality 1..3 */
 const LEVEL = [null, [1024, 30, 10, 96], [1536, 34, 12, 128], [2048, 36, 14, 128]];
 export function createClouds(ctx, env) {
