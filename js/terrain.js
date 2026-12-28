@@ -100,7 +100,7 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float ix,out vec2 n){ vec4 k=uCls[c]; fl
   // sun flecks that reach the ground through gaps in the crowns
   float sh=gShade*(1.-uWint*.7); if(sh>.35&&d<120.){ vec2 q=vLoc+uSunK.xz*3.; float a=texture2D(tNoise,q/7.1).g*.55+texture2D(tNoise,q.yx/2.9+.2).r*.45; float fl=smoothstep(.555,.66,a+(1.-sh)*.10)*smoothstep(120.,60.,d)*(1.-k); reflectedLight.directDiffuse+=diffuseColor.rgb*.31831*uSunC*max(dot(normalize(vWN),uSunK),0.)*fl*.55*(1.-.72*covLook.x); }
   // leaves, wet dirt and stones shine a little towards a low sun
-  if(covLook.y>.5&&gSp>.01){ vec3 V=normalize(vViewPosition),Hv=normalize(V+directLight.direction); float nh=saturate(dot(normal,Hv)),a2=gRg*gRg*gRg*gRg,q=nh*nh*(a2-1.)+1.,F=.04+.96*pow(1.-saturate(dot(V,Hv)),5.); reflectedLight.directDiffuse+=directLight.color*min(a2/(3.1416*q*q),6.)*F*.30*saturate(dot(normal,directLight.direction)*2.)*gSp*(1.-gSnow); }
+  if(covLook.y>.5&&gSp>.01){ vec3 V=normalize(vViewPosition),hv=V+directLight.direction; float hh=max(dot(hv,hv),1e-4),nh=max(dot(normal,hv),0.),a2=gRg*gRg*gRg*gRg,q=nh*nh/hh*(a2-1.)+1.,f=1.-sqrt(hh)*.5,F=.04+.96*f*f*f*f*f; reflectedLight.directDiffuse+=directLight.color*min(a2/(3.1416*q*q),6.)*F*.30*saturate(dot(normal,directLight.direction)*2.)*gSp*(1.-gSnow); }
   // light scattered through grass and snow softens the terminator
   #ifdef COV_NRM
   #endif

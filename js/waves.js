@@ -16,8 +16,8 @@ float waveGust(vec2 p){ return uWt.y*(.78+.22*sin(p.x*.021+p.y*.013-uWt.x*.19)+.
 vec3 waveMove(vec2 p,float dep,float r){ if(uWt.y<=0.) return vec3(0.); float g=waveGust(p)*smoothstep(.10,1.5,dep)*smoothstep(74.,50.,r); vec3 o=vec3(0.); if(g<=0.) return o;
  for(int i=0;i<${N};i++){ vec4 w=uWv[i]; float k=length(w.xy),f=dot(w.xy,p)-w.w*uWt.x,a=w.z*g*smoothstep(1.35,.7,r*.052*k); o.y+=a*cos(f); o.xz-=w.xy/k*(a*${STEEP}*sin(f)); } return o; }
 /** slope of the surface (xy) and height above the middle (z), foot = size of a pixel on the water */
-vec3 waveSlope(vec2 p,float dep,float foot){ if(uWt.y<=0.) return vec3(0.); float g=waveGust(p)*smoothstep(.10,1.5,dep); vec3 o=vec3(0.); float j=1.;
- for(int i=0;i<${N};i++){ vec4 w=uWv[i]; float f=dot(w.xy,p)-w.w*uWt.x,k=length(w.xy),a=w.z*g*(1.-smoothstep(.16,.42,foot*k*.159)); o.xy-=w.xy*(a*sin(f)); o.z+=a*cos(f); j-=${STEEP}*a*k*cos(f); } o.xy/=max(j,.35); return o; }
+vec3 waveSlope(vec2 p,float dep,float foot){ if(uWt.y<=0.||foot>3.7) return vec3(0.); float g=waveGust(p)*smoothstep(.10,1.5,dep); vec3 o=vec3(0.); float j=1.;
+ for(int i=0;i<${N};i++){ vec4 w=uWv[i]; float k=length(w.xy),s=foot*k*.159; if(s>.42) break; float f=dot(w.xy,p)-w.w*uWt.x,a=w.z*g*(1.-smoothstep(.16,.42,s)); o.xy-=w.xy*(a*sin(f)); o.z+=a*cos(f); j-=${STEEP}*a*k*cos(f); } o.xy/=max(j,.35); return o; }
 `;
 const afloat = new Map();
 export const waves = {

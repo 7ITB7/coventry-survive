@@ -11,14 +11,13 @@ const V=()=>({x:0,y:0,z:0,w:0});
 lookU.covGrade={value:grade};
 export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()},covB:{value:new Float32Array(48)},...shadeU,...lookU}; haze.covHeadO.value.y=-.55;
 export function patchShaders(){
-  SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW; uniform vec4 covB[12];\n#endif';
-  SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#endif';
+  // vFogW = from the eye to the point, vFogQ.w = how much sun comes through the clouds there. Their shadows are wide and soft, so asking once per corner is enough (clouds.js)
+  SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec4 vFogQ; uniform vec4 covB[12],covShU; uniform sampler2D covShT;\n#define vFogW vFogQ.xyz\n#endif';
+  SC.fog_vertex='#ifdef USE_FOG\n vFogQ=vec4(mvPosition.xyz*mat3(viewMatrix),1.); if(covShU.w>0.) vFogQ.w=1.-covShU.w*(1.-textureLod(covShT,(vFogQ.xz+cameraPosition.xz-covShU.xy)*covShU.z+.5,0.).r);\n#endif';
   SC.fog_pars_fragment=GLK+`#ifdef USE_FOG
- varying vec3 vFogW; uniform vec3 fogColor; uniform vec4 covHzA,covHzB,covHzC,covHzS,covMist,covHead,covHeadO;
- #define vFogDepth length(vFogW)
- uniform sampler2D covShT; uniform vec4 covShU;
- // the shadows of the clouds, which wander over the land (clouds.js)
- float covSun(){ if(covShU.w<=0.) return 1.; return 1.-covShU.w*(1.-textureLod(covShT,(vFogW.xz+cameraPosition.xz-covShU.xy)*covShU.z+.5,0.).r); }
+ varying vec4 vFogQ; uniform vec3 fogColor; uniform vec4 covHzA,covHzB,covHzC,covHzS,covMist,covHead,covHeadO;
+#define vFogW vFogQ.xyz
+#define vFogDepth length(vFogQ.xyz)
  #ifdef COV_BREAK
  uniform vec4 covB[12]; float covChar=0.;
  void covCut(){ if(covB[0].w<=0.) return; vec3 w=vFogW+cameraPosition; for(int i=0;i<12;i++){ vec4 b=covB[i]; if(b.w<=0.) return; vec3 d=w-b.xyz; float q=dot(d,d); if(q>b.w*b.w*4.) continue; q=sqrt(q)/b.w; float n=1.+.13*sin(w.x*7.3+w.y*3.1)*sin(w.y*8.1+w.z*2.7)+.09*sin(w.z*17.+w.y*13.)*sin(w.x*15.); if(q<n*.86) discard; covChar=max(covChar,smoothstep(1.9,.9,q*(2.-n))); } }
@@ -73,7 +72,7 @@ if(covLook.x<.5){ vec3 cW=vec3(.2126,.7152,.0722), cE=totalEmissiveRadiance, cL=
   float bm=covHead.w>0.? smoothstep(.0,.35,al)*exp(-pow(sd/.42,2.))*smoothstep(.035,-.03,el)*exp(-pow(min(el+.05,0.)/.26,2.)) : smoothstep(.0,.2,al)*exp(-(sd*sd+el*el)/.055);
   if(bm>.002){ directLight.visible=true; directLight.direction=normalize(hp+(viewMatrix*vec4(0.,.32,0.,0.)).xyz); directLight.color=vec3(1.,.93,.80)*abs(covHead.w)*bm/(1.+hd*hd/260.); RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); } }
 #endif`);
-  SC.lights_fragment_begin=SC.lights_fragment_begin.replace('getSunLightInfo( sunLight, directLight );','getSunLightInfo( sunLight, directLight );\n#ifdef USE_FOG\n directLight.color *= covSun();\n#endif'); if(!SC.lights_fragment_begin.includes('covSun')) console.warn('cloud shadow patch failed');
+  SC.lights_fragment_begin=SC.lights_fragment_begin.replace('getSunLightInfo( sunLight, directLight );','getSunLightInfo( sunLight, directLight );\n#ifdef USE_FOG\n directLight.color *= vFogQ.w;\n#endif'); if(!SC.lights_fragment_begin.includes('vFogQ')) console.warn('cloud shadow patch failed');
   // a surface turned away from the sun is dark anyway, so its shadow is not looked up (COV_LIT: how far light wraps around it, for leaves and skin)
   SC.lights_fragment_begin='#ifndef COV_LIT\n#define COV_LIT 0.\n#endif\n'+SC.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getSunShadow(','( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > COV_LIT ) ? getSunShadow(');
   // leaves and blades are busy enough that two looks into the shadow map do instead of five (COV_SH2: where)

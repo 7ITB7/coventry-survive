@@ -84,7 +84,7 @@ export function createClouds(ctx, env) {
   let lx = null, lz = 0; /** somebody who is suddenly somewhere else keeps the sky he had: the field of clouds moves along */
   const jump = () => { const c = ctx.camera.position; if (lx !== null && Math.hypot(c.x - lx, c.z - lz) > 70) { seed[0] -= (c.x - lx) / 1000; seed[1] -= (c.z - lz) / 1000; } lx = c.x; lz = c.z; };
   O.update = (dt, busy) => { jump(); if (!O.on || bad) return; try { setup(); const D = V.depth; if (slice < D) { for (let n = ctx.loading ? 12 : 6; n > 0 && slice < D; n--) { NU.uN.value.y = slice; draw(V, nm, slice++); } return; }
-      if (key !== env.weather + ctx.season || now && !rush && now.D.dot(env.cloudD) < .985) { rush = !!now; begin(); } else if (!wip) { if (now && time() - t0 < 1.4) { O.show(dt); return; } begin(); } // the weather or the hour jumps: hurry
+      if (key !== env.weather + ctx.season || now && !rush && now.D.dot(env.cloudD) < .985) { rush = !!now; begin(); } else if (!wip) { if (now && time() - t0 < (lv === LEVEL[1] ? 2.8 : 2.1)) { O.show(dt); return; } begin(); } // the weather or the hour jumps: hurry
       for (let n = !now ? 6 : rush ? 6 : busy ? 1 : 2; n > 0 && wip; n--) if (piece()) rush = false; O.show(dt); } catch (e) { bad = true; O.bad = true; console.warn('clouds', e); R.setRenderTarget(null); free(); } };
   return O;
 }

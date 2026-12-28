@@ -158,7 +158,7 @@ void main(){ vec2 q=gl_PointCoord-.5; float a=smoothstep(.25,.05,dot(q,q))*vA; g
   // --- visibility, context loss
   document.addEventListener('visibilitychange',()=>{ if(document.hidden){running=false;emit('pause');}else{emit('resume');if(!frozen){running=true;last=performance.now();requestAnimationFrame(tick);}} });
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();running=false;stream?.pause(true);emit('contextlost');});
-  canvas.addEventListener('webglcontextrestored',()=>{setTimeout(()=>{try{env.contextLost();}catch{} env.dirty=true;const sh=env.sun.shadow;sh.map=null;stream?.clear();stream?.pause(false);running=true;last=performance.now();requestAnimationFrame(tick);emit('contextrestored');},50);});
+  canvas.addEventListener('webglcontextrestored',()=>{setTimeout(()=>{try{env.contextLost();app.blur?.lost();app.terrain?.rain?.lost();}catch{} env.dirty=true;const sh=env.sun.shadow;sh.map=null;stream?.clear();stream?.pause(false);running=true;last=performance.now();requestAnimationFrame(tick);emit('contextrestored');},50);});
 
   // --- fallback camera until travel.js exists: drag to look, WASD/arrows or two fingers to move
   function freeLook(){ let y=0,p=0,x=0,z=0,up=1.6,act=true; const K={},pt=new Map(); let lp=0;

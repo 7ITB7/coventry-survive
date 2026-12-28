@@ -131,7 +131,7 @@ void RE_Direct_Tree( const in IncidentLight directLight, const in vec3 geometryP
   vec3 tr=material.diffuseColor*vec3(1.35,1.42,.62)*(.30*saturate(.35-nl)+.95*back*back*back)*gLeaf*(1.-uSnowT*.6);
   float ao=mix(.42,1.,gAO);
   // the waxy skin of a leaf: it glances white where the sun, the leaf and the eye line up
-  float sh=0.; if(covLook.y>.5&&nl>0.){ float nh=saturate(dot(geometryNormal,normalize(directLight.direction+geometryViewDir))), q=nh*nh*(-.955)+1.; sh=.0143/(q*q)*(.04+.96*pow(1.-saturate(dot(geometryViewDir,normalize(directLight.direction+geometryViewDir))),5.))*gLeaf*(.25+1.5*gVar*gVar)*(1.-.6*uSnowT); }
+  float sh=0.; if(covLook.y>.5&&nl>0.){ vec3 hv=directLight.direction+geometryViewDir; float hh=max(dot(hv,hv),1e-4), nh=max(dot(geometryNormal,hv),0.), q=1.-.955*nh*nh/hh, f=1.-sqrt(hh)*.5; sh=.0143/(q*q)*(.04+.96*f*f*f*f*f)*gLeaf*(.25+1.5*gVar*gVar)*(1.-.6*uSnowT); }
   reflectedLight.directDiffuse += directLight.color*((w*material.diffuseColor+tr*.75)*RECIPROCAL_PI+min(sh,.30)*.55)*ao*mix(1.,.24,gOcc*smoothstep(uShadeFar*.55,uShadeFar*.95,vX.w));
 }
 #undef RE_Direct
