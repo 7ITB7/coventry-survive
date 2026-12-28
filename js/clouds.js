@@ -18,34 +18,36 @@ void main(){ vec3 p=vec3(gl_FragCoord.xy,uN.y+.5)/uN.x; float q=per(p,4,1u)*.62+
 const FIELD = `uniform sampler3D uV; uniform vec4 uO,uC; uniform vec3 uS; // uO: where the observer is over the field (x, z), slow change, seed. uC: cover, height of the tops, thickness, 1 = closed layer
 const float RE=6360.;
 float sat(float x){ return clamp(x,0.,1.); }
-/** how strong the heap of cloud over this spot is */
-float heap(vec2 q){ float a=textureLod(uV,vec3(q/9.6,uO.z*.05+.27),0.).r,b=textureLod(uV,vec3(q/37.+.31,.71),0.).r; float c=a*.72+b*.50; return smoothstep(1.10-uC.x*.62,1.42-uC.x*.62,c); }
-float dens(vec3 p,float h,float fine){ if(h<=0.||h>=1.) return 0.;
- if(uC.w>.5){ float n=textureLod(uV,vec3(p.x,p.y*.7-uO.z,p.z)/3.3,0.).r,m=textureLod(uV,vec3(p.x*.8,uO.z*.3,p.z)/13.,0.).r,e=textureLod(uV,vec3(p.x+uO.z*.2,p.y,p.z)/1.3,0.).g; // a grey lid with a lumpy underside, thinner here and there
-  float b=.03+.62*(1.-n)*(.4+1.1*m)+.20*(e-.5)*fine; return sat((h-b)*3.6)*smoothstep(1.,.72,h)*(.10+1.30*sat(m*1.9-.62)); }
- float c=heap(p.xz); if(c<=0.) return 0.;
- float n=textureLod(uV,vec3(p.x,p.y*1.1-uO.z,p.z)/2.7,0.).r, s=c*1.10-pow(h,.80)*1.22+(n-.50)*1.15*(.35+.65*sat(h*4.));
+/** how strong the heap of cloud over this spot is: 0..1, below 0 outside of it, the further the lower */
+float heap(vec2 q){ float a=textureLod(uV,vec3(q/9.6,uO.z*.05+.27),0.).r,b=textureLod(uV,vec3(q/37.+.31,.71),0.).r, x=(a*.72+b*.50-1.10+uC.x*.62)/.32; return x>0.?smoothstep(0.,1.,x):x*1.5; }
+/** the shape of the cloud without its fine edges: above 0 inside, below 0 outside, and then it also tells how far a ray can go without missing one. n = the lumps there */
+float shape(vec3 p,float h,float fine,out float n){ n=.5;
+ if(uC.w>.5){ n=textureLod(uV,vec3(p.x*.8,uO.z*.3,p.z)/13.,0.).r; float l=textureLod(uV,vec3(p.x,p.y*.7-uO.z,p.z)/3.3,0.).r,e=textureLod(uV,vec3(p.x+uO.z*.2,p.y,p.z)/1.3,0.).g; return h-.03-.62*(1.-l)*(.4+1.1*n)-.20*(e-.5)*fine; } // a grey lid with a lumpy underside, thinner here and there
+ float c=heap(p.xz)*1.10-pow(h,.80)*1.22; if(c<-.62) return c+.20; n=textureLod(uV,vec3(p.x,p.y*1.1-uO.z,p.z)/2.7,0.).r; return c+(n-.50)*1.15*(.35+.65*sat(h*4.)); }
+/** how thick the cloud is at a spot where the shape is s */
+float flesh(vec3 p,float h,float s,float n,float fine){ if(uC.w>.5) return sat(s*3.6)*smoothstep(1.,.72,h)*(.10+1.30*sat(n*1.9-.62));
  s*=smoothstep(0.,.05,h-.075*sat(.95-n)); if(s<=0.) return 0.;
- if(fine>0.){ vec3 w=vec3(p.x+uO.z*.2,p.y,p.z); float e=textureLod(uV,w/1.05,0.).g; if(fine>.8) e=mix(e,textureLod(uV,w/.31,0.).g,.30); e=mix(1.-e,e,sat(h*7.)); s-=(1.-e)*.46*(1.-sat(s*1.3)); }
- return sat(s*3.4); }
+ if(fine>0.){ vec3 w=vec3(p.x+uO.z*.2,p.y,p.z); float e=textureLod(uV,w/1.05,0.).g; if(fine>.8) e=mix(e,textureLod(uV,w/.31,0.).g,.30*sat(fine*5.-4.)); e=mix(.52,mix(1.-e,e,sat(h*7.)),fine); s-=(1.-e)*.46*(1.-sat(s*1.3)); }
+ s=sat(s*3.4); return mix(s*s*(3.-2.*s),s,fine); } // far away the edge of a cloud is thinner than a dot of the picture: softer there
+float dens(vec3 p,float h,float fine){ if(h<=0.||h>=1.) return 0.; float n,s=shape(p,h,fine,n); return s>0.?flesh(p,h,s,n,fine):0.; }
 `;
 const MARCH = HEAD + FIELD + `uniform vec4 uP; // picture size, steps, sharpness
 float hg(float c,float g){ float g2=g*g; return .0795775*(1.-g2)/pow(max(1.+g2-2.*g*c,1e-3),1.5); }
 float shell(float s,float h){ return -RE*s+sqrt(RE*RE*s*s+2.*RE*h+h*h); }
 void main(){ vec2 v=gl_FragCoord.xy/uP.x*2.-1.; float r=length(v); oC=vec4(.62,.8,.5,0.); if(r>1.004) return; float q=1.55-1.1*min(r,.9995),el=(q*q-.2025)/2.2*1.5707963; vec2 a=r>1e-5?v/r:vec2(1.,0.); vec3 d=vec3(a.x*cos(el),sin(el),a.y*cos(el));
  float H0=uC.w>.5?.95:1.10, H1=H0+uC.y, t0=shell(d.y,H0), t1=min(shell(d.y,H1),t0+22.); if(t0>70.) return;
- float cs=dot(d,uS), big=(t1-t0)/uP.y, j0=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), t=t0+big*(j0-.5)*.5, T=1., L=0., A=0., Hm=0., W=0.; bool in_=false; float miss=0.;
+ float cs=dot(d,uS), big=(t1-t0)/uP.y, j0=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), t=t0+big*(j0-.5)*.5, T=1., L=0., A=0., Hm=0., W=0.;
  // brightness of the scattered light: three orders, each softer and going deeper
  vec3 ph=vec3(mix(hg(cs,.78),hg(cs,-.18),.52),mix(hg(cs,.45),hg(cs,-.10),.5),.0795775)*vec3(1.,.72,.70)*6.2831853*.78;
  oC.r=sqrt(sat((ph.x+ph.y+ph.z)*.30)); // where there is no cloud: the color of its lit edge, so that the picture blends without a dark rim
- for(int i=0;i<190;i++){ if(t>t1||T<.012) break; vec3 p=d*t; float y=sqrt(dot(p.xz,p.xz)+(RE+p.y)*(RE+p.y))-RE,h=(y-H0)/uC.y; p.y=y; p.xz+=uO.xy; float fine=clamp(1.6-t*.045,.25,1.);
-  if(!in_){ if(dens(p,h,0.)>0.){ in_=true; miss=0.; t-=big*.75; } else t+=big; continue; }
-  float ds=max(big*.17,.020+t*.0022), k=dens(p,h,fine); if(k<=0.){ miss+=1.; if(miss>5.) in_=false; t+=ds; continue; } miss=0.;
+ for(int i=0;i<150;i++){ if(t>t1||T<.012) break; vec3 p=d*t; float y=sqrt(dot(p.xz,p.xz)+(RE+p.y)*(RE+p.y))-RE,h=clamp((y-H0)/uC.y,0.,1.); p.y=y; p.xz+=uO.xy; float fine=clamp(1.42-t*.062,.12,1.),ds=max(big*.17,.020+t*.0022),n,s0=shape(p,h,fine,n);
+  if(s0<=0.){ t+=clamp(-s0*.36,ds,big); continue; } // clear air: as far as no cloud can be missed
+  float k=flesh(p,h,s0,n,fine); if(k<=0.){ t+=ds; continue; }
   // light from the sun through the cloud
   float od=0.,l=.045; vec3 g=p,up=uC.w>.5?normalize(uS*vec3(.6,1.,.6)+vec3(0.,.8,0.)):uS; float gh=h; for(int j=0;j<5;j++){ g+=up*l; gh+=up.y*l/uC.y; od+=dens(g,gh,j<2?fine:0.)*l; l*=1.75; }
   float e=uC.z*k*ds, tr=exp(-e), s=uC.w>.5?2./(1.+.20*od*uC.z):dot(ph,exp(-od*uC.z*vec3(1.,.32,.062)));
   if(uC.w<.5) s*=mix(1.,1.-exp(-(k*uC.z*.16+od*uC.z*2.)),.42*sat(.5-cs*.7)); // edges seen with the sun behind you are a little darker
-  float w=T*(1.-tr); L+=w*s; A+=w*mix(.40,1.,sat(h*1.15))*(.55+.45*exp(-k*2.))*(.72+.28*exp(-od*uC.z*.05));  Hm+=w*h; W+=w; T*=tr; t+=ds; }
+  float w=T*(1.-tr); L+=w*s; A+=w*mix(.40,1.,sat(h*1.15))*(.78+.44*n)*(.55+.45*exp(-k*2.))*(.72+.28*exp(-od*uC.z*.05));  Hm+=w*h; W+=w; T*=tr; t+=ds; }
  if(W<1e-4) return; oC=vec4(sqrt(sat(L/W*.5)),sat(A/W),sat(Hm/W),1.-T); }`;
 /** how much sun gets through to the ground: one flat picture of the land around, 14 km wide */
 const SHADE = HEAD + FIELD + `uniform vec4 uP; // picture size, width in km, lowest sun
