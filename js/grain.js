@@ -11,7 +11,7 @@ vec3 grainOf(vec3 c,float dist,float wy){ float w=abs(vGd.w); if(covLook.x<.5) r
   if(e<.8){ float t=dot(vGp,normalize(T+1e-6)), bend=texture2D(uGn,vec2(t*.42+id,s*.31+id*.7)).r-.5, big=texture2D(uGn,vec2(t*.8+id,s*.27-id)).g;
    float f1=texture2D(uGn,vec2((t+bend*.06)*4.2+id,s*.12+id*.3)).r,f2=texture2D(uGn,vec2((t+bend*.05)*11.+id*2.,s*.21+id*1.3)).g; float dk=smoothstep(.60,.36,f1*.60+f2*.40),cr=smoothstep(.56,.76,f2)*smoothstep(.47,.64,f1)*nf;
    vec3 gray=vec3(dot(c,vec3(.33,.5,.17)))*vec3(1.10,1.06,1.0); c=mix(c,gray,.42*smoothstep(.30,.62,big)*(.45+.55*max(N.y,0.)));
-   c*=mix(1.14,.60,dk*(.35+.65*nf))*(.80+.42*big)*(1.-.70*cr); c*=vec3(1.+(f1-.5)*.14,1.,1.-(f1-.5)*.16); { float px=length(fwidth(vGp)); gBu=((1.-dk)*.0011-cr*.0026*smoothstep(.0075,.0018,px))*nf*smoothstep(.016,.004,px); } gRo=.10+.10*dk; }
+   c*=mix(1.14,.60,dk*(.35+.65*nf))*(.80+.42*big)*(1.-.70*cr); c*=vec3(1.+(f1-.5)*.14,1.,1.-(f1-.5)*.16); { float px=length(fwidth(vGp)); gBu=((1.-dk)*.0008-cr*.0024*smoothstep(.0075,.0018,px))*nf*smoothstep(.016,.004,px); } gRo=.10+.10*dk; }
   else { vec3 q=vGp-G*s; float r=length(q.xz+q.y)*1.+0.; vec3 o=q; float d=length(vec2(dot(o,normalize(cross(G,vec3(.3,.5,.8)))),dot(o,normalize(cross(G,cross(G,vec3(.3,.5,.8))))))*vec2(1.,1.35)); float ri=.5+.5*sin(d*190.+(texture2D(uGn,q.xz*3.+q.y+id).r-.5)*7.); c*=.62+.24*ri*nf+.10*(1.-nf); gRo=.12; } }
  else if(vGd.w<-.08){ vec2 q=abs(N.y)>.6?vGp.xz:abs(N.x)>.6?vGp.zy:vGp.xy; float a=texture2D(uGn,q*1.3+id).g,b=texture2D(uGn,vec2(q.x*9.+q.y*2.,q.y*.9)+id).r,k=texture2D(uGn,q*5.1-id).b; float ru=smoothstep(.62,.74,a*.7+k*.3); c=mix(c*(.84+.32*b),vec3(.165,.070,.032)*(.7+.7*k),ru*.62); gRo=mix((b-.5)*.30,.35,ru); gBu=(-ru*.0006+(k-.5)*.0003)*nf; }
  float wet=smoothstep(.34,.06,wy); if(wet>0.&&vGd.w>.08){ c*=mix(1.,.52,wet); gRo-=.42*wet; gWe=wet; }
@@ -23,5 +23,5 @@ export function grain(m, water = null) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec3 aO; varying vec3 vGp,vGn; varying vec4 vGd;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp=position-aO; vGn=normal; vGd=aG;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=grainOf(diffuseColor.rgb,length(vViewPosition),' + (water == null ? '9.' : `vFogW.y+cameraPosition.y-${water.toFixed(2)}`) + ');')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor+gRo,.12,1.);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + BUMP); };
-  const key = m.customProgramCacheKey.bind(m), k0 = 'grain2' + (water == null ? '' : 'w'); m.customProgramCacheKey = () => k0 + (old ? key() : ''); return m;
+  const key = m.customProgramCacheKey.bind(m), k0 = 'grain3' + (water == null ? '' : 'w'); m.customProgramCacheKey = () => k0 + (old ? key() : ''); return m;
 }

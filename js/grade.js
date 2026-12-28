@@ -17,10 +17,10 @@ export const MOODS = {
   night: [.86, .26, 0, .880, .965, 1.120, .985, 1, 1.030, 0], grey: [.90, .26, 0, .955, 1, 1.035, 1.000, 1.002, .985, 1], mist: [.92, .15, .012, .975, 1.005, 1.010, 1.020, 1, .960, 0]
 };
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-/** sun = height of the sun (sine), am = before noon */
-export function moodOf(sun, am, weather, ov) {
+/** sun = height of the sun (sine), am = before noon, snow = winter: white has to stay white */
+export function moodOf(sun, am, weather, ov, snow) {
   let m; const lo = am ? MOODS.dawn : MOODS.gold; if (sun > .12) m = mix(lo, MOODS.day, ss(.12, .42, sun)); else if (sun > .0) m = lo; else if (sun > -.10) m = mix(MOODS.dusk, lo, ss(-.07, 0, sun)); else m = mix(MOODS.night, MOODS.dusk, ss(-.24, -.10, sun));
-  if (weather === 'mist') m = mix(m, MOODS.mist, .65 * ss(-.1, .05, sun)); if (ov > .5) m = mix(m, MOODS.grey, ss(-.12, .06, sun)); m = [...m]; m[9] = ov > .5 ? 1 : 0; return m;
+  if (snow) m = mix(m, MOODS.day, .6 * ss(-.05, .05, sun));  if (weather === 'mist') m = mix(m, MOODS.mist, .65 * ss(-.1, .05, sun)); if (ov > .5) m = mix(m, MOODS.grey, ss(-.12, .06, sun)); m = [...m]; m[9] = ov > .5 ? 1 : 0; return m;
 }
 let now = null, job = null;
 /** works the table out for a mood. Returns a function that does n of the 48 slices and says true when all are done */

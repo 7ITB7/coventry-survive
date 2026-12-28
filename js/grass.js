@@ -22,7 +22,7 @@ void main() {
   float R=iC.w<.5?uRG.x:iC.w<1.5?uRG.y:uRG.z; vec3 base=iA.xyz; float d=distance(base.xz,uCamG.xz);
   float e=R*(.5+.5*fract(rnd*17.3)); float s=1.-smoothstep(e*.82,e,d);
   // where rain has cut a gully (erosion.js) no leaves lie and little grows, and its sides are darker
-  float eD=0.; vec2 eN=vec2(0.); if(uErU.w>.5&&covLook.y>.5&&uWinG<.5){ vec2 q=(base.xz-uErU.xy)*uErU.z; if(max(abs(q.x),abs(q.y))<.46){ vec4 er=textureLod(tEr,q+.5,1.); eD=er.b; eN=(er.rg-.5)*2.; s*=1.-(flat_>.5?1.:cell<1.5?.62:.80)*smoothstep(.20,.55,eD+(fract(rnd*5.71)-.5)*.26); } }
+  float eD=0.; vec2 eN=vec2(0.); if(uErU.w>.5&&covLook.y>.5&&uWinG<.5){ vec2 q=(base.xz-uErU.xy)*uErU.z; if(max(abs(q.x),abs(q.y))<.46){ vec4 er=textureLod(tEr,q+.5,1.); eD=er.b; eN=(er.rg-.5)*2.; s*=1.-(flat_>.5?1.:cell<1.5?.70:.85)*smoothstep(.10,.30,eD+(fract(rnd*5.71)-.5)*.16); } }
   float c=cos(iA.w), sn=sin(iA.w); vec3 p=position; vec3 transformed; float v=uv.y;
   if(flat_>.5){ vec2 q=vec2(p.x*c+p.z*sn,-p.x*sn+p.z*c)*iB.x*s; transformed=base+vec3(q.x,.012+.03*rnd+(iC.w>3.5||fract(iC.w)>.1?.055:0.)-(q.x*iC.x+q.y*iC.y),q.y); s*=1.-smoothstep(.2,.6,uSnowG); if(s<.01) transformed.y=-9e5; vNg=normalize(vec3(iC.x+eN.x*1.3,1.,iC.y+eN.y*1.3)); }
   else {
@@ -35,7 +35,7 @@ void main() {
   }
   vec2 cuv=vec2(mod(cell,4.),floor(cell/4.)); float u=fract(rnd*9.7)>.5?uv.x:1.-uv.x;
   vG=vec4((cuv.x+mix(.004,.996,u))*.25, 1.-(cuv.y+1.-mix(.004,.996,v))*.5, v, flat_); vFl=vec2(rnd,iC.w>3.5?9.:iC.w>2.5?8.:tl_>.5?2.:cell);
-  vec3 t=uTintG[ti]; { float lw=cell<1.5?.35:1.; vCol=t*mix(vec3(1.),(.86+.28*fract(rnd*5.3))*mix(vec3(.93,1.,1.05),vec3(1.10,1.0,.85),fract(rnd*3.1)),lw)*(1.-.34*smoothstep(.04,.50,eD)); }
+  vec3 t=uTintG[ti]; { float lw=cell<1.5?.35:1.; vCol=t*mix(vec3(1.),(.86+.28*fract(rnd*5.3))*mix(vec3(.93,1.,1.05),vec3(1.10,1.0,.85),fract(rnd*3.1)),lw)*(1.-.20*smoothstep(.04,.50,eD)); }
 `;
 const FP = GLK + /* glsl */`
 uniform sampler2D uGr; uniform float uFallG, uSnowG, uWinG, uA2CG; varying vec4 vG; varying vec3 vCol, vNg; varying vec2 vFl; float gLeaf;

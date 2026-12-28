@@ -104,7 +104,7 @@ export function createEnv(ctx){
   const curve=l=>{ if(l<=B[0][0])return B[0][1]; for(let i=1;i<B.length;i++) if(l<=B[i][0]){const a=B[i-1],b=B[i],f=(l-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;} return 1; };
   E.compute=()=>{ E.dirty=false; const W=WEATHER[E.weather]||WEATHER.clear,day=DAY[E.season],dst=E.season!=='winter',snow=E.season==='winter';
     sunDir(day,E.time,dst,E.sunDir); sunDir((day+182)%365,E.time+12.6,dst,E.moonDir); if(LK.x&&E.sunDir.y>0){const v=E.sunDir,a=Math.asin(Math.min(1,v.y))*LK.z,h=Math.hypot(v.x,v.z)||1,c=Math.cos(a)/h;v.set(v.x*c,Math.sin(a),v.z*c);} const mus=E.sunDir.y,mum=E.moonDir.y;
-    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; if(LK.x)setMood(moodOf(mus,E.time<12,E.weather,W.ov)); E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
+    atm.setHaze(W.m*(LK.x?1.25:1),snow?.5:.16); E.ov=W.ov; LK.w=W.ov>.5?1:0; if(LK.x)setMood(moodOf(mus,E.time<12,E.weather,W.ov,snow)); E.cloud=W.cloud; E.snowfall=E.weather==='snow'?1:0;
     const sunVis=Math.min(1,Math.max(0,(mus+.018)/.03)); atm.trans(.2,Math.max(mus,.004),t); const Es=t.map((v,c)=>v*sunVis*(LK.x?[1.14,1.05,.92][c]:1));
     const mE=[.75e-6*.72,.75e-6*.86,.75e-6*1.2]; atm.trans(.2,Math.max(mum,.004),t); const mv=Math.min(1,Math.max(0,(mum+.02)/.06)); const Em=t.map((v,c)=>v*mE[c]*mv);
     // sky table for unit solar irradiance (sun + faint moon + night glow)
@@ -126,6 +126,7 @@ export function createEnv(ctx){
     for(let i=0;i<LW*LH;i++){for(let c=0;c<3;c++) lutH[i*4+c]=THREE.DataUtils.toHalfFloat(Math.min(6e4,lutF[i*3+c]*k)); lutH[i*4+3]=15360;} lut.needsUpdate=true;
     // the clouds are up where the sun still shines after it has set down here: red light from below the horizon, then the moon
     { const by=mus>-.05,v=Math.min(1,Math.max(0,by?(mus+.05)/.045:(-.05-mus)/.05)); if(by)atm.trans(2.1,Math.max(mus,-.021),t); const hi=Math.min(1,Math.max(0,(mus-.10)/.35)); E.cloudE=[0,1,2].map(c=>(by?t[c]*([1.14,1.05,.92][c]*(1-hi)+[1.05,1.08,1.10][c]*hi):(lum(Em)*.6+Em[c]*.4)*[.86,.98,1.22][c])*v*k*(1-ov)*(.25+.75*sg)); E.cloudD.copy(by?E.sunDir:E.moonDir); if(E.cloudD.y<-.02)E.cloudD.y=-.02; E.cloudD.normalize(); }
+    if(LK.x&&snow){const l=lum(main);for(let c=0;c<3;c++)main[c]=main[c]*.55+l*.45*[1.03,1,.95][c];} // snow throws the light around until most of its color is gone, or a low sun would turn it to sand
     const mI=Math.max(main[0],main[1],main[2],1e-12); sun.color.setRGB(main[0]/mI,main[1]/mI,main[2]/mI,THREE.LinearSRGBColorSpace); sun.intensity=mI*k; sun.position.copy(md); if(sun.position.y<.03)sun.position.y=.03; sun.position.normalize(); sun.visible=true;
     {const l=lum(up); for(let c=0;c<3;c++) up[c]=LK.x?(up[c]*.27+l*.73)*[1.02,1.05,1.05][c]:(up[c]*.72+l*.28)*[1.04,1.08,1.16][c];} // shade under real skies is greyer than a pure blue dome: trees, clouds and ground scatter back
     const mx=Math.max(...up); hemi.color.setRGB(up[0]/mx,up[1]/mx,up[2]/mx,THREE.LinearSRGBColorSpace); hemi.intensity=mx*k;
