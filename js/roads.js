@@ -444,6 +444,7 @@ function roadMaterial(ctx) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal=normalize(normal+(viewMatrix*vec4(rN.x,0.,rN.y,0.)).xyz);`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      if(covLook.x>.5) reflectedLight.indirectDiffuse*=vec3(1.05,1.,.91); // what stands around a road throws warm light back at it
       { float f=pow(1.-saturate(dot(normal,normalize(vViewPosition))),5.); reflectedLight.indirectSpecular+=uSkyC*(.02+.6*f)*rWet*uEnv;
         if(rPud>.01){ vec3 vv=normalize(vViewPosition),pn=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),R=inverseTransformDirection(reflect(-vv,pn),viewMatrix); R.y=abs(R.y)+.01; R=normalize(R); vec3 sk=skyNew(skyLut(R)*1.12,R,uNt); if(uDomR.z>.5){ vec4 cl=domLit(textureLod(uDome,domUv(R),1.),R,uKeyD,uKeyE,uSkyC,sk); sk=mix(sk,cl.rgb,cl.a); } sk=mix(uSkyC*vec3(.075,.080,.062),sk,smoothstep(.10,.42,R.y+(hsP(vW.xz)-.5)*.10)); // walls and trees stand in the low part of the mirror
           float fr=.03+.97*pow(1.-saturate(dot(pn,vv)),5.); reflectedLight.directDiffuse*=1.-.80*rPud; reflectedLight.indirectDiffuse*=1.-.70*rPud; reflectedLight.directSpecular*=1.-.7*rPud; reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,sk*fr*1.15,rPud); } }`)

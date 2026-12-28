@@ -4,17 +4,21 @@ import {Atmos,sunDir} from './atmos.js';
 import {SunLight} from './sunlight.js';
 import {LK,lookU,GLK} from './look.js';
 import {grade,setGrade,GRADE} from './grade.js';
+import {shadeU} from './clouds.js';
 const {ShaderChunk:SC,UniformsLib,ShaderLib}=THREE;
 // Uniform values shared BY REFERENCE with every material: plain objects survive UniformsUtils.clone() (it only clones three.js types).
 const V=()=>({x:0,y:0,z:0,w:0});
 lookU.covGrade={value:grade};
-export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()},covB:{value:new Float32Array(48)},...lookU}; haze.covHeadO.value.y=-.55;
+export const haze={covHzA:{value:V()},covHzB:{value:V()},covHzC:{value:V()},covHzS:{value:V()},covHzW:{value:V()},covHead:{value:V()},covHeadO:{value:V()},covB:{value:new Float32Array(48)},...shadeU,...lookU}; haze.covHeadO.value.y=-.55;
 export function patchShaders(){
   SC.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vFogW; uniform vec4 covB[12];\n#endif';
   SC.fog_vertex='#ifdef USE_FOG\n vFogW = mvPosition.xyz * mat3( viewMatrix );\n#endif';
   SC.fog_pars_fragment=GLK+`#ifdef USE_FOG
  varying vec3 vFogW; uniform vec3 fogColor; uniform vec4 covHzA,covHzB,covHzC,covHzS,covMist,covHead,covHeadO;
  #define vFogDepth length(vFogW)
+ uniform sampler2D covShT; uniform vec4 covShU;
+ // the shadows of the clouds, which wander over the land (clouds.js)
+ float covSun(){ if(covShU.w<=0.) return 1.; return 1.-covShU.w*(1.-textureLod(covShT,(vFogW.xz+cameraPosition.xz-covShU.xy)*covShU.z+.5,0.).r); }
  #ifdef COV_BREAK
  uniform vec4 covB[12]; float covChar=0.;
  void covCut(){ if(covB[0].w<=0.) return; vec3 w=vFogW+cameraPosition; for(int i=0;i<12;i++){ vec4 b=covB[i]; if(b.w<=0.) return; vec3 d=w-b.xyz; float q=dot(d,d); if(q>b.w*b.w*4.) continue; q=sqrt(q)/b.w; float n=1.+.13*sin(w.x*7.3+w.y*3.1)*sin(w.y*8.1+w.z*2.7)+.09*sin(w.z*17.+w.y*13.)*sin(w.x*15.); if(q<n*.86) discard; covChar=max(covChar,smoothstep(1.9,.9,q*(2.-n))); } }
@@ -69,6 +73,7 @@ if(covLook.x<.5){ vec3 cW=vec3(.2126,.7152,.0722), cE=totalEmissiveRadiance, cL=
   float bm=covHead.w>0.? smoothstep(.0,.35,al)*exp(-pow(sd/.42,2.))*smoothstep(.035,-.03,el)*exp(-pow(min(el+.05,0.)/.26,2.)) : smoothstep(.0,.2,al)*exp(-(sd*sd+el*el)/.055);
   if(bm>.002){ directLight.visible=true; directLight.direction=normalize(hp+(viewMatrix*vec4(0.,.32,0.,0.)).xyz); directLight.color=vec3(1.,.93,.80)*abs(covHead.w)*bm/(1.+hd*hd/260.); RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); } }
 #endif`);
+  SC.lights_fragment_begin=SC.lights_fragment_begin.replace('getSunLightInfo( sunLight, directLight );','getSunLightInfo( sunLight, directLight );\n#ifdef USE_FOG\n directLight.color *= covSun();\n#endif'); if(!SC.lights_fragment_begin.includes('covSun')) console.warn('cloud shadow patch failed');
   // a surface turned away from the sun is dark anyway, so its shadow is not looked up (COV_LIT: how far light wraps around it, for leaves and skin)
   SC.lights_fragment_begin='#ifndef COV_LIT\n#define COV_LIT 0.\n#endif\n'+SC.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getSunShadow(','( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > COV_LIT ) ? getSunShadow(');
   // leaves and blades are busy enough that two looks into the shadow map do instead of five (COV_SH2: where)
@@ -92,9 +97,11 @@ export function createEnv(ctx){
   renderer.toneMapping=THREE.CustomToneMapping; renderer.toneMappingExposure=1.2; renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFShadowMap; renderer.shadowMap.autoUpdate=false;
   const lutF=new Float32Array(LW*LH*3),lutH=new Uint16Array(LW*LH*4); const lut=new THREE.DataTexture(lutH,LW,LH,THREE.RGBAFormat,THREE.HalfFloatType); lut.minFilter=lut.magFilter=THREE.LinearFilter; lut.wrapS=lut.wrapT=THREE.ClampToEdgeWrapping; lut.colorSpace=THREE.NoColorSpace; lut.generateMipmaps=false;
-  const E={atm,sun,hemi,lut,haze,time:14.5,season:'summer',weather:'clear',sunDir:new THREE.Vector3(),moonDir:new THREE.Vector3(),mainIsSun:true,night:0,ov:0,cloud:.4,adapt:1,sunE:[0,0,0],moonE:[0,0,0],shadowDist:150,dirty:true,envAge:1e9,snowfall:0,listeners:[]};
+  const E={atm,sun,hemi,lut,haze,time:14.5,season:'summer',weather:'clear',sunDir:new THREE.Vector3(),moonDir:new THREE.Vector3(),mainIsSun:true,night:0,ov:0,cloud:.4,adapt:1,sunE:[0,0,0],moonE:[0,0,0],cloudE:[1,1,1],cloudD:new THREE.Vector3(0,1,0),shadowDist:150,dirty:true,envAge:1e9,snowfall:0,listeners:[]};
   const t=[0,0,0],r=[0,0,0],tmp=new THREE.Color();
   const B=[[-7.5,.105],[-5.5,.14],[-4,.21],[-3,.34],[-2,.52],[-1,.78],[-.4,.93],[0,1]];
+  // the new look holds the sky back like a graded filter in front of a camera: with a low sun it would wash out to white while the ground is still well lit. [sun height, brightness, color]
+  const SK=[[-.30,.60,1.15],[-.16,.42,1.16],[-.10,.30,1.25],[-.04,.27,1.42],[.0,.33,1.50],[.06,.48,1.42],[.16,.76,1.20],[.38,1,1.04]], held=(m,i)=>{ if(m<=SK[0][0])return SK[0][i]; for(let n=1;n<SK.length;n++) if(m<=SK[n][0]){const a=SK[n-1],b=SK[n],f=(m-a[0])/(b[0]-a[0]);return a[i]+(b[i]-a[i])*f;} return SK[SK.length-1][i]; };
   const curve=l=>{ if(l<=B[0][0])return B[0][1]; for(let i=1;i<B.length;i++) if(l<=B[i][0]){const a=B[i-1],b=B[i],f=(l-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*f;} return 1; };
   E.compute=()=>{ E.dirty=false; const W=WEATHER[E.weather]||WEATHER.clear,day=DAY[E.season],dst=E.season!=='winter',snow=E.season==='winter';
     sunDir(day,E.time,dst,E.sunDir); sunDir((day+182)%365,E.time+12.6,dst,E.moonDir); if(LK.x&&E.sunDir.y>0){const v=E.sunDir,a=Math.asin(Math.min(1,v.y))*LK.z,h=Math.hypot(v.x,v.z)||1,c=Math.cos(a)/h;v.set(v.x*c,Math.sin(a),v.z*c);} const mus=E.sunDir.y,mum=E.moonDir.y;
@@ -116,9 +123,12 @@ export function createEnv(ctx){
     const wS=v=>.45*Math.max(v,0)+.35, Eh=lum(up)+lum(Es)*wS(mus)+lum(Em)*wS(mum); const lg=Math.log10(Math.max(Eh,1e-9)/.78); const S=curve(lg)*4.0*(snow?.78:1)/Math.max(Eh,1e-9)*(1+.0*ov); E.adapt=S;
     // for low sun keep the key light strong relative to the sky, as the eye and a camera would expose for it
     const k=S; E.sunE=Es.map(v=>v*k); E.moonE=Em.map(v=>v*k);
+    const sg=LK.x?held(mus,1)*(1-ov*.46):1,ss=LK.x?1+(held(mus,2)-1)*(1-ov):1; E.held=sg; if(LK.x) for(let i=0;i<LW*LH*3;i+=3){const l=.2126*lutF[i]+.7152*lutF[i+1]+.0722*lutF[i+2]; for(let c=0;c<3;c++) lutF[i+c]=Math.max(0,l+(lutF[i+c]-l)*ss)*sg;}
     for(let i=0;i<LW*LH;i++){for(let c=0;c<3;c++) lutH[i*4+c]=THREE.DataUtils.toHalfFloat(Math.min(6e4,lutF[i*3+c]*k)); lutH[i*4+3]=15360;} lut.needsUpdate=true;
+    // the clouds are up where the sun still shines after it has set down here: red light from below the horizon, then the moon
+    { const by=mus>-.05,v=Math.min(1,Math.max(0,by?(mus+.05)/.045:(-.05-mus)/.05)); if(by)atm.trans(2.1,Math.max(mus,-.021),t); const hi=Math.min(1,Math.max(0,(mus-.10)/.35)); E.cloudE=[0,1,2].map(c=>(by?t[c]*([1.14,1.05,.92][c]*(1-hi)+[1.05,1.08,1.10][c]*hi):(lum(Em)*.6+Em[c]*.4)*[.86,.98,1.22][c])*v*k*(1-ov)*(.25+.75*sg)); E.cloudD.copy(by?E.sunDir:E.moonDir); if(E.cloudD.y<-.02)E.cloudD.y=-.02; E.cloudD.normalize(); }
     const mI=Math.max(main[0],main[1],main[2],1e-12); sun.color.setRGB(main[0]/mI,main[1]/mI,main[2]/mI,THREE.LinearSRGBColorSpace); sun.intensity=mI*k; sun.position.copy(md); if(sun.position.y<.03)sun.position.y=.03; sun.position.normalize(); sun.visible=true;
-    {const l=lum(up); for(let c=0;c<3;c++) up[c]=LK.x?(up[c]*.42+l*.58)*[1.02,1.07,1.05][c]:(up[c]*.72+l*.28)*[1.04,1.08,1.16][c];} // shade under real skies is greyer than a pure blue dome: trees, clouds and ground scatter back
+    {const l=lum(up); for(let c=0;c<3;c++) up[c]=LK.x?(up[c]*.27+l*.73)*[1.02,1.05,1.05][c]:(up[c]*.72+l*.28)*[1.04,1.08,1.16][c];} // shade under real skies is greyer than a pure blue dome: trees, clouds and ground scatter back
     const mx=Math.max(...up); hemi.color.setRGB(up[0]/mx,up[1]/mx,up[2]/mx,THREE.LinearSRGBColorSpace); hemi.intensity=mx*k;
     const alb=snow?[.52,.54,.57]:E.season==='fall'?[.20,.16,.10]:[.155,.155,.09]; const mu0=Math.max(sun.position.y,0); const g=[0,1,2].map(c=>alb[c]*(up[c]+main[c]*mu0*.7)*k); hemi.groundColor.setRGB(g[0]/(mx*k),g[1]/(mx*k),g[2]/(mx*k),THREE.LinearSRGBColorSpace);
     u.uSun.value.copy(sun.position); u.uSunCol.value.setRGB(main[0]*k,main[1]*k,main[2]*k,THREE.LinearSRGBColorSpace); u.uSkyCol.value.setRGB(up[0]*k,up[1]*k,up[2]*k,THREE.LinearSRGBColorSpace); u.uGroundCol.value.setRGB(...g,THREE.LinearSRGBColorSpace);
