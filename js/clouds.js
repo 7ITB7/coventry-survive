@@ -76,12 +76,14 @@ export function createClouds(ctx, env) {
   /** the shadows on the ground, for the sun that lights it */
   function ground() { SU.uC.value = U.uC.value; const s = ctx.u.uSun.value; SU.uS.value.set(s.x, s.y, s.z); at(time(), X); SU.uO.value.set(X[0], X[1], U.uO.value.z, 0); draw(shade, sm); shO = [X[0], X[1]]; O.ready = true; }
   /** all of it at once: for a jump in time or place behind a dark screen, and for pictures */
-  O.finish = () => { if (!O.on || bad) return; setup(); while (slice < V.depth) { NU.uN.value.y = slice; draw(V, nm, slice++); } wip = null; old = null; now = null; begin(); while (!piece()); fade = 1; O.show(0); };
+  O.finish = () => { if (!O.on || bad) return; const c = ctx.camera.position; lx = c.x; lz = c.z; setup(); while (slice < V.depth) { NU.uN.value.y = slice; draw(V, nm, slice++); } wip = null; old = null; now = null; begin(); while (!piece()); fade = 1; O.show(0); };
   O.lost = () => { slice = 0; now = old = wip = null; O.ready = false; shadeU.covShU.value.w = 0; };
   O.free = free;
   O.show = dt => { const u = O.out, n = now; if (!n) { u.uDomR.value.z = 0; return; } fade = Math.min(1, fade + dt / .9); at(time(), W); u.uDome.value = n.rt.texture; u.uDomR.value.set((W[0] - n.o[0]) / MID, (W[1] - n.o[1]) / MID, 2, n.ov); u.uObs?.value.set(W[0] % 100, W[1] % 100); u.uKeyE.value.copy(n.E); if (u.uDom2) { const p = old && fade < 1 ? old : n; u.uDom2.value = p.rt.texture; u.uDomQ.value.set((W[0] - p.o[0]) / MID, (W[1] - p.o[1]) / MID, fade, p.ov); u.uKeyF.value.copy(p.E); }
     const q = shadeU.covShU.value, c = ctx.camera.position, y = ctx.u.uSun.value.y; q.x = c.x + (shO[0] - W[0]) * 1000; q.y = c.z + (shO[1] - W[1]) * 1000; q.z = 1 / (WIDE * 1000); q.w = (O.dark || 0) * Math.min(1, Math.max(0, (y - .09) / .26)) * (1 - ctx.u.uNight.value * .4); };
-  O.update = (dt, busy) => { if (!O.on || bad) return; try { setup(); const D = V.depth; if (slice < D) { for (let n = ctx.loading ? 12 : 6; n > 0 && slice < D; n--) { NU.uN.value.y = slice; draw(V, nm, slice++); } return; }
+  let lx = null, lz = 0; /** somebody who is suddenly somewhere else keeps the sky he had: the field of clouds moves along */
+  const jump = () => { const c = ctx.camera.position; if (lx !== null && Math.hypot(c.x - lx, c.z - lz) > 70) { seed[0] -= (c.x - lx) / 1000; seed[1] -= (c.z - lz) / 1000; } lx = c.x; lz = c.z; };
+  O.update = (dt, busy) => { jump(); if (!O.on || bad) return; try { setup(); const D = V.depth; if (slice < D) { for (let n = ctx.loading ? 12 : 6; n > 0 && slice < D; n--) { NU.uN.value.y = slice; draw(V, nm, slice++); } return; }
       if (key !== env.weather + ctx.season || now && !rush && now.D.dot(env.cloudD) < .985) { rush = !!now; begin(); } else if (!wip) { if (now && time() - t0 < 1.4) { O.show(dt); return; } begin(); } // the weather or the hour jumps: hurry
       for (let n = !now ? 6 : rush ? 6 : busy ? 1 : 2; n > 0 && wip; n--) if (piece()) rush = false; O.show(dt); } catch (e) { bad = true; O.bad = true; console.warn('clouds', e); R.setRenderTarget(null); free(); } };
   return O;

@@ -85,7 +85,7 @@ export function createSky(ctx,env,noise,cloud){
   const f=E=>{if(E.haze)u.uMist.value.copy(E.haze.covMist.value); if(clouds.uDomR.value.z<1.5){const kc=ctx.u.uSunCol.value;clouds.uKeyE.value.set(kc.r,kc.g,kc.b);} u.uAz.value.set(E.sunHoriz[0],E.sunHoriz[1],blueOf(E),E.held??1); u.uSunD.value.copy(E.sunDir);cp(u.uSunE.value,E.sunE);u.uMoonD.value.copy(E.moonDir);cp(u.uMoonE.value,E.moonE); const a=ctx.u.uSkyCol.value,g=ctx.u.uGroundCol.value; u.uAmb.value.set(a.r,a.g,a.b);u.uGnd.value.set(g.r/Math.PI,g.g/Math.PI,g.b/Math.PI); u.uCl.value.set(E.cloud,E.ov>.5?1:E.ov,ctx.u.uTime.value,E.night);};
   env.listeners.push(f);
   real.out=u; const old=()=>{clouds.uDome.value=blank;u.uDom2.value=blank;clouds.uDomR.value.set(1,0,0,0);asked=false;env.dirty=true;};
-  return {mesh:dome,uniforms:u,real,update(dt=0,busy=false){ const t=ctx.u.uTime.value;u.uCl.value.z=t; const on=LK.x>0&&LK.y>0&&ctx.quality>0&&!real.bad; if(real.on&&!on){real.free();old();} real.on=on; if(!LK.x)return;
+  return {mesh:dome,uniforms:u,real,update(dt=0,busy=false){ const t=ctx.u.uTime.value;u.uCl.value.z=t; if(env.haze)u.uMist.value.z=env.haze.covMist.value.z; const on=LK.x>0&&LK.y>0&&ctx.quality>0&&!real.bad; if(real.on&&!on){real.free();old();} real.on=on; if(!LK.x)return;
     if(on){ const r=real.ready; real.update(dt,busy); if(real.ready&&!r){env.wantEnv=true;env.envAge=1e9;ctx.wake?.();} return; }
     if(!asked)loadDome(ctx).then(ok=>{if(ok){env.wantEnv=true;ctx.wake?.();}}); const a=domeStart+t*.0011;clouds.uDomR.value.x=Math.cos(a);clouds.uDomR.value.y=Math.sin(a);}};
 }

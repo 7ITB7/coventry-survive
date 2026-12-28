@@ -32,7 +32,7 @@ void main(){ float r=length(vP); if(r>1.) discard; float a=atan(vP.y,vP.x), f=1.
   return { get mesh() { return mesh; }, glare, U, k: 1,
     update(inside) { const on = LK.x > 0 && LK.y > 0 && !inside, y = sun.value.y, sh = env.sun.shadow, map = sh.map?.depthTexture; build(); if (!on || !map || !env.mainIsSun) { if (mesh) mesh.visible = false; glare.visible = false; return; }
       S.uSh.value = map; for (let i = 0; i < 2; i++) S.uM.value[i].copy(sh._matrices[i]); S.uC.value.set(sh._cascadeData[0].y, sh._cascadeData[1].y, 0, 0); const c = ctx.camera, t = Math.tan(c.fov * Math.PI / 360); U.uT.value.set(t * c.aspect, t, .62 / t * .62, 0); const s = u.uSunCol.value; U.uE.value.set(s.r, s.g, s.b);
-      const mist = env.weather === 'mist', low = Math.min(1, Math.max(0, (.46 - y) / .34)), up = Math.min(1, Math.max(0, (y - .004) / .03)), am = env.time < 11 ? 1 : .72, k = (mist ? .0030 : .0040 * low * am) * up * (1 - env.ov * (mist ? 0 : 1)) * this.k;
+      const mist = env.weather === 'mist', low = Math.min(1, Math.max(0, (.46 - y) / .34)), up = Math.min(1, Math.max(0, (y - .004) / .03)), am = env.time < 11 ? 1 : .72, k = (mist ? .0024 : .0040 * low * am) * up * (1 - env.ov * (mist ? 0 : 1)) * this.k;
       if (mesh) { mesh.visible = k > 1.5e-4; const g = (ctx.height(c.position.x, c.position.z) ?? c.position.y - 1.6); U.uD.value.set(k, mist ? .06 : .045, g, 1.5); const p = c.position; U.uLk.value = p.x > 0 && p.x < 2460 && p.z > -830 && p.z < 1380 && p.y > 155.9 ? 155.95 : -1e9; }
       G.uG.value = (1 - env.ov) * (mist ? .45 : .9) * Math.min(1, U.uE.value.length() * .5); glare.visible = G.uG.value > .02; } };
 }

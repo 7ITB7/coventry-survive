@@ -52,10 +52,11 @@ vec4 lakeNew(vec3 V,float d,vec2 p,float dep){
  vec3 R=reflect(V,N); { float m=mix(.004,.26*rough,big); R.y=mix(abs(R.y)+rough*.05,sqrt(R.y*R.y+m*m),big)+.004; } R=normalize(R); float F=.02+.98*pow(1.-ndv,5.)/(1.+rough*4.5);
  float nt=max(uNight,uOv*.9); vec3 hz=skyNew(skyLut(normalize(vec3(R.x,.015,R.z))),vec3(0.,.015,0.),nt), sky=skyNew(skyLut(R)*1.12,R,nt);
  if(uOv<.5&&uDomR.z>.5){ vec4 c=domLit(textureLod(uDome,domUv(R),2.+rough*9.),R,uKeyD,uKeyE,uAmb,hz); sky=mix(sky,c.rgb,c.a*.94); }
+ if(covMist.x>0.){ vec3 hm=mix(hz,vec3(dot(hz,vec3(.3,.6,.1))),.55)*1.22+uSunE*.10*pow(max(dot(R,uSunD),0.),9.); sky=mix(hm,sky,exp(-(covMist.x/covMist.y*2.4+.30)/max(R.y+.02,.02))); } // the sky in the mirror is behind the mist too
  float block=0.; vec3 tree=uTree*(uAmb*.42+uSunE*.15)*.31831;
  #ifdef REFL
  { float l=max(length(R.xz),1e-3); vec2 rd=R.xz/l; float tl=R.y/l,t=11.; for(int i=0;i<REFL;i++){ float h=farTop(p+rd*t)-vW.y,y=tl*t; block=max(block,smoothstep(y-.8-t*.012,y+.8+t*.012,h)*step(1.5,h)); if(block>.98||y>70.)break; t*=REFL>10?1.42:1.68; }
-   vec2 q=p+rd*t; float v1=textureLod(tNoise,q/210.,1.).g,v2=textureLod(tNoise,q/61.+R.y*2.,2.).r; tree=mix(tree*vec3(.62,1.18,.72),tree*vec3(1.35,1.02,.70),smoothstep(.42,.62,v1))*(.45+1.1*v2); tree=mix(tree,covHazeColor(vec3(rd.x,.02,rd.y)),1.-exp(-t*(3e-5+covHzA.w))); }
+   vec2 q=p+rd*t; float v1=textureLod(tNoise,q/210.,1.).g,v2=textureLod(tNoise,q/61.+R.y*2.,2.).r; tree=mix(tree*vec3(.62,1.18,.72),tree*vec3(1.35,1.02,.70),smoothstep(.42,.62,v1))*(.45+1.1*v2); tree=mix(tree,covHazeColor(vec3(rd.x,.02,rd.y))*mix(1.,covMist.w,step(1e-6,covMist.x)),1.-exp(-t*(3e-5+covHzA.w+covMist.x*1.15))); }
  #else
  block=smoothstep(.10,.04,R.y);
  #endif

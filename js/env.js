@@ -138,13 +138,13 @@ export function createEnv(ctx){
     const f=(lum(m45)-lum(a))/Math.max(1e-9,lum(b0)-lum(a)); const p=Math.min(24,Math.max(1.2,Math.log(Math.max(1e-4,Math.min(.95,f)))/Math.log(.7071)));
     const mieB=(6.5e-6*(W.m/3.2))*W.vis*1.6; const set=(o,v,w)=>{o.x=v[0];o.y=v[1];o.z=v[2];o.w=w;};
     set(haze.covHzA.value,a,mieB);set(haze.covHzB.value,b0.map(v=>v*Math.min(1,(5*lum(a)+.4)/lum(b0))),p);set(haze.covHzC.value,c0,0); const sd=E.sunDir,hh=Math.hypot(sd.x,sd.z)||1; set(haze.covHzS.value,[sd.x/hh,1/1100,sd.z/hh],haze.covHzS.value.w||1);
-    const mist=E.weather==='mist'?.0032:0; set(haze.covMist.value,[mist,1/9,E.mistY||163],1.3);
+    const mist=E.weather==='mist'?LK.x?.0088:.0032:0; set(haze.covMist.value,[mist,LK.x?1/13:1/9,LK.x&&E.mistY!=null?E.mistY:163],1.3);
     {const q=at(Math.PI*.6,24);haze.covHzW.value.x=q[0];haze.covHzW.value.y=q[1];haze.covHzW.value.z=q[2];} scene.fog.color.setRGB(...a,THREE.LinearSRGBColorSpace); E.sunHoriz=[sd.x/hh,sd.z/hh]; E.envAge=1e9; renderer.shadowMap.needsUpdate=true; for(const f of E.listeners) f(E);
   };
   // reflections
   let pm=null,rt=null; const envScene=new THREE.Scene(); E.envScene=envScene;
   E.refreshEnv=()=>{ if(!envScene.children.length)return; pm=pm||new THREE.PMREMGenerator(renderer); const old=rt,tm=renderer.toneMapping; renderer.toneMapping=THREE.NoToneMapping; rt=pm.fromScene(envScene,0,.1,100,{size:128}); renderer.toneMapping=tm; scene.environment=rt.texture; scene.environmentIntensity=1; if(old)old.dispose(); E.envAge=0; };
-  let sAge=0; E.update=(dt,cam,ground)=>{ stepMood(); haze.covHzS.value.w=Math.exp(-Math.max(0,cam.position.y-150)/1100); if(E.dirty){const n=performance.now();if(!E._c||n-E._c>110){E._c=n;E.compute();}} E.envAge+=dt; if(E.envAge>1e8||(E.wantEnv&&E.envAge>2)){E.wantEnv=false;E.refreshEnv();}
+  let sAge=0; E.update=(dt,cam,ground)=>{ stepMood(); { const y=ground+2; /* the mist lies on the land wherever you are, not only in the valley */ E.mistY=E.mistY==null||Math.abs(y-E.mistY)>25?y:E.mistY+(y-E.mistY)*(1-Math.exp(-dt*.35)); if(LK.x)haze.covMist.value.z=E.mistY; } haze.covHzS.value.w=Math.exp(-Math.max(0,cam.position.y-150)/1100); if(E.dirty){const n=performance.now();if(!E._c||n-E._c>110){E._c=n;E.compute();}} E.envAge+=dt; if(E.envAge>1e8||(E.wantEnv&&E.envAge>2)){E.wantEnv=false;E.refreshEnv();}
     const alt=Math.max(0,cam.position.y-ground),sh=sun.shadow; sh.near0=Math.max(E.near0||24,alt*1.6); sh.dist=Math.max(E.shadowDist*(LK.x&&!LK.y?.7:1),Math.min(900,alt*3.2)); sAge+=dt; if(sh.stale(cam)||sAge>(E.shadowEvery||.12)){renderer.shadowMap.needsUpdate=true;sAge=0;} };
   E.contextLost=()=>{pm=null;rt=null;scene.environment=null;E.envAge=1e9;};
   return E;
