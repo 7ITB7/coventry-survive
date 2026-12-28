@@ -31,9 +31,9 @@ export function pieces() {
     GATES.forEach((g, k) => { const t = (g.x - ax) * dx + (g.z - az) * dz, d = Math.abs((g.x - ax) * dz - (g.z - az) * dx); if (t > 0 && t < L && d < 1.5) C.push([t - g.w / 2 - EDGE, t + g.w / 2 + EDGE, k]); }); C.sort((p, q) => p[0] - q[0]); let s = 0; const run = (u, v) => { const m = Math.max(1, Math.round((v - u) / 3)); for (let q = 0; q < m; q++) { const [x0, z0] = at(u + (v - u) * q / m), [x1, z1] = at(u + (v - u) * (q + 1) / m); O.push({ x0, z0, x1, z1, hp: 100, f: 1 }); } };
     for (const [u, v, k] of C) { if (u - s > .25) run(s, u); const [x0, z0] = at(u), [x1, z1] = at(v); O.push({ x0, z0, x1, z1, hp: 100, f: 1, gate: 1, g: k }); s = v; } if (L - s > .25) run(s, L); } return O;
 }
-/** the rocket launcher came later: a game that already has the starting guns gets it once, with rockets in the bag and more in the locker. True = it was added now */
+/** the rocket launcher came later: every saved game gets it once, with rockets in the bag and more in the locker. True = it was added now */
 export function launcher(G) {
-  if (G.vs || G.tube || !G.kit) return false; G.tube = 1; const had = G.wp.some(w => w.id === 'rpg'); if (!had) G.wp.push({ id: 'rpg', dur: 0 }); if (!G.mag.rpg) G.mag.rpg = WEAPONS.rpg.mag; G.bag.rocket = (G.bag.rocket || 0) + AMMO.rocket; (G.stash ||= {}).rocket = (G.stash.rocket || 0) + SHELF.rocket; return !had;
+  if (G.vs || G.tube) return false; G.tube = 1; const had = G.wp.some(w => w.id === 'rpg'); if (!had) G.wp.push({ id: 'rpg', dur: 0 }); if (!G.mag.rpg) G.mag.rpg = WEAPONS.rpg.mag; G.bag.rocket = (G.bag.rocket || 0) + AMMO.rocket; (G.stash ||= {}).rocket = (G.stash.rocket || 0) + SHELF.rocket; return !had;
 }
 /** the pickup you came with: one of your rides, but it can not be lost. Whatever hits it, parts bring it back */
 export const pickup = (x, z, a, hp = 100, fuel = 34) => ({ k: 'car', c: 'oldpick', truck: 1, own: 1, x: r2(x), z: r2(z), a: r2(a), hp: Math.round(hp), fuel: Math.round(fuel), pc: [.10, .20, .20], ag: 11, sd: .37, fl: 0, ft: 0, ng: 0, at: [Math.round(x), Math.round(z)] });
