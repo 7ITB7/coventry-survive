@@ -58,11 +58,11 @@ export const ENDLAB = {
 export const MYLOOKS = {
   head: [['ken', 'Yours'], ['m1', 'Square'], ['m2', 'Round'], ['m3', 'Older']], beard: [['0', 'Clean'], ['1', 'Stubble'], ['2', 'Short beard'], ['4', 'Full beard'], ['5', 'Mustache'], ['6', 'Goatee']],
   hair: [['ken', 'Yours'], ['short', 'Short'], ['curl', 'Curls'], ['', 'Shaved'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['helmet', 'Helmet']],
-  girth: [['-0.004', 'Slim'], ['0', 'Average'], ['0.008', 'Broad'], ['0.018', 'Heavy']], scale: [['0.97', 'Shorter'], ['1.012', 'Average'], ['1.055', 'Tall']],
+  girth: [['-0.004', 'Slim'], ['0', 'Strong'], ['0.008', 'Broad'], ['0.018', 'Heavy']], scale: [['0.97', 'Shorter'], ['1.012', 'Average'], ['1.055', 'Tall']],
   top: [['ken', 'Yours'], ['tee', 'T-shirt'], ['flannel', 'Flannel'], ['hoodie', 'Hoodie'], ['jacket', 'Work jacket'], ['moto', 'Riding jersey']], bot: [['jeans', 'Jeans'], ['cargo', 'Cargo pants'], ['slacks', 'Slacks']], shoe: [['boot', 'Boots'], ['sneaker', 'Sneakers']],
   extra: [['pack', 'Pack'], ['', 'Nothing'], ['vest', 'Vest'], ['ban', 'Bandana'], ['bib', 'Overalls']]
 };
-export const MATEFACE = { head: [['rae2', 'Her own'], ['f1', 'Soft'], ['f2', 'Sharp']], girth: [['-0.005', 'Slim'], ['0', 'Athletic'], ['0.007', 'Strong'], ['0.014', 'Broad']], scale: [['0.915', 'Shorter'], ['0.955', 'Average'], ['0.99', 'Tall']] };
+export const MATEFACE = { head: [['rae2', 'Her own'], ['f1', 'Soft'], ['f2', 'Sharp']], girth: [['-0.005', 'Slim'], ['0', 'Curvy'], ['0.007', 'Extra curvy'], ['0.014', 'Strong']], scale: [['0.915', 'Shorter'], ['0.955', 'Average'], ['0.99', 'Tall']] };
 // scenes: [who, line] ... then choices. who: rae is your partner under the name you gave her
 export const SCENES = {
   meet: [['rae', 'Took you long enough! Grab a side and swing!']],

@@ -55,7 +55,7 @@ export const WEAPONS = {
   dmr: { n: 'Marksman rifle', t: 'gun', dmg: 98, head: 3.2, range: 240, spread: .0022, noise: 160, ammo: 'ammo30', mag: 15, rank: 4.6, kick: .026, me: 14, foe: 74, cd: 1.1, good: 36, zoom: 4, scope: 1 },
   fifty: { n: 'Long Tom .50', t: 'gun', dmg: 420, head: 3, range: 420, spread: .0012, noise: 230, ammo: 'ammo50', mag: 5, rank: 4.8, kick: .085, after: ['bolt', .3], heavy: 1, me: 34, foe: 220, cd: 3.4, good: 46, zoom: 7, scope: 1, smash: 260 },
   ar15: { n: 'AR-15', t: 'gun', dmg: 54, head: 2.8, range: 140, spread: .009, noise: 150, ammo: 'ammo556', mag: 30, rank: 5.2, auto: 1, kick: .012, me: 9, foe: 46, cd: .32, good: 28, zoom: 2 },
-  rpg: { n: 'Rocket launcher', t: 'gun', dmg: 600, head: 1, range: 200, spread: .004, noise: 240, ammo: 'rocket', mag: 1, rank: 7, kick: .05, heavy: 1, rocket: 1, me: 40, foe: 200, cd: 6, good: 40, zoom: 1.6 },
+  rpg: { n: 'RPG launcher', t: 'gun', dmg: 600, head: 1, range: 200, spread: .004, noise: 240, ammo: 'rocket', mag: 1, rank: 7, kick: .05, heavy: 1, rocket: 1, me: 40, foe: 200, cd: 6, good: 40, zoom: 1.6 },
   mg: { n: 'Machine gun', t: 'gun', dmg: 52, head: 2, range: 120, spread: .024, noise: 190, ammo: 'ammo556', mag: 100, rank: 6, auto: 1, kick: .014, heavy: 1, me: 8, foe: 44, cd: .2, good: 30 },
   // taken from the big ones
   signpost: { n: 'Mile Marker sign', t: 'melee', as: 'sledge', dmg: 138, reach: 2.75, arc: 1, sta: 17, noise: 16, dur: 999, keep: 1, rank: 9 },

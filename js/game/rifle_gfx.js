@@ -1,11 +1,12 @@
 // The scoped hunting rifle of the new look, modelled in code: walnut stock, long barrel, rail, a big scope with knurled turrets and coloured glass.
 // Same frame as the baked guns (metres, muzzle towards -z, sight line at y = .112), so hands, bolt, trigger and every animation carry over from the old one.
 const SY = .112;
-export function detail(THREE, old) {
-  const P = [], N = [], U = [], C = [], M = [], B = [], X = []; const HP = Math.PI;
+/** the workshop: turned parts and boxes, each with a finish; o.bone = the moving part they belong to */
+function smith(THREE) {
+  const P = [], N = [], U = [], C = [], M = [], B = [], X = [], on = { bone: 0 }; const HP = Math.PI;
   // a finish: layer, colour (square root of linear, 0..255), roughness, metal, glow, wear
   const F = { steel: [6, [40, 42, 46], 100, 225, 0, 78], tube: [6, [33, 35, 39], 112, 130, 0, 60], dark: [15, [15, 16, 18], 200, 0, 0, 0], edge: [6, [58, 60, 64], 84, 235, 0, 175], wood: [4, [139, 86, 49], 78, 0, 0, 128], pad: [9, [32, 31, 31], 170, 0, 0, 40], gold: [15, [206, 160, 72], 46, 255, 0, 0], brass: [5, [195, 151, 69], 70, 255, 0, 40], white: [15, [215, 212, 200], 150, 0, 0, 0] };
-  const v = (p, n, uv, f, ao = 235, col) => { P.push(p[0], p[1], p[2]); N.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); U.push(uv[0], uv[1]); const c = col || f[1]; C.push(c[0], c[1], c[2], ao); M.push(f[0], f[2], f[3], f[4]); B.push(0, 0, 0, f[5]); return P.length / 3 - 1; };
+  const v = (p, n, uv, f, ao = 235, col) => { P.push(p[0], p[1], p[2]); N.push(n[0] * 127, n[1] * 127, n[2] * 127, 0); U.push(uv[0], uv[1]); const c = col || f[1]; C.push(c[0], c[1], c[2], ao); M.push(f[0], f[2], f[3], f[4]); B.push(on.bone, 0, 0, f[5]); return P.length / 3 - 1; };
   const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   /** turned part. ax: 0 = along z, 1 = along y, 2 = along x. prof: [s, r, finish?] ; ridges: {n, d} = knurling depth between two profile rows marked 'k' */
   function turn(o, ax, prof, seg, f, opt = {}) {
@@ -21,6 +22,21 @@ export function detail(THREE, old) {
     const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]; ch = Math.min(ch, h[0] * .6, h[1] * .6, h[2] * .6);
     for (let a = 0; a < 3; a++) for (const s of [-1, 1]) { const u = (a + 1) % 3, w = (a + 2) % 3, n = [0, 0, 0]; n[a] = s; const id = []; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = [0, 0, 0]; p[a] = c[a] + s * h[a]; p[u] = c[u] + i * (h[u] - ch); p[w] = c[w] + j * (h[w] - ch); id.push(v(p, n, [p[u] * 14, p[w] * 14], f, ao)); } tri(id[0], id[1], id[2]); tri(id[0], id[2], id[3]); }
     for (let a = 0; a < 3; a++) { const u = (a + 1) % 3, w = (a + 2) % 3; for (const i of [-1, 1]) for (const j of [-1, 1]) { const n = [0, 0, 0]; n[u] = i * .707; n[w] = j * .707; const id = []; for (const [e, k] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const p = [0, 0, 0]; p[a] = c[a] + e * (h[a] - ch); p[u] = c[u] + i * (h[u] - (k ? ch : 0)); p[w] = c[w] + j * (h[w] - (k ? 0 : ch)); id.push(v(p, n, [p[a] * 14, k * .02], F.edge[0] === f[0] ? F.edge : f, ao)); } tri(id[0], id[1], id[2]); tri(id[0], id[2], id[3]); } } }
+  /** takes over the triangles of an older model for which pick(part, layer, height, depth) says yes */
+  function take(old, pick) {
+    const og = old.g, op = og.attributes.position.array, no = og.attributes.normal.array, ou = og.attributes.uv.array, oc = og.attributes.aC.array, om = og.attributes.aM.array, ob = og.attributes.aB.array, ox = og.index.array, map = new Map();
+    for (let i = 0; i < old.rng[0][1]; i += 3) { if (![0, 1, 2].every(k => { const q = ox[i + k]; return pick(ob[q * 4], om[q * 4] % 16, op[q * 3 + 1], op[q * 3 + 2]); })) continue; for (let k = 0; k < 3; k++) { const q = ox[i + k]; let j = map.get(q); if (j === undefined) { j = P.length / 3; map.set(q, j); P.push(op[q * 3], op[q * 3 + 1], op[q * 3 + 2]); for (let c = 0; c < 4; c++) { N.push(no[q * 4 + c]); C.push(oc[q * 4 + c]); M.push(om[q * 4 + c]); B.push(ob[q * 4 + c]); } U.push(ou[q * 2], ou[q * 2 + 1]); } X.push(j); } }
+  }
+  function done(meta) {
+    const n = P.length / 3, g = new THREE.BufferGeometry(), A = (a, s, q) => new THREE.BufferAttribute(a, s, q), i8 = a => Int8Array.from(a, q => Math.max(-127, Math.min(127, Math.round(q)))), u8 = a => Uint8Array.from(a, q => Math.max(0, Math.min(255, Math.round(q))));
+    if (n > 65535) throw Error('gun too big ' + n);
+    g.setAttribute('position', A(new Float32Array(P), 3)); g.setAttribute('normal', A(i8(N), 4, true)); g.setAttribute('uv', A(new Float32Array(U), 2)); g.setAttribute('aC', A(u8(C), 4, true)); g.setAttribute('aM', A(u8(M), 4)); g.setAttribute('aB', A(u8(B), 4)); g.setIndex(A(new Uint16Array(X), 1)); g.computeBoundingSphere();
+    return { g, rng: [[0, X.length]], meta, n };
+  }
+  return { F, P, v, tri, turn, box, nrm, take, done, on, HP };
+}
+export function detail(THREE, old) {
+  const { F, P, v, tri, turn, box, nrm, take, done, HP } = smith(THREE);
   // ---- the stock: sections from muzzle to butt [z, middle y, half height, half width, squareness]
   const S = [[-.462, .047, .004, .006, 2], [-.459, .047, .010, .012, 2.1], [-.450, .0465, .0135, .0155, 2.3], [-.435, .0455, .0150, .0170, 2.5], [-.400, .0440, .0165, .0182, 2.7], [-.330, .0425, .0180, .0195, 2.7], [-.250, .0405, .0195, .0202, 2.7], [-.180, .0390, .0212, .0204, 2.8], [-.110, .0385, .0222, .0204, 2.9], [-.060, .0375, .0222, .0198, 2.8], [-.030, .0310, .0245, .0182, 2.4], [-.008, .0175, .0262, .0168, 2.2], [.014, .0010, .0275, .0162, 2.1], [.036, -.0150, .0268, .0162, 2.1], [.058, -.0265, .0270, .0168, 2.2], [.085, -.0330, .0315, .0180, 2.3], [.120, -.0395, .0400, .0196, 2.4], [.170, -.0460, .0490, .0206, 2.4], [.230, -.0510, .0560, .0212, 2.5], [.300, -.0565, .0610, .0214, 2.5], [.326, -.0585, .0625, .0212, 2.5]];
   const SG = 36, sec = (q, k) => { const a = k / SG * 2 * HP, c = Math.cos(a), s = Math.sin(a), e = 2 / q[4]; return [Math.sign(c) * Math.pow(Math.abs(c), e) * q[3], q[1] + Math.sign(s) * Math.pow(Math.abs(s), e) * q[2], q[0]]; };
@@ -51,14 +67,47 @@ export function detail(THREE, old) {
   // rings that clamp the scope to the rail
   for (const z of [-.176, -.074]) { turn([0, SY, z], 0, [[-.0085, .0156], [-.0085, .0186, F.edge], [-.0075, .0194], [.0075, .0194], [.0085, .0186, F.edge], [.0085, .0156]], 36, F.steel); box(-.0128, .0868, z - .0085, .0128, SY - .0135, z + .0085, F.steel); for (const s of [-1, 1]) { box(s * .0215 - .0040, SY - .0045, z - .0075, s * .0215 + .0040, SY + .0045, z + .0075, F.steel); for (const q of [-.0038, .0038]) turn([s * .0215, SY + .0045, z + q], 1, [[0, .0019], [.0014, .0019, F.edge], [.0014, 0]], 8, F.edge); } turn([.0128, .0925, z], 2, [[0, .0042], [.0060, .0042, F.edge], [.0060, 0]], 6, F.edge); }
   // ---- what moves or hangs below stays as it was: bolt, shell, trigger, guard, sling
-  const og = old.g, op = og.attributes.position.array, on = og.attributes.normal.array, ou = og.attributes.uv.array, oc = og.attributes.aC.array, om = og.attributes.aM.array, ob = og.attributes.aB.array, ox = og.index.array, map = new Map(); const keep = i => { const b = ob[i * 4], l = om[i * 4] % 16; return b >= 5 || l === 1 || b === 0 && l === 6 && op[i * 3 + 1] < .0445; };
-  for (let i = 0; i < old.rng[0][1]; i += 3) { if (!(keep(ox[i]) && keep(ox[i + 1]) && keep(ox[i + 2]))) continue; for (let k = 0; k < 3; k++) { const q = ox[i + k]; let j = map.get(q); if (j === undefined) { j = P.length / 3; map.set(q, j); P.push(op[q * 3], op[q * 3 + 1], op[q * 3 + 2]); for (let c = 0; c < 4; c++) { N.push(on[q * 4 + c]); C.push(oc[q * 4 + c]); M.push(om[q * 4 + c]); B.push(ob[q * 4 + c]); } U.push(ou[q * 2], ou[q * 2 + 1]); } X.push(j); } }
-  const n = P.length / 3, g = new THREE.BufferGeometry(), A = (a, s, q) => new THREE.BufferAttribute(a, s, q), i8 = a => Int8Array.from(a, q => Math.max(-127, Math.min(127, Math.round(q)))), u8 = a => Uint8Array.from(a, q => Math.max(0, Math.min(255, Math.round(q))));
-  if (n > 65535) throw Error('rifle too big ' + n);
-  g.setAttribute('position', A(new Float32Array(P), 3)); g.setAttribute('normal', A(i8(N), 4, true)); g.setAttribute('uv', A(new Float32Array(U), 2)); g.setAttribute('aC', A(u8(C), 4, true)); g.setAttribute('aM', A(u8(M), 4)); g.setAttribute('aB', A(u8(B), 4)); g.setIndex(A(new Uint16Array(X), 1)); g.computeBoundingSphere();
-  return { g, rng: [[0, X.length]], meta: { ...old.meta, muzzle: [0, .066, -.708] }, n };
+  take(old, (b, l, y) => b >= 5 || l === 1 || b === 0 && l === 6 && y < .0445);
+  return done({ ...old.meta, muzzle: [0, .066, -.708] });
+}
+
+/** The rocket launcher of the new look, my own design: a painted steel tube with a cord grip, brass bands, a flared tail, flip-up sights, and a fat warhead that leaves with the shot. Grips and trigger carry over. */
+export function launcher(THREE, old) {
+  const { F, v, tri, turn, box, nrm, take, done, on, P, HP } = smith(THREE), Y = .098, o = [0, Y, 0];
+  const paint = [6, [98, 104, 70], 150, 20, 0, 70], worn = [6, [120, 122, 100], 120, 120, 0, 190], red = [6, [168, 46, 34], 120, 20, 0, 60], yel = [6, [200, 160, 52], 130, 10, 0, 60], blk = [6, [26, 26, 26], 140, 10, 0, 40], cord = [15, [92, 70, 47], 215, 0, 0, 0], cordD = [15, [46, 34, 23], 220, 0, 0, 0], olive = [6, [84, 92, 58], 140, 10, 0, 60], hide = [15, [92, 54, 32], 170, 0, 0, 0];
+  // tube, muzzle ring, bands
+  turn(o, 0, [[-.324, .0352, F.dark], [-.324, .0398, worn], [-.3225, .0412, paint], [-.3040, .0412], [-.3025, .0398, worn], [-.3020, .0352, paint], [-.2560, .0352], [-.2555, .0376, F.edge], [-.2540, .0382, F.brass], [-.2430, .0382], [-.2415, .0376, F.edge], [-.2410, .0352, paint], [-.0720, .0352]], 40, paint);
+  turn(o, 0, [[.2080, .0352], [.2085, .0382, F.edge], [.2100, .0392, F.steel], [.2260, .0392], [.2275, .0382, F.edge], [.2280, .0352, paint], [.3180, .0352], [.3185, .0376, F.edge], [.3200, .0382, F.brass], [.3290, .0382], [.3300, .0376, F.edge], [.3305, .0350, paint], [.3500, .0360], [.4000, .0450], [.4560, .0590], [.4660, .0612], [.4700, .0612, worn], [.4700, .0560, F.dark]], 40, paint);
+  turn(o, 0, [[-.324, .0352], [-.255, .0336]], 32, F.dark, { in: 1 }); turn(o, 0, [[.470, .0575], [.392, .0400], [.340, .0310]], 32, F.dark, { in: 1 });
+  // cord wound around the middle, with a leather collar at each end
+  { const L = [[-.0720, .0352], [-.0715, .0392, hide], [-.0700, .0402], [-.0560, .0402], [-.0545, .0390, hide]]; for (let i = 0; i < 28; i++) { const z = -.0540 + i * .00865; L.push([z, .0366, cordD, 0, 0, 130], [z + .0014, .0388, cord], [z + .0043, .0397, cord], [z + .0072, .0388, cord], [z + .0086, .0366, cordD, 0, 0, 130]); } L.push([.1885, .0390, hide], [.1900, .0402], [.2050, .0402], [.2065, .0392, hide], [.2080, .0352]); turn(o, 0, L, 32, cord); }
+  // hazard stripes behind the muzzle ring
+  { const g = 28, z0 = -.232, z1 = -.196, r = .0356; for (let k = 0; k < g; k++) for (const s of [0, 1]) { const f = (k + s) & 1 ? yel : blk, q = [], tw = .30, a = [k / g * 2 * HP, (k + 1) / g * 2 * HP], za = s ? (z0 + z1) / 2 : z0, zb = s ? z1 : (z0 + z1) / 2; for (const [an, z] of [[a[0], za], [a[1], za], [a[1] + tw * .75, zb], [a[0] + tw * .75, zb]]) { const e = an + (s ? tw * .75 : 0); q.push(v([Math.cos(e) * r, Y + Math.sin(e) * r, z], [Math.cos(e), Math.sin(e), 0], [e, z * 14], f)); } tri(q[0], q[1], q[2]); tri(q[0], q[2], q[3]); } }
+  // five marks scratched into the paint on the side you look at
+  for (let i = 0; i < 5; i++) { const s = i === 4, e = 2.45; for (let k = 0; k < 8; k++) { const t0 = k / 8, t1 = (k + 1) / 8, p = t => { const a = e + (t - .5) * .55, z = s ? -.176 + t * .046 : -.170 + i * .0105; return [[Math.cos(a) * .0355, Y + Math.sin(a) * .0355, z], [Math.cos(a), Math.sin(a), 0]]; }, [A, n] = p(t0), [D, m] = p(t1), w = .0011; const id = [v([A[0], A[1], A[2] - w], n, [0, 0], F.white), v([A[0], A[1], A[2] + w], n, [0, 0], F.white), v([D[0], D[1], D[2] + w], m, [0, 0], F.white), v([D[0], D[1], D[2] - w], m, [0, 0], F.white)]; tri(id[0], id[1], id[2]); tri(id[0], id[2], id[3]); } }
+  // saddles for the two grips, screws
+  box(-.0135, .0480, -.044, .0135, .0690, .046, F.steel); box(-.0115, .0480, -.226, .0115, .0690, -.166, F.steel); for (const [z, x] of [[-.030, .0135], [.032, .0135], [-.030, -.0165], [.032, -.0165], [-.212, .0115], [-.180, .0115], [-.212, -.0145], [-.180, -.0145]]) turn([x, .0585, z], 2, [[0, .0036], [.0030, .0036, F.edge], [.0030, 0]], 6, F.edge, { flip: x > 0 ? 1 : -1 });
+  for (const z of [-.028, .034]) turn([0, Y, z], 0, [[-.0060, .0400], [-.0060, .0412, F.edge], [-.0050, .0418], [.0050, .0418], [.0060, .0412, F.edge], [.0060, .0400]], 36, F.steel);
+  // sights on the left, folded up: a ring near the eye, a post in front, both on a small arm
+  const sx = -.048, sy = .165; for (const [z, r] of [[.030, .0125], [-.284, .0100]]) { box(sx - .0030, Y + .006, z - .0045, sx + .0150, Y + .0130, z + .0045, F.steel); box(sx - .0026, Y + .010, z - .0030, sx + .0026, sy - r, z + .0030, F.steel); turn([sx, sy, z], 0, [[-.0026, r - .0022, F.dark], [-.0026, r, F.edge], [-.0018, r + .0008], [.0018, r + .0008], [.0026, r, F.edge], [.0026, r - .0022, F.dark]], 26, F.steel); turn([sx, sy, z], 0, [[-.0026, r - .0022], [.0026, r - .0022]], 26, F.dark, { in: 1 }); }
+  box(sx - .0007, sy - .0090, -.2850, sx + .0007, sy, -.2830, F.white, 235, .0002); turn([sx, sy - .0002, .030], 0, [[-.0004, .0009, F.white], [.0004, .0009]], 6, F.white);
+  // sling ring and a bit of webbing
+  turn([-.0150, .0600, .2180], 2, [[-.0030, .0055], [-.0030, .0075, F.edge], [.0030, .0075], [.0030, .0055, F.edge]], 14, F.steel); turn([-.0120, .0600, -.2480], 2, [[-.0030, .0055], [-.0030, .0075, F.edge], [.0030, .0075], [.0030, .0055, F.edge]], 14, F.steel);
+  // the rocket
+  on.bone = 6; turn(o, 0, [[-.6420, 0, F.brass], [-.6420, .0045], [-.6340, .0078], [-.6180, .0092], [-.6175, .0112, F.edge], [-.6160, .0116, red], [-.5800, .0190], [-.5450, .0276], [-.5440, .0280, yel], [-.5290, .0312], [-.5280, .0316, olive], [-.4900, .0384], [-.4500, .0432], [-.4200, .0446], [-.4180, .0450, worn], [-.4120, .0450], [-.4100, .0446, olive], [-.3800, .0420], [-.3500, .0360], [-.3320, .0300], [-.3300, .0262, F.steel], [-.1100, .0262], [-.1090, .0282, F.edge], [-.0800, .0282], [-.0780, .0200, F.dark], [-.0780, 0]], 40, olive);
+  for (let i = 0; i < 4; i++) { const a = i * HP / 2 + HP / 4, c = Math.cos(a), s = Math.sin(a), q = []; for (const [r, z] of [[.0262, -.165], [.0322, -.140], [.0322, -.086], [.0262, -.082]]) q.push([c * r, Y + s * r, z]); for (const sd of [-1, 1]) { const n = [-s * sd, c * sd, 0], id = q.map(w => v([w[0] + n[0] * .0008, w[1] + n[1] * .0008, w[2]], n, [w[2] * 14, w[0] * 14], F.edge)); tri(id[0], id[1], id[2]); tri(id[0], id[2], id[3]); } }
+  on.bone = 0; take(old, (b, l) => l === 9 || b === 7);
+  return done({ ...old.meta, muzzle: [0, Y, -.345], back: [0, Y, .48] });
 }
 /** sleeves of the new look: a red wool shirt. The plaid itself is woven in the shader (gear_gfx.js) */
 export function flannel(THREE, old, base) {
   const g = old.g.clone(), C = g.attributes.aC.array, M = g.attributes.aM.array, n = C.length / 4; for (let i = 0; i < n; i++) { const l = Math.min(1.25, C[i * 4] / 150); if (M[i * 4] % 16 !== 15) continue; M[i * 4] = 2; M[i * 4 + 1] = 160; C[i * 4] = 102 * l; C[i * 4 + 1] = 27 * l; C[i * 4 + 2] = 25 * l; } return { ...old, g };
+}
+/** the rocket on its way: warhead, tail, fins and a flame that flickers. o.burn(t) once a frame */
+export function rocketShot(THREE) {
+  const g = new THREE.Group(), std = (color, roughness = .6, metalness = .15) => new THREE.MeshStandardMaterial({ color, roughness, metalness }), lathe = (P, m, n = 16) => { const q = new THREE.Mesh(new THREE.LatheGeometry(P.map(([z, r]) => new THREE.Vector2(r, z)), n), m); q.rotation.x = -Math.PI / 2; g.add(q); return q; };
+  const olive = std('#5c6238'), red = std('#a8321f'), dark = std('#26282b', .45, .6); lathe([[-.16, .030], [-.06, .046], [.02, .046], [.14, .028]], olive); lathe([[.14, .028], [.21, .011]], red); lathe([[.21, .011], [.235, .004], [.236, 0]], dark, 8); lathe([[-.16, .026], [-.44, .026], [-.44, 0]], dark);
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(.004, .072, .10), dark), a = i * Math.PI / 2 + .785; f.position.set(Math.cos(a) * .058, Math.sin(a) * .058, .40); f.rotation.z = a - Math.PI / 2; g.add(f); }
+  const fire = (color, r, l) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, l, 10, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.rotation.x = Math.PI / 2; m.position.z = .44 + l / 2; m.userData.l = l; g.add(m); return m; };
+  const F = [fire('#ff7a1c', .060, .80), fire('#ffe2a0', .032, .42)]; g.burn = t => F.forEach((m, i) => { const k = .82 + .30 * Math.sin(t * (61 + i * 23)) * Math.sin(t * 37 + i); m.scale.set(1, k, 1); m.position.z = .44 + m.userData.l * k / 2; }); g.burn(0); return g;
 }
