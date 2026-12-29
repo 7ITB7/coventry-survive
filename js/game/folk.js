@@ -3,6 +3,7 @@
 import { ITEMS, WEAPONS, many } from './data.js';
 import { FACTIONS, REWARD, RIDES } from './people_data.js';
 import { MATE, RAE, RAE_OLD, LOOKS, MATE_TALK, BARKS, HOOD, SCENES } from './story.js';
+import { moodOf } from './portraits.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; }, hyp = Math.hypot, R = Math.random, pick = a => a[R() * a.length | 0];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (h, to, m) => h + clamp(wrap(to - h), -m, m), to = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z)), dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 const HANDS = new Set(['fists']);
@@ -111,13 +112,33 @@ export default function createFolk(L) {
   }
   // the camera that looks at her while you change her clothes
   let dress = null;
-  function dressCam(c) { if (!m) return; L.hideMe(); if (!dress || dress.id !== m) { let h = to(m, S); const cl = h => { for (let r = .6; r < 3.1; r += .4) if ((m.inn ? inside().I.solid : block)(m.x + Math.sin(h) * r, m.z - Math.cos(h) * r, .15)) return false; return true; }; for (let i = 0; i < 12 && !cl(h); i++) h += .55; dress = { id: m, h }; } const port = innerHeight > innerWidth, r = port ? 3.1 : 2.7, a = dress.h + Math.sin(clock * .5) * .35, x = m.x + Math.sin(a) * r, z = m.z - Math.cos(a) * r; m.h = dress.h; const y = m.y + (port ? 1.35 : 1.3), side = port ? 0 : .62; c.position.set(x, y, z); c.lookAt(m.x + Math.cos(a) * -side, m.y + (port ? -.05 : .92), m.z - Math.sin(a) * side); c.updateMatrixWorld(); }
+  function dressCam(c) { if (!m) return; L.hideMe(); if (dress?.id !== m) dress = { id: m, ...room(m, to(m, S), 4.2, m.inn ? inside().I.solid : block) }; m.h = dress.h; shot(c, m, dress.h + Math.sin(clock * .5) * .35, clamp(dress.r - .15, 2.2, 4.1), 1.2, 1.86, -.07, 1.15, g.hud.free()); }
   function dressStep(dt) { clock += dt; if (m) P().set(m.id, m.x, m.y, m.z, m.h, 'idle', 1); }
-  /** the face of whoever is talking, over your shoulder */
+  /** a long lens for people: what lies between the heights top and bot (above the feet at q) fills the free part o of the screen, wid = how much has to fit across. a = which side, d = how far, yc = height of the camera */
+  function shot(c, q, a, d, yc, top, bot, wid, o, side = -1) {
+    const W2 = innerWidth, H2 = innerHeight, e1 = Math.atan((top - yc) / d), e0 = Math.atan((bot - yc) / d), y1 = H2 / 2 - o.y, ox = o.x + o.w / 2 - W2 / 2, mx = d * o.w / wid; let f = mx, p = 0;
+    for (let i = 0; i < 7; i++) { p = e1 - Math.atan(y1 / f); f = clamp(f * o.h / Math.max(1, y1 - f * Math.tan(e0 - p)), H2 * .55, mx); } p = e1 - Math.atan(y1 / f);
+    c.position.set(q.x + Math.sin(a) * d, q.y + yc, q.z - Math.cos(a) * d); c.rotation.set(p, -(a + Math.PI - Math.atan2(ox, f)), 0, 'YXZ'); c.fov = 2 * Math.atan(H2 / 2 / f) * 180 / Math.PI; c.updateProjectionMatrix(); c.updateMatrixWorld(); P().key?.(side);
+  }
+  /** a direction around q with room for the camera, as near to h0 as possible: { h, r } */
+  function room(q, h0, want, sol) { let b = null; for (let i = 0; i < 12; i++) { const h = h0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * .52; let r = want; for (const s of [-.3, 0, .3]) { let e = .6; while (e < want && !sol(q.x + Math.sin(h + s) * e, q.z - Math.cos(h + s) * e, .15)) e += .3; r = Math.min(r, e); } if (r >= want) return { h, r }; if (!b || r > b.r + .3) b = { h, r }; } return b; }
+  /** the face of whoever is talking. Whoever has one of the fine faces gets a portrait lens: head and shoulders in the free part of the screen, light from the side, eyes on you */
   let shotOf = null; const speaker = w => { if (!w) return null; if (m && m.inn === !!inside() && (w === name() || w === 'Stranger' || w === 'Someone')) return m; return inside() ? null : men.find(p => p.name === w && p.st !== 'dead' && hyp(p.x - S.x, p.z - S.z) < 14) || null; };
+  const FEEL = { smirk: 3, angry: 2, worried: 4 }, closeUp = w => { const q = speaker(w); return !!q && q.st !== 'down' && !!P().fine?.(q.id); };
+  function endShot() { const s = shotOf; shotOf = null; if (s?.near && P()) { P().mood(s.q.id, 0); P().look(s.q.id, null); } }
   function sceneCam(c, w, dt) {
-    const q = speaker(w); if (!q || q.st === 'down') { shotOf = null; return false; } L.hideMe(); clock += dt; if (shotOf?.q !== q) { const h0 = to(q, S), sol = q.inn ? inside().I.solid : block; let h = h0 + .5; for (const k of [.5, -.5, .15, -.9, .9, 1.5, -1.5]) { let ok = true; for (let r = .35; r < 1.9; r += .3) if (sol(q.x + Math.sin(h0 + k) * r, q.z - Math.cos(h0 + k) * r, .12)) ok = false; if (ok) { h = h0 + k; break; } } shotOf = { q, h, f: h - .28 }; }
-    const port = innerHeight > innerWidth, r = (port ? 1.55 : 1.75) - .06 * Math.sin(clock * .3), a = shotOf.h + Math.sin(clock * .22) * .06, k = q.mate ? .955 : 1; q.h = shotOf.f; P().set(q.id, q.x, q.y, q.z, q.h, 'talk', 1); c.position.set(q.x + Math.sin(a) * r, q.y + 1.6 * k, q.z - Math.cos(a) * r); c.lookAt(q.x, q.y + (port ? (g.hud.chatting ? 1.04 : 1.2) : 1.38) * k, q.z); c.updateMatrixWorld(); P().update(dt, c.position); return true;
+    const q = speaker(w); if (!q || q.st === 'down') { endShot(); return false; } L.hideMe(); clock += dt; const sol = q.inn ? inside().I.solid : block;
+    if (shotOf?.q !== q) { endShot(); const h0 = to(q, S);
+      if (P().fine?.(q.id)) { const u = ctx.u.uSun.value, lit = !q.inn && u.y > .02 ? 1 / (hyp(u.x, u.z) || 1) : 0; let b = null;
+        for (const k of [.35, -.35, .75, -.75, 1.15, -1.15, 0, 1.6, -1.6, 2.2, -2.2]) { const h = h0 + k; let r = .35; while (r < 2 && !sol(q.x + Math.sin(h) * r, q.z - Math.cos(h) * r, .12)) r += .15; const v = Math.min(lit * (Math.sin(h) * u.x - Math.cos(h) * u.z), .7) * .8 - Math.abs(k) * .28 + Math.min(r, 1.85) * 1.2; if (!b || v > b.v) b = { v, h, r }; }
+        const s = lit ? wrap(Math.atan2(u.x, -u.z) - b.h) : 1; shotOf = { q, near: clamp(b.r - .1, .8, 1.8), h: b.h, f: b.h + clamp(s, -.34, .34), side: s > 0 ? 1 : -1, say: 0, look: 0 };
+      } else { let h = h0 + .5; for (const k of [.5, -.5, .15, -.9, .9, 1.5, -1.5]) { let ok = true; for (let r = .35; r < 1.9; r += .3) if (sol(q.x + Math.sin(h0 + k) * r, q.z - Math.cos(h0 + k) * r, .12)) ok = false; if (ok) { h = h0 + k; break; } } shotOf = { q, h, f: h - .28 }; } }
+    const s = shotOf, k = q.mate ? .955 : 1, a = s.h + Math.sin(clock * .22) * .06; q.h = s.f;
+    if (s.near) { const t = g.hud.said || ''; if (s.t !== t) { s.t = t; s.say = Math.min(9, .7 + t.length * .055); P().mood(q.id, FEEL[moodOf(t)] || 0); } s.say -= dt; if ((s.look -= dt) <= 0) { s.look = .2; s.to = g.hud.free(); }
+      const o = s.at ||= { ...s.to }, e = 1 - Math.exp(-7 * dt), ey = 1.662 * k; for (const n in o) o[n] += (s.to[n] - o[n]) * e;
+      P().look(q.id, wrap(a - q.h)); P().set(q.id, q.x, q.y, q.z, q.h, s.say > 0 ? 'talk' : 'idle', 1); shot(c, q, a, s.near - .05 * Math.sin(clock * .3), ey, ey + .205, ey - .435, .5, o, s.side);
+    } else { const port = innerHeight > innerWidth, r = (port ? 1.55 : 1.75) - .06 * Math.sin(clock * .3); P().set(q.id, q.x, q.y, q.z, q.h, 'talk', 1); c.position.set(q.x + Math.sin(a) * r, q.y + 1.6 * k, q.z - Math.cos(a) * r); c.lookAt(q.x, q.y + (port ? (g.hud.chatting ? 1.04 : 1.2) : 1.38) * k, q.z); }
+    c.updateMatrixWorld(); P().update(dt, c.position); return true;
   }
 
   // ------------------------------------------------------------------ neighbors
@@ -187,7 +208,7 @@ export default function createFolk(L) {
 
   // ------------------------------------------------------------------ every frame, and what the action button offers
   let slow = 0; const calm = () => !g.moving && !g.dead && !g.zs.some(z => z.st === 'chase' && !!z.inn === !!inside() && hyp(z.x - S.x, z.z - S.z) < 14);
-  function update(dt) { clock += dt; dress = null; if ((slow -= dt) <= 0) { slow = .5; syncWait(); errand(); syncHood(); syncCamp(); if (g.stepId() === 'dose' && !G().spot && clock > asked && !queue.length) choose(); if (queue.length && calm() && !g.hud.isOpen) queue.shift()(); } step(dt); }
+  function update(dt) { clock += dt; dress = null; if (shotOf && !g.hud.speaker) endShot(); if ((slow -= dt) <= 0) { slow = .5; syncWait(); errand(); syncHood(); syncCamp(); if (g.stepId() === 'dose' && !G().spot && clock > asked && !queue.length) choose(); if (queue.length && calm() && !g.hud.isOpen) queue.shift()(); } step(dt); }
   function actions() {
     const A = []; if (m && !L.riding() && m.inn === !!inside()) { const e = hyp(m.x - S.x, m.z - S.z), d = D(); if (d.sick) return A; if (e < 2.6 && m.st === 'down') A.push({ t: d.in ? `Help ${name()} up` : 'Help her up', f: () => { const b = G().bag.bandage; if (b) g.take({ bandage: 1 }); raise(b ? .8 : .45); bond(5); g.snd.play('bandage'); g.hud.refresh(); }, main: 1 }); else if (e < (d.in ? 1.9 : 3) && !m.foe && S.speed < 1.5) { if (!d.in) { if (!g.zs.some(z => z.st !== 'dead' && hyp(z.x - m.x, z.z - m.z) < 12)) A.push({ t: 'Talk to her', f: talkMate, main: 1 }); } else if (S.speed < .3 && Math.abs(wrap(to(S, m) - S.heading)) < .7) A.push({ t: `Talk to ${name()}`, f: talkMate }); } } if (!L.riding()) A.push(...lakeActs()); return A;
   }
@@ -196,5 +217,5 @@ export default function createFolk(L) {
   function giveGun(id) { const d = D(), q = G(), w = q.wp.find(w => w.id === id); if (!w || !d) return; const gun = WEAPONS[id].t === 'gun', k = gun ? 'gun' : 'melee', old = d[k]; q.wp.splice(q.wp.indexOf(w), 1); if (q.gun === id) q.gun = q.wp.find(w => WEAPONS[w.id].t === 'gun')?.id || null; if (q.melee === id) q.melee = q.wp.find(w => WEAPONS[w.id].t === 'melee')?.id || null; if (g.eq === id) g.equip((gun ? q.gun : q.melee) || q.melee || q.gun); if (old && old !== id && !q.wp.some(w => w.id === old)) { q.wp.push({ id: old, dur: WEAPONS[old].dur || 0 }); q.mag[old] ??= 0; if (WEAPONS[old].t === 'gun') q.gun ||= old; else q.melee ||= old; } d[k] = id; if (m) { m.mag = Math.min(30, WEAPONS[d.gun].mag); hold(d.gun); } g.snd.play('pickup_weapon'); }
   /** nobody left on the street to meet */
   const empty = () => !!hood() && !nbs().length;
-  return { empty, rearm() { if (m) m.held = undefined; }, update, step, actions, clear, marks, hostile, hoodHurt, talkHood, talkMate, talkDanny, bossOpts, hurtMate, rescue, fall, heal, dressCam, dressStep, sceneCam, relook, lakeFit, lakeActs, giveGun, mode, near, bond, level, feel, like, mood, nbs, day, on, boat, HOOD, settle, syncHood, campSpot, get mate() { return m; }, get name() { return name(); }, hoodHelp: () => nbs().filter(([, h]) => h.help).map(([k]) => k), giver: j => j.nb ? { n: HOOD[j.nb].n, x: hood()?.[j.nb]?.x ?? j.x, z: hood()?.[j.nb]?.z ?? j.z } : FACTIONS[j.fac] };
+  return { empty, rearm() { if (m) m.held = undefined; }, update, step, actions, clear, marks, hostile, hoodHurt, talkHood, talkMate, talkDanny, bossOpts, hurtMate, rescue, fall, heal, dressCam, dressStep, sceneCam, closeUp, shot, room, relook, lakeFit, lakeActs, giveGun, mode, near, bond, level, feel, like, mood, nbs, day, on, boat, HOOD, settle, syncHood, campSpot, get mate() { return m; }, get name() { return name(); }, hoodHelp: () => nbs().filter(([, h]) => h.help).map(([k]) => k), giver: j => j.nb ? { n: HOOD[j.nb].n, x: hood()?.[j.nb]?.x ?? j.x, z: hood()?.[j.nb]?.z ?? j.z } : FACTIONS[j.fac] };
 }
