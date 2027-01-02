@@ -2,6 +2,7 @@
 // through the cloud, into a round picture of the whole sky (middle = straight up, rim = horizon, see domUv in sky.js). Only one small piece per frame, so a full sky takes a second or two
 // and costs next to nothing. The finished picture drifts with the wind until the next one is ready; sky, lake, windows, cars and puddles all look at it.
 // The same model also says where the shadows of the clouds lie on the ground.
+import { SLIM } from './lean.js';
 import * as THREE from '../lib/three.module.js';
 const HEAD = `precision highp float; precision highp int; precision highp sampler3D; out vec4 oC;\n`, VS = 'in vec3 position; void main(){ gl_Position=vec4(position.xy,0.,1.); }';
 /** the noise: r = big lumps, g = small lumps. Repeats in every direction */
@@ -58,7 +59,7 @@ const shade = new THREE.WebGLRenderTarget(384, 384, { depthBuffer: false, type: 
 export const shadeU = { covShT: { value: shade.texture }, covShU: { value: { x: 0, y: 0, z: 0, w: 0 } } };
 const WIND = [.0158, .0051], MID = 1.7, WIDE = 14, FREE = { clear: [.375, 2.0, 40, .72], hazy: [.40, 1.3, 30, .5], mist: [.36, 1.2, 30, .4] };
 /** size of the round picture, steps along a ray, pieces per side, size of the noise, by quality 1..3 */
-const LEVEL = [null, [1024, 30, 10, 96], [1536, 34, 12, 128], [2048, 36, 14, 128]];
+const LEVEL = SLIM ? [null, [768, 30, 8, 96], [1024, 34, 10, 96], [1536, 36, 12, 128]] : [null, [1024, 30, 10, 96], [1536, 34, 12, 128], [2048, 36, 14, 128]];
 export function createClouds(ctx, env) {
   const R = ctx.renderer, geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const cam = new THREE.Camera(), scene = new THREE.Scene(), mesh = new THREE.Mesh(geo); mesh.frustumCulled = false; scene.add(mesh); scene.matrixWorldAutoUpdate = false;
   const mk = (fs, u) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });

@@ -14,7 +14,7 @@ import {LAYERS} from './palette.js';
 import {gunzip} from './decode.js';
 import {LK,setLK} from './look.js';
 import {grain,grainU} from './grain.js';
-import {LEAN,LIGHT,slim,town} from './lean.js';
+import {LEAN,LIGHT,SLIM,slim,town} from './lean.js';
 import {own,step,watch} from './trace.js';
 const Q=new URLSearchParams(location.search),num=k=>Q.has(k)&&Q.get(k)!==''&&isFinite(+Q.get(k))?+Q.get(k):null;
 const base=new URL('../',import.meta.url).href;
@@ -48,7 +48,7 @@ async function main(){
     exact:(x,z)=>{const t=stream&&stream.tileAt(x,z);return !!(t&&t.H);},
     /** ground cover class 0..15 at a world position, or -1 */
     cover:(x,z)=>{const t=stream&&stream.tileAt(x,z); if(!t||!t.cls)return -1; const a=Math.min(511,Math.max(0,Math.floor(x-t.cx+256))),b=Math.min(511,Math.max(0,Math.floor(z-t.cz+256))); return t.cls[(b*512+a)*2];},
-    tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+town(url.replace(/^\.?\//,'')),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t); if(LEAN){slim(t);t.addEventListener('dispose',()=>{if(texCache.get(k)===t)texCache.delete(k);});} } return t; } };
+    tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+town(url.replace(/^\.?\//,'')),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t); if(SLIM){slim(t);t.addEventListener('dispose',()=>{if(texCache.get(k)===t)texCache.delete(k);});} } return t; } };
   // everyone starts with the new look. A choice made in Settings since then (lv 2) is kept, and so is Light
   let look=1; try{const s=(JSON.parse(localStorage.getItem('coventry3d.v1'))||{}).set; look=num('look')??(s&&(s.lv===2||s.look===2)?s.look:1);}catch{} look=[0,1,2].includes(+look)?+look:1; setLK(look);
   let stream=null,far=null,terrain=null,water=null,sky=null,beams=null,blur=null,reground=null; const modules=[],failed={};
@@ -159,8 +159,8 @@ void main(){ vec2 q=gl_PointCoord-.5; float a=smoothstep(.25,.05,dot(q,q))*vA; g
 }`}); const o=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=20;o.visible=false;scene.add(o); return {update(){o.visible=!!env.snowfall;if(o.visible){const s=u.uSkyCol.value;m.uniforms.uC.value.setRGB(s.r*.42,s.g*.42,s.b*.43,THREE.LinearSRGBColorSpace);m.uniforms.uPx.value=H*renderer.getPixelRatio()/(2*Math.tan(camera.fov*Math.PI/360));}}}; })();
   // --- visibility, context loss
   document.addEventListener('visibilitychange',()=>{ if(document.hidden){running=false;emit('pause');}else{emit('resume');if(!frozen){running=true;last=performance.now();requestAnimationFrame(tick);}} });
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();running=false;stream?.pause(true);emit('contextlost');});
-  canvas.addEventListener('webglcontextrestored',()=>{if(LEAN){own('the graphics chip let go');location.reload();return;} setTimeout(()=>{try{env.contextLost();app.blur?.lost();app.terrain?.rain?.lost();}catch{} env.dirty=true;const sh=env.sun.shadow;sh.map=null;stream?.clear();stream?.pause(false);running=true;last=performance.now();requestAnimationFrame(tick);emit('contextrestored');},50);});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();running=false;stream?.pause(true);try{if(app.game?.active)app.game.save?.();}catch{} emit('contextlost');});
+  canvas.addEventListener('webglcontextrestored',()=>{if(SLIM){ if(LEAN)own('the graphics chip let go'); try{if(app.game?.active&&!app.game.G?.vs)sessionStorage.setItem('coventry3d.back','1');}catch{} location.reload();return;} setTimeout(()=>{try{env.contextLost();app.blur?.lost();app.terrain?.rain?.lost();}catch{} env.dirty=true;const sh=env.sun.shadow;sh.map=null;stream?.clear();stream?.pause(false);running=true;last=performance.now();requestAnimationFrame(tick);emit('contextrestored');},50);});
 
   // --- fallback camera until travel.js exists: drag to look, WASD/arrows or two fingers to move
   function freeLook(){ let y=0,p=0,x=0,z=0,up=1.6,act=true; const K={},pt=new Map(); let lp=0;

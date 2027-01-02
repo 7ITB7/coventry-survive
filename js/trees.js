@@ -1,11 +1,11 @@
 // trees.js - woods, street and yard trees of Coventry (section TRE). See out/NOTES_tree-render.md
 // near + mid: instanced real geometry (bark tubes + leaf boughs); far: lit camera-facing impostors; own shadow proxies.
 import { lookU, GLK } from './look.js';
-import { LEAN } from './lean.js';
+import { SLIM } from './lean.js';
 const NV = 16, REC = 12;
 const KIND_VARS = [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9], [10], [11, 12], [13], [14]];
 //            near  mid  shadow  budget(tris, main view)  far(m)
-const QUAL = [[18, 70, 60, 300e3, 2400], [34, 125, 90, 700e3, 2400], [60, 200, 130, 1500e3, 2400], [85, 280, 175, 2600e3, 2400]];
+const QUAL = SLIM ? [[18, 60, 50, 260e3, 1500], [30, 95, 70, 520e3, 1700], [46, 140, 95, 950e3, 1700], [75, 230, 140, 1900e3, 2000]] : [[18, 70, 60, 300e3, 2400], [34, 125, 90, 700e3, 2400], [60, 200, 130, 1500e3, 2400], [85, 280, 175, 2600e3, 2400]];
 const DISTK = [1, 1, 1, 1, 1, .75, .5, .75, 1];         // per kind: lod distance factor
 const BMIN = [.14, .14, .16, .12, .03, .02, .1, .2, .1], BMAX = [.72, .74, .74, .8, .5, .1, .3, .5, .6];
 const HMIN = .6;
@@ -313,7 +313,7 @@ varying vec4 vUv2; varying vec3 vL1, vL2, vWd, vRt, vUpv, vTo; varying vec4 vX; 
   // ---------------------------------------------------------------- tiles
   const tiles = new Map(); let Q = QUAL[ctx.quality ?? 2], qi = ctx.quality ?? 2, scale = 1, season = ctx.season || 'summer';
   const farCache = {};
-  function farTex(s) { const w = s === 'winter' ? 'w' : 's'; if (!farCache[w]) farCache[w] = [tex(`trees_far_${w}.webp`, { srgb: false, aniso: 2 }), tex(`trees_farn_${w}.webp`, { srgb: false, aniso: 1 })]; const o = farCache[w === 'w' ? 's' : 'w']; if (o) for (const t of o) t.dispose(); /* GPU copy only, the image stays */ if (LEAN) farCache[w === 'w' ? 's' : 'w'] = null; /* it is gone here, and loaded again when it is needed */ u.uFarA.value = farCache[w][0]; u.uFarN.value = farCache[w][1]; u.uBare.value = w === 'w' ? 1 : 0; }
+  function farTex(s) { const w = s === 'winter' ? 'w' : 's'; if (!farCache[w]) farCache[w] = [tex(`trees_far_${w}.webp`, { srgb: false, aniso: 2 }), tex(`trees_farn_${w}.webp`, { srgb: false, aniso: 1 })]; const o = farCache[w === 'w' ? 's' : 'w']; if (o) for (const t of o) t.dispose(); /* GPU copy only, the image stays */ if (SLIM) farCache[w === 'w' ? 's' : 'w'] = null; /* it is gone here, and loaded again when it is needed */ u.uFarA.value = farCache[w][0]; u.uFarN.value = farCache[w][1]; u.uBare.value = w === 'w' ? 1 : 0; }
   farTex(season);
 
   const idle = () => ctx.idle ? ctx.idle() : Promise.resolve();

@@ -1,7 +1,7 @@
 // Zombie renderer: modular bodies (head, hair, top, trousers, arms, shoes) pulled from data textures, one draw call per detail level,
 import {cel,FOOTV,FOOTF,footing,footBias} from './cel.js';
 import {LK,GLK} from '../look.js';
-import {LEAN,small,turn,slim,push} from '../lean.js';
+import {SLIM,half,turn,slim,push} from '../lean.js';
 import {createGore} from './gore.js';
 import gear,{KD} from './zgear.js';
 // skeleton posed on the CPU every frame (procedural clips + two-bone leg IK, so feet stay planted). Notes: out/game/NOTES_zombies.md
@@ -104,7 +104,7 @@ const LT=[legRest(HP,KN,1),legRest(HP,KN,-1)],LS=[legRest(KN,AN,1),legRest(KN,AN
 const R0=M9(),R1=M9(),R2=M9(),G=Array.from({length:NB},M9),T=new Float64Array(9),I9=new Float64Array([1,0,0,0,1,0,0,0,1]),JP=new Float64Array(NB*3);
 export default async function create(ctx,{max=40}={}){
   const {THREE}=ctx,B=(ctx.base||'')+'tex/game/'; const get=f=>fetch(B+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r;});
-  const image=(f,srgb)=>turn(async()=>{ const b=await get(small(f)).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!LEAN&&ctx.quality<1){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
+  const image=(f,srgb)=>turn(async()=>{ const b=await get(half(f)).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!SLIM&&ctx.quality<1){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
     const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return slim(t); });
   const gun=async r=>{const b=await r.arrayBuffer(),u=new Uint8Array(b,0,2);return u[0]===31&&u[1]===139?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b;};
   const [bin,tA,tN]=await Promise.all([get('z_model.bin').then(gun),image('z_alb.webp',true),image('z_nrm.webp',false)]);

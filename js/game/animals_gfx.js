@@ -1,7 +1,7 @@
 // Animals: The four dogs and the local wildlife. One sculpted mesh per kind pulled from data textures, one draw call per detail level,
 import {cel} from './cel.js';
 import {LK,GMIST} from '../look.js';
-import {LEAN,small,turn,slim,push} from '../lean.js';
+import {SLIM,half,turn,slim,push} from '../lean.js';
 // 31-bone skeleton posed on the CPU (procedural gaits, two-bone leg IK, planted feet). Notes: out/game/NOTES_animals.md
 const SHELLS=9,NB=31,ROWW=NB*3+8,PN=62,NM=16;
 const S=Math.sin,C=Math.cos,PI=Math.PI,D=PI/180,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x);},fr=x=>x-Math.floor(x),mix=(a,b,k)=>a+(b-a)*k;
@@ -76,7 +76,7 @@ const I9=new Float64Array([1,0,0,0,1,0,0,0,1]),R0=M9(),R1=M9(),RT=M9(),RF=M9(),R
 const PAR=[-1,0,1,2,3,4,5,6,5,8,5,10,0,12,13];
 export default async function create(ctx,{max=24}={}){
   const {THREE}=ctx,B=(ctx.base||'')+'tex/game/'; const get=f=>fetch(B+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r;});
-  const image=(f,srgb)=>turn(async()=>{ const b=await get(small(f)).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!LEAN&&ctx.quality<1){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
+  const image=(f,srgb)=>turn(async()=>{ const b=await get(half(f)).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!SLIM&&ctx.quality<1){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
     const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return push(ctx.renderer,slim(t)); });
   const gun=async r=>{const b=await r.arrayBuffer(),u=new Uint8Array(b,0,2);return u[0]===31&&u[1]===139?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b;};
   const [bin,tA,tN]=await Promise.all([get('d_model.bin').then(gun),image('d_alb.webp',true),image('d_nrm.webp',false)]);

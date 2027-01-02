@@ -128,7 +128,7 @@ class Signs {
 }
 import { MODELS, setH } from './landmarks_models.js';
 import { GLK } from './look.js';
-import { LEAN, slim, town } from './lean.js';
+import { LEAN, SLIM, slim, town } from './lean.js';
 import { SKYFN, DOMFN, clouds, skyU } from './sky.js';
 import { ROOMS } from './rooms.js';
 import { S5 } from './letters.js';
@@ -162,7 +162,7 @@ export default async function create(ctx) {
   const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = base + town('tex/lmk_atlas.jpg'); });
   const S0 = LEAN ? 256 : 512, S = (ctx.quality ?? 2) < 1 || LEAN ? 256 : 512, N = 24, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true }), buf = new Uint8Array(S * S * 4 * N);
   for (let i = 0; i < N; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.drawImage(img, (i % 4) * S0, Math.floor(i / 4) * S0, S0, S0, 0, 0, S, S); buf.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }
-  const arr = new T.DataArrayTexture(buf, S, S, N); arr.format = T.RGBAFormat; arr.colorSpace = T.SRGBColorSpace; arr.wrapS = arr.wrapT = T.RepeatWrapping; arr.minFilter = T.LinearMipmapLinearFilter; arr.magFilter = T.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = 8; arr.needsUpdate = true; slim(arr); if (LEAN) img.src = 'data:,';
+  const arr = new T.DataArrayTexture(buf, S, S, N); arr.format = T.RGBAFormat; arr.colorSpace = T.SRGBColorSpace; arr.wrapS = arr.wrapT = T.RepeatWrapping; arr.minFilter = T.LinearMipmapLinearFilter; arr.magFilter = T.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = 8; arr.needsUpdate = true; slim(arr); if (SLIM) img.src = 'data:,';
   const U = { uLmk: { value: arr }, uSnow: u.uSnow || { value: 0 }, uNight: u.uNight || { value: 0 }, uSkyCol: u.uSkyCol || { value: new T.Color('#9fb7d0') }, uTime: u.uTime || { value: 0 }, uNz: { value: ctx.noise || null }, uSun: u.uSun || { value: new T.Vector3(0, 1, 0) }, uGroundCol: u.uGroundCol || { value: new T.Color('#6b6252') } };
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); mat.defines = { COV_BREAK: 1 };
   mat.onBeforeCompile = s => {
