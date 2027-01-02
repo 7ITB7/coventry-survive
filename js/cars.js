@@ -2,6 +2,7 @@
 // The shapes are our own, modelled offline and packed into tex/cars.bin. Two draw calls for all of them: bodies, and the glass of the closest ones.
 import { SKYFN, DOMFN, clouds, skyU } from './sky.js'
 import { GLK, GMIST } from './look.js'
+import { slimGeo } from './lean.js'
 
 // material numbers in the mesh: 0 paint 1 second paint 2 glass 3 rubber and trim 4 chrome 5 gap 6 head lamp 7 tail lamp 8 amber 9 tire 10 alloy 11 steel wheel
 // 12 cloth 13 plastic 14 plate 15 light bar 16 sheet metal 17 lettering 18 underneath 19 bed 20 wood 21 canvas
@@ -140,7 +141,7 @@ export function createFleet(ctx) {
     META = U.cars; for (const n in U.mesh) if (n.endsWith('_g') && U.mesh[n].I.length) PANE[n.slice(0, -2)] = { raw: U.mesh[n] }
     const near = [], solid = []; for (const n in U.mesh) { const [k, l] = n.split('_'); if (LOOSE.has(k)) { if (l[0] !== 'w' && l !== '3' && U.mesh[n].I.length) (MODEL[k] ||= {})[l] = toGeometry(THREE, U.mesh[n]); continue } (l === 'g' ? near : solid).push(n) } MODEL.on = 1; for (const f of WAIT.splice(0)) f()
     const make = (names, mat, max) => { const g = names.map(n => [n, U.mesh[n].I.length ? toGeometry(THREE, U.mesh[n]) : null]).filter(x => x[1]); let nv = 0, ni = 0; for (const [, q] of g) { nv += q.attributes.position.count; ni += q.index.count } const bm = new THREE.BatchedMesh(max, nv, ni, mat); bm.sortObjects = false; bm.frustumCulled = false; const o = {}; for (const [n, q] of g) o[n] = bm.addGeometry(q); { V4.set(1, 1, 1, 0); const id = bm.addInstance(o[g[0][0]]); bm.setColorAt(id, V4); bm.deleteInstance(id) } ctx.scene.add(bm); return [bm, o] }
-    ;[body, B] = make(solid, carMaterial(ctx), 1500); body.name = 'cars'; body.castShadow = body.receiveShadow = true;[glass, G] = make(near, carMaterial(ctx, { glass: true }), 120); glass.name = 'carglass'; glass.receiveShadow = true; glass.renderOrder = 3; body.renderOrder = -5; ctx.scene.add(blobs)
+    ;[body, B] = make(solid, carMaterial(ctx), 1500); body.name = 'cars'; body.castShadow = body.receiveShadow = true;slimGeo(body.geometry);[glass, G] = make(near, carMaterial(ctx, { glass: true }), 120); glass.name = 'carglass'; slimGeo(glass.geometry); glass.receiveShadow = true; glass.renderOrder = 3; body.renderOrder = -5; ctx.scene.add(blobs)
     for (const k in U.cars) if (KIND[k]) W[k] = U.cars[k].wm.map(w => new THREE.Matrix4().compose(P.set(w[0], w[1], w[2]), Q.setFromAxisAngle(S.set(0, 1, 0), w[3]), new THREE.Vector3(w[6] || 1, w[5] || 1, w[5] || 1))); dirty = true
   }
   const color = it => V4.set(it.c[0], it.c[1], it.c[2], it.al + 16 * it.fl + it.sd)

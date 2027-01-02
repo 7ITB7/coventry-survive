@@ -1,7 +1,7 @@
 // People renderer: the player , civilians, guards, farmers and riders. Same idea as zombies_gfx.js: modules (head, hair, top, trousers, arms, shoes,
 import {cel,FOOTV,FOOTF,footing,footBias} from './cel.js';
 import {LK,GLK} from '../look.js';
-import {LEAN,small,turn} from '../lean.js';
+import {LEAN,small,turn,slim,push} from '../lean.js';
 // pack or vest, weapon) pulled from data textures, one instanced draw per detail level, skeleton posed on the CPU. Notes: out/game/NOTES_people.md
 // Original geometry, textures and motion (sculpted and baked by gp/py).
 const NB=26, ROWW=NB*3+13, NM=120, SLOTS=10, PN=98, MR=NB*3;
@@ -213,7 +213,7 @@ const cols=(o,x0,x1,x2,y0,y1,y2,z0,z1,z2)=>{o[0]=x0;o[3]=x1;o[6]=x2;o[1]=y0;o[4]
 export default async function create(ctx,{max=28}={}){
   const {THREE}=ctx,B=(ctx.base||'')+'tex/game/'; const get=f=>fetch(B+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r;});
   const image=(f,srgb,big)=>turn(async()=>{ const sm=LEAN&&big!==0,b=await get(sm?small(f):f).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!sm&&ctx.quality<(big??1)){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
-    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t; });
+    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return push(ctx.renderer,slim(t)); });
   const gun=async r=>{const b=await r.arrayBuffer(),u=new Uint8Array(b,0,2);return u[0]===31&&u[1]===139?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b;};
   const [bin,tA,tN,tF,bin2,tA2,tN2]=await Promise.all([get('p_model.bin').then(gun),image('p_alb.webp',true),image('p_nrm.webp',false),null,get('p_rae.bin').then(gun),image('p_rae.webp',true,2),image('p_raen.webp',false,3)]); // the two big sheets come at half size where memory is short
   const zF={value:null},zFr={value:new THREE.Vector2(0,.1)}; let faceOf=-1; async function faces(){ const n=LK.x?1:0; if(n===faceOf)return; faceOf=n; try{ const t=await image(n?'n_face.webp':'p_face.webp',true,LEAN?0:1); if(n!==faceOf){t.dispose();return;} const o=zF.value; zF.value=t; zFr.value.set(0,n?1/7:.1); if(o){o.dispose();o.image?.close?.();} }catch(e){console.warn('faces',e);} } await faces();
@@ -223,7 +223,8 @@ export default async function create(ctx,{max=28}={}){
   for(const m of mods){for(const l of m.l){ const [of,n,nt]=l,bin=m.s.b,o0=m.s.o; let o=o0+of; const cp=(Ty,c,by)=>{const e=c*by;const a=o%by?new Ty(bin.slice(o,o+e)):new Ty(bin,o,c);o+=e;return a;}; const P=cp(Uint16Array,n*5,2),N=cp(Int8Array,n*4,1),BI=cp(Uint8Array,n*4,1),BW=cp(Uint8Array,n*4,1); if((o-o0)%2)o++; const I=cp(Uint16Array,nt*3,2); let w=l.first*8;
       for(let t=0;t<nt;t++)for(let k=0;k<3;k++){const i=I[k*nt+t]; vd[w]=(P[i]|P[n+i]<<16)>>>0;vd[w+1]=(P[2*n+i]|P[3*n+i]<<16)>>>0;vd[w+2]=(P[4*n+i]|(N[i]&255)<<16|(N[n+i]&255)<<24)>>>0;vd[w+3]=(N[2*n+i]&255)|(N[3*n+i]&255)<<8;
         vd[w+4]=(BI[i]|BI[n+i]<<8|BI[2*n+i]<<16|BI[3*n+i]<<24)>>>0;vd[w+5]=(BW[i]|BW[n+i]<<8|BW[2*n+i]<<16|BW[3*n+i]<<24)>>>0;w+=8;} } if(ctx.idle)await ctx.idle(); }
-  const vt=new THREE.DataTexture(vd,VW,VH,THREE.RGBAIntegerFormat,THREE.UnsignedIntType); vt.internalFormat='RGBA32UI';vt.minFilter=vt.magFilter=THREE.NearestFilter;vt.generateMipmaps=false;vt.needsUpdate=true;
+  one.b=two.b=null; // all of it is in the table now
+  const vt=new THREE.DataTexture(vd,VW,VH,THREE.RGBAIntegerFormat,THREE.UnsignedIntType); vt.internalFormat='RGBA32UI';vt.minFilter=vt.magFilter=THREE.NearestFilter;vt.generateMipmaps=false;vt.needsUpdate=true;push(ctx.renderer,slim(vt));
   const bd=new Float32Array(ROWW*max*4),bt=new THREE.DataTexture(bd,ROWW,max,THREE.RGBAFormat,THREE.FloatType); bt.minFilter=bt.magFilter=THREE.NearestFilter;bt.generateMipmaps=false;bt.needsUpdate=true;
   const pre=s=>mods.map((m,i)=>m.n.startsWith(s)?i:-1).filter(i=>i>=0),arms=['arm','hand','armg','handg','armb','armbg','armc','armcg','armh','armhg','armk','armkg','armm','armmg'].map(n=>ix[n]),feet=[ix.boot_you2,ix.boot,ix.sneaker,ix.leg_s,ix.leg_b,ix.leg_f,ix.leg_k,ix.foot_f],hero=n=>/_ken$|_you2$|_rae2?$|x_pack|^leg_|^foot_|^arm[chkm]/.test(n); 
   const SM=[pre('head_'),pre('top_'),pre('bot_'),arms,arms,feet,feet,pre('hair_'),pre('x_'),pre('w_')];

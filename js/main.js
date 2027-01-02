@@ -14,6 +14,8 @@ import {LAYERS} from './palette.js';
 import {gunzip} from './decode.js';
 import {LK,setLK} from './look.js';
 import {grain,grainU} from './grain.js';
+import {LEAN,LIGHT,slim,town} from './lean.js';
+import {own,step,watch} from './trace.js';
 const Q=new URLSearchParams(location.search),num=k=>Q.has(k)&&Q.get(k)!==''&&isFinite(+Q.get(k))?+Q.get(k):null;
 const base=new URL('../',import.meta.url).href;
 const $=i=>document.getElementById(i),canvas=$('gl'),load=$('load');
@@ -33,7 +35,7 @@ async function main(){
   const renderer=new THREE.WebGLRenderer({canvas,context:gl,antialias:true}); renderer.info.autoReset=true;
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.25,42000); camera.rotation.order='YXZ';
   const dbg=gl.getExtension('WEBGL_debug_renderer_info'),gpu=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):''; const mobile=matchMedia('(pointer:coarse)').matches;
-  const autoQ=/swiftshader|llvmpipe/i.test(gpu)||(mobile&&/apple/i.test(gpu))?1:/adreno[^0-9]*(8\d\d|7[4-9]\d)|apple|mali-g(7[1-9]|9)|immortalis|xclipse/i.test(gpu)?2:mobile?1:2;
+  const autoQ=LIGHT>1?0:/swiftshader|llvmpipe/i.test(gpu)||(mobile&&/apple/i.test(gpu))?1:/adreno[^0-9]*(8\d\d|7[4-9]\d)|apple|mali-g(7[1-9]|9)|immortalis|xclipse/i.test(gpu)?2:mobile?1:2;
   let qMode=num('q')??'auto'; const season=['summer','fall','winter'].includes(Q.get('season'))?Q.get('season'):'summer';
   const uv=v=>({value:v}), u={uTime:uv(0),uSun:uv(new THREE.Vector3(0,1,0)),uSunCol:uv(new THREE.Color()),uSkyCol:uv(new THREE.Color()),uGroundCol:uv(new THREE.Color()),uSnow:uv(season==='winter'?1:0),uFall:uv(season==='fall'?1:0),uWind:uv(new THREE.Vector2(1,.3)),uNight:uv(0)};
   // --- time slicing: await ctx.idle() continues at once while the frame's budget lasts, else in a later frame
@@ -46,7 +48,7 @@ async function main(){
     exact:(x,z)=>{const t=stream&&stream.tileAt(x,z);return !!(t&&t.H);},
     /** ground cover class 0..15 at a world position, or -1 */
     cover:(x,z)=>{const t=stream&&stream.tileAt(x,z); if(!t||!t.cls)return -1; const a=Math.min(511,Math.max(0,Math.floor(x-t.cx+256))),b=Math.min(511,Math.max(0,Math.floor(z-t.cz+256))); return t.cls[(b*512+a)*2];},
-    tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+url.replace(/^\.?\//,''),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t);} return t; } };
+    tex(url,{srgb=false,repeat=false,aniso=1}={}){ const full=/^(https?:|blob:|data:)/.test(url)?url:base+town(url.replace(/^\.?\//,'')),k=full+srgb+repeat+aniso; let t=texCache.get(k); if(!t){ t=tl.load(full,undefined,undefined,()=>console.warn('texture missing',url)); t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace; if(repeat)t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=Math.min(aMax,aniso); texCache.set(k,t); if(LEAN){slim(t);t.addEventListener('dispose',()=>{if(texCache.get(k)===t)texCache.delete(k);});} } return t; } };
   // everyone starts with the new look. A choice made in Settings since then (lv 2) is kept, and so is Light
   let look=1; try{const s=(JSON.parse(localStorage.getItem('coventry3d.v1'))||{}).set; look=num('look')??(s&&(s.lv===2||s.look===2)?s.look:1);}catch{} look=[0,1,2].includes(+look)?+look:1; setLK(look);
   let stream=null,far=null,terrain=null,water=null,sky=null,beams=null,blur=null,reground=null; const modules=[],failed={};
@@ -68,7 +70,7 @@ async function main(){
     /** test helper: fixed camera {x,z,h,p,up,t,season,weather}; resolves when the surroundings are built and drawn */
     async view(o){ app.camLock=o.x==null?app.camLock:o; if(o.t!=null)app.setTime(o.t);if(o.season)app.setSeason(o.season);if(o.weather)app.setWeather(o.weather); const c=app.camLock; ctx.loading=true; wake(); await new Promise(r=>setTimeout(r,300)); await app.ready(c.x,c.z,o.r||330,o.max||300000); ctx.loading=false; env.wantEnv=true;env.envAge=1e9; app.renderOnce();app.renderOnce(); if(Q.has('freeze'))frozen=true; return app.stats(); },
     renderOnce(){camera.updateMatrixWorld();frame(0,true);} };
-  ctx.app=app; window.__app=app;
+  ctx.app=app; window.__app=app; watch(()=>({p:app.game?.active?1:0,q:ctx.quality,l:LIGHT,m:stream?stream.live.size:0}));
   // --- size and resolution
   var running=false,last=0,frozen=false,frames=0; function wake(){ if(frozen){frozen=false;running=true;last=performance.now();requestAnimationFrame(tick);} }
   let W=0,H=0,scale=1,ema=16,slow=0,fast=0; const cap=Math.min(window.devicePixelRatio||1,9);
@@ -80,7 +82,7 @@ async function main(){
   const J=(f,opt)=>fetch(base+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r.json();}).catch(e=>{if(!opt)throw e;console.warn('missing',f);return null;});
   const img=async f=>{const t=await tl.loadAsync(base+f);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=4;t.colorSpace=THREE.NoColorSpace;return t;};
   const decoder=await makeDecoder(base); const wantFar=want('far')||!only;
-  const pIndex=J('world/index.json'), pFar=wantFar||true?fetchBuf(base+'world/far.bin').then(b=>decoder.far(b)).catch(e=>{console.warn('far',e);return null;}):null, pNoise=img('tex/noise.webp'), pCloud=img('tex/cloud.webp'), sheetOf=n=>Promise.all([fetchBuf(base+`tex/ground_alb${n?'_n':''}.webp`),fetchBuf(base+`tex/ground_h${n?'_n':''}.webp`),J(`tex/ground${n?'_n':''}.json`)]).then(async([a,h,mean])=>({...await decoder.tex(a,h,512,LAYERS.length),mean}));
+  const pIndex=J('world/index.json'), pFar=wantFar||true?fetchBuf(base+'world/far.bin').then(b=>decoder.far(b)).catch(e=>{console.warn('far',e);return null;}):null, pNoise=img('tex/noise.webp'), pCloud=img('tex/cloud.webp'), sheetOf=n=>Promise.all([fetchBuf(base+`tex/ground_alb${n?'_n':''}.webp`),fetchBuf(base+`tex/ground_h${n?'_n':''}.webp`),J(`tex/ground${n?'_n':''}.json`)]).then(async([a,h,mean])=>({...await decoder.tex(a,h,LEAN?256:512,LAYERS.length),mean}));
   let sheet=LK.x; const pTex=sheetOf(sheet); // the ground: painted for the classic look, real leaves, blades and stones for the new one
   const pRoads=(async()=>{const m=await import('./roadgraph.js'); try{ const [j,b]=await Promise.all([J('world/roads.json'),fetchBuf(base+'world/roadsz.bin',{tries:2}).then(gunzip)]); const d=new DataView(b),P=d.getUint32(4,true),n=d.getUint32(8,true),B=new Uint8Array(b),f=new Float32Array(P*n); if(d.getUint32(0,true)!==0x315a4452||(j.P&&j.P!==P))throw Error('stale'); for(let c=0;c<n;c++){const s=d.getFloat32(12+4*c,true),o=12+4*n+c*P*4;let v=0;for(let i=0;i<P;i++){const u=(B[o+i]|B[o+P+i]<<8|B[o+2*P+i]<<16|B[o+3*P+i]<<24)>>>0;v+=(u>>>1)^-(u&1);f[c*P+i]=v/s;}} return new m.RoadGraph(j,f.buffer); }catch(e){console.warn('roadsz',String(e));return m.loadRoadGraph(base);}})().catch(e=>{console.warn('roads',String(e));return null;});
   const pWorld=Promise.all(['places','addr','water','landmarks'].map(k=>J('world/'+k+'.json',true).then(d=>{app.world[k]=d;})));
@@ -95,7 +97,7 @@ async function main(){
   
   load.classList.add('live'); requestAnimationFrame(tick);
   const index=await pIndex; app.world.index=index; say(.22,'Loading the ground'); const tx=await pTex;
-  const arr=(d,ch,srgb)=>{const t=new THREE.DataArrayTexture(d,512,512,LAYERS.length);t.format=ch===4?THREE.RGBAFormat:THREE.RGFormat;t.type=THREE.UnsignedByteType;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;t.anisotropy=Math.min(aMax,ctx.quality>1?8:4);t.needsUpdate=true;return t;};
+  const arr=(d,ch,srgb)=>{const t=new THREE.DataArrayTexture(d,LEAN?256:512,LEAN?256:512,LAYERS.length);t.format=ch===4?THREE.RGBAFormat:THREE.RGFormat;t.type=THREE.UnsignedByteType;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.unpackAlignment=1;t.anisotropy=Math.min(aMax,ctx.quality>1?8:4);t.needsUpdate=true;return slim(t);};
   terrain=createTerrain(ctx,env,{alb:arr(tx.alb,4,true),nrm:arr(tx.nrm,2,false),noise,mean:tx.mean}); ctx.ground=terrain;
   reground=async()=>{ const n=LK.x; if(n===sheet)return; sheet=n; try{ const t=await sheetOf(n); if(sheet!==n)return; const u=terrain.uniforms,o=[u.tAlb.value,u.tNrm.value]; u.tAlb.value=arr(t.alb,4,true); u.tNrm.value=arr(t.nrm,2,false); t.mean.forEach((m,i)=>u.uMean.value[i].set(...m)); for(const q of o)q.dispose(); wake(); }catch(e){sheet=1-n;console.warn('ground',e);} };
   /** the ground of the new look for a tile that was loaded without it */
@@ -115,7 +117,7 @@ async function main(){
   const NEAR=Q.has('freeze')?(num('r')??330):330, t0=performance.now(); for(;;){ const p=stream.progress(target(),NEAR); say(.4+.6*p,p<.5?'Building the neighborhood':'Almost there'); if(p>=1||performance.now()-t0>(Q.has('freeze')?6e5:75000))break; await new Promise(r=>setTimeout(r,80)); }
   if(Q.has('freeze')&&Q.get('full')==='1') while(stream.progress(target())<1) await new Promise(r=>setTimeout(r,100));
   intro=false; frames=0; ctx.loading=false; env.wantEnv=true; await new Promise(r=>{const f=()=>frames>=(Q.has('freeze')?3:2)?r():setTimeout(f,30);f();});
-  load.classList.add('done'); setTimeout(()=>load.remove(),Q.has('freeze')?0:900); window.__ready=true; app.loaded=true; emit('ready'); far?.loadSat(); if(Q.has('freeze'))frozen=true;
+  load.classList.add('done'); setTimeout(()=>load.remove(),Q.has('freeze')?0:900); window.__ready=true; app.loaded=true; step('the town was ready'); emit('ready'); far?.loadSat(); if(Q.has('freeze'))frozen=true;
 
   // --- frame loop
   function tick(now){ if(!running)return; if(frozen){running=false;return;} requestAnimationFrame(tick); let ms=now-last; if(ms<12.5&&!Q.has('freeze'))return; last=now; frame(Math.min(.1,Math.max(0,ms/1000)),false,ms); }
@@ -158,7 +160,7 @@ void main(){ vec2 q=gl_PointCoord-.5; float a=smoothstep(.25,.05,dot(q,q))*vA; g
   // --- visibility, context loss
   document.addEventListener('visibilitychange',()=>{ if(document.hidden){running=false;emit('pause');}else{emit('resume');if(!frozen){running=true;last=performance.now();requestAnimationFrame(tick);}} });
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();running=false;stream?.pause(true);emit('contextlost');});
-  canvas.addEventListener('webglcontextrestored',()=>{setTimeout(()=>{try{env.contextLost();app.blur?.lost();app.terrain?.rain?.lost();}catch{} env.dirty=true;const sh=env.sun.shadow;sh.map=null;stream?.clear();stream?.pause(false);running=true;last=performance.now();requestAnimationFrame(tick);emit('contextrestored');},50);});
+  canvas.addEventListener('webglcontextrestored',()=>{if(LEAN){own('the graphics chip let go');location.reload();return;} setTimeout(()=>{try{env.contextLost();app.blur?.lost();app.terrain?.rain?.lost();}catch{} env.dirty=true;const sh=env.sun.shadow;sh.map=null;stream?.clear();stream?.pause(false);running=true;last=performance.now();requestAnimationFrame(tick);emit('contextrestored');},50);});
 
   // --- fallback camera until travel.js exists: drag to look, WASD/arrows or two fingers to move
   function freeLook(){ let y=0,p=0,x=0,z=0,up=1.6,act=true; const K={},pt=new Map(); let lp=0;

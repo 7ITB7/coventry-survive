@@ -1,7 +1,7 @@
 // Zombie renderer: modular bodies (head, hair, top, trousers, arms, shoes) pulled from data textures, one draw call per detail level,
 import {cel,FOOTV,FOOTF,footing,footBias} from './cel.js';
 import {LK,GLK} from '../look.js';
-import {LEAN,small,turn} from '../lean.js';
+import {LEAN,small,turn,slim,push} from '../lean.js';
 import {createGore} from './gore.js';
 import gear,{KD} from './zgear.js';
 // skeleton posed on the CPU every frame (procedural clips + two-bone leg IK, so feet stay planted). Notes: out/game/NOTES_zombies.md
@@ -105,7 +105,7 @@ const R0=M9(),R1=M9(),R2=M9(),G=Array.from({length:NB},M9),T=new Float64Array(9)
 export default async function create(ctx,{max=40}={}){
   const {THREE}=ctx,B=(ctx.base||'')+'tex/game/'; const get=f=>fetch(B+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r;});
   const image=(f,srgb)=>turn(async()=>{ const b=await get(small(f)).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!LEAN&&ctx.quality<1){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
-    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t; });
+    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return slim(t); });
   const gun=async r=>{const b=await r.arrayBuffer(),u=new Uint8Array(b,0,2);return u[0]===31&&u[1]===139?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b;};
   const [bin,tA,tN]=await Promise.all([get('z_model.bin').then(gun),image('z_alb.webp',true),image('z_nrm.webp',false)]);
   // the painted faces of the classic look, or the ones that have been dead for a while. Only the ones in use are loaded
@@ -118,11 +118,12 @@ export default async function create(ctx,{max=40}={}){
   for(const l of m.l){ const [of,n,nt]=l; let o=o0+of; const cp=(Ty,c,by)=>{const e=c*by;const a=o%by?new Ty(bin.slice(o,o+e)):new Ty(bin,o,c);o+=e;return a;}; const P=cp(Uint16Array,n*5,2),N=cp(Int8Array,n*3,1),BI=cp(Uint8Array,n*4,1),BW=cp(Uint8Array,n*4,1); if((o-o0)%2)o++; const I=cp(Uint16Array,nt*3,2); let w=l.first*8;
       for(let t=0;t<nt;t++)for(let k=0;k<3;k++){const i=I[k*nt+t]; vd[w]=(P[i]|P[n+i]<<16)>>>0;vd[w+1]=(P[2*n+i]|P[3*n+i]<<16)>>>0;vd[w+2]=(P[4*n+i]|(N[i]&255)<<16|(N[n+i]&255)<<24)>>>0;vd[w+3]=N[2*n+i]&255;
         vd[w+4]=(BI[i]|BI[n+i]<<8|BI[2*n+i]<<16|BI[3*n+i]<<24)>>>0;vd[w+5]=(BW[i]|BW[n+i]<<8|BW[2*n+i]<<16|BW[3*n+i]<<24)>>>0;w+=8;} } if(ctx.idle)await ctx.idle(); }
-  const vt=new THREE.DataTexture(vd,VW,VH,THREE.RGBAIntegerFormat,THREE.UnsignedIntType); vt.internalFormat='RGBA32UI';vt.minFilter=vt.magFilter=THREE.NearestFilter;vt.generateMipmaps=false;vt.needsUpdate=true;
+  const vt=new THREE.DataTexture(vd,VW,VH,THREE.RGBAIntegerFormat,THREE.UnsignedIntType); vt.internalFormat='RGBA32UI';vt.minFilter=vt.magFilter=THREE.NearestFilter;vt.generateMipmaps=false;vt.needsUpdate=true;push(ctx.renderer,slim(vt));
   const bd=new Float32Array(ROWW*max*4),bt=new THREE.DataTexture(bd,ROWW,max,THREE.RGBAFormat,THREE.FloatType); bt.minFilter=bt.magFilter=THREE.NearestFilter;bt.generateMipmaps=false;bt.needsUpdate=true;
   const pre=s=>mods.map((m,i)=>m.n.startsWith(s)?i:-1).filter(i=>i>=0),hl_=(m,L)=>m.l[L===0&&/^hair_/.test(m.n)?1:L],cap=(L,a)=>Math.max(...a.map(i=>hl_(mods[i],L)[2]))*3, SM=[pre('head_'),pre('top_'),pre('bot_'),[ix.arm,ix.hand],[ix.arm,ix.hand],[ix.boot,ix.sneaker],[ix.boot,ix.sneaker],pre('hair_')];
   const uInk={value:new THREE.Color(1,1,1)},zPx={value:.0011};
   const uG={zV:{value:vt},zB:{value:bt},zA:{value:tA},zN:{value:tN},zF:zF,zFr:zFr,uNz:{value:ctx.noise||null},zBl:{value:bloodMap(THREE,tA.image)},zBi:{value:0},zDim:{value:1},zPx:zPx,uInk:uInk,uSunC:ctx.u?.uSunCol||{value:new THREE.Color(1,1,1)},uSunW:ctx.u?.uSun||{value:new THREE.Vector3(0,1,0)},zNight:ctx.u?.uNight||{value:0},zHead:{value:0}};
+  push(ctx.renderer,tA,tN,zF.value);
   const LODS=[0,1,2].map(L=>{const sl=new Int32Array(SLOTS+1);SM.forEach((a,i)=>sl[i+1]=sl[i]+cap(L,a.filter(x=>x!=null)));return {L,slot:sl,n:sl[SLOTS],mod:Int32Array.from({length:NM*2},(_,i)=>{const m=mods[i>>1];return !m?0:i&1?hl_(m,L)[2]*3:hl_(m,L).first;})};});
   const VMAIN=/* glsl */`
   int zr=int(zRow+.5), zk=0, zi=gl_VertexID; for(int s=0;s<${SLOTS};s++) if(zi>=zSlot[s]) zk=s; int zl=zi-zSlot[zk];

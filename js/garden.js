@@ -2,6 +2,7 @@
 // Leaf cards whose pictures are painted here, all in one mesh. createGarden(ctx) -> { update(camera position), dispose }
 import { place, V, HOME } from './homeplan.js';
 import { GLK, lookU } from './look.js';
+import { slim } from './lean.js';
 const { sin, cos, PI, sqrt, abs, max, min, hypot: hyp } = Math, TAU = PI * 2, S = 256;
 const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
@@ -39,7 +40,7 @@ export function createGarden(ctx) {
     bush(9.75, .35, .80, 1.25, { cell: 5, col: [.66, .74, .60], n: 90, s: .27 }); bush(10.65, .2, .66, 1.1, { cell: 5, col: [.62, .70, .56], n: 64, s: .26 }); bush(7.55, .45, .5, .72, { cell: 6, col: [.74, .76, .66], n: 40, s: .19 }); for (const [u, w, r] of [[7.5, 1.2, .62], [8.35, 1.25, .5], [6.95, 1.35, .4]]) bush(u, w, r, .26, { cell: 7, col: [.92, .84, .74], n: 34, s: .17 });
     // the pots on the steps
     for (const [u, w, r] of [[5.34, -.66, .26], [6.4, -1.05, .2]]) { const [x, , z] = ground(u, w), y = V.floor - .04 + r * 1.1; for (let i = 0; i < 16; i++) { const a = R() * TAU, t = R(), l = .8 + R() * .3; card(6, [x + cos(a) * r * .7, y + t * r * 1.1, z + sin(a) * r * .7], r * .62, r * .62, [cos(a), .6 + t, sin(a)], [0, 1, 0], [l, l, l], .4, nrm([cos(a), 1, sin(a)])); } }
-    const T = paint(), tx = new THREE.DataTexture(new Uint8Array(T.im.data.buffer), T.W, T.H); tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.magFilter = THREE.LinearFilter; tx.anisotropy = 4; tx.needsUpdate = true;
+    const T = paint(), tx = new THREE.DataTexture(new Uint8Array(T.im.data.buffer), T.W, T.H); tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = true; tx.minFilter = THREE.LinearMipmapLinearFilter; tx.magFilter = THREE.LinearFilter; tx.anisotropy = 4; tx.needsUpdate = true; slim(tx);
     for (let i = 1; i < P.length; i += 3) P[i] -= y0; for (let i = 0; i < P.length; i += 3) { P[i] -= CX; P[i + 2] -= CZ; }
     const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', f(P, 3)); g.setAttribute('normal', f(N, 3)); g.setAttribute('uv', f(UV, 2)); g.setAttribute('color', f(C, 3)); g.setAttribute('aS', f(A, 1)); g.setIndex(I); g.computeBoundingSphere();
     const at = ctx.renderer.getContext().getContextAttributes(), a2c = !!(ctx.msaa || ctx.msaa === undefined && at?.antialias), m = new THREE.MeshLambertMaterial({ map: tx, vertexColors: true, side: THREE.DoubleSide, alphaTest: .42 }); m.alphaToCoverage = a2c;

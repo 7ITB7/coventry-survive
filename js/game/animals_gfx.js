@@ -1,7 +1,7 @@
 // Animals: The four dogs and the local wildlife. One sculpted mesh per kind pulled from data textures, one draw call per detail level,
 import {cel} from './cel.js';
 import {LK,GMIST} from '../look.js';
-import {LEAN,small,turn} from '../lean.js';
+import {LEAN,small,turn,slim,push} from '../lean.js';
 // 31-bone skeleton posed on the CPU (procedural gaits, two-bone leg IK, planted feet). Notes: out/game/NOTES_animals.md
 const SHELLS=9,NB=31,ROWW=NB*3+8,PN=62,NM=16;
 const S=Math.sin,C=Math.cos,PI=Math.PI,D=PI/180,cl=(x,a=0,b=1)=>x<a?a:x>b?b:x,ss=(a,b,x)=>{x=cl((x-a)/(b-a));return x*x*(3-2*x);},fr=x=>x-Math.floor(x),mix=(a,b,k)=>a+(b-a)*k;
@@ -77,7 +77,7 @@ const PAR=[-1,0,1,2,3,4,5,6,5,8,5,10,0,12,13];
 export default async function create(ctx,{max=24}={}){
   const {THREE}=ctx,B=(ctx.base||'')+'tex/game/'; const get=f=>fetch(B+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r;});
   const image=(f,srgb)=>turn(async()=>{ const b=await get(small(f)).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!LEAN&&ctx.quality<1){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
-    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t; });
+    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return push(ctx.renderer,slim(t)); });
   const gun=async r=>{const b=await r.arrayBuffer(),u=new Uint8Array(b,0,2);return u[0]===31&&u[1]===139?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b;};
   const [bin,tA,tN]=await Promise.all([get('d_model.bin').then(gun),image('d_alb.webp',true),image('d_nrm.webp',false)]);
   const hl=new DataView(bin).getUint32(0,true),meta=JSON.parse(new TextDecoder().decode(new Uint8Array(bin,4,hl))),o0=4+hl,mods=meta.m,ix={}; mods.forEach((m,i)=>ix[m.n]=i);
@@ -88,7 +88,7 @@ export default async function create(ctx,{max=24}={}){
   let corners=0; for(const m of mods)for(const l of m.l){l.first=corners;corners+=l[2]*3;} const VW=2048,VH=Math.ceil(corners*2/VW),vd=new Uint32Array(VW*VH*4);
   for(const m of mods){for(const l of m.l){ const [of,n,nt]=l; let o=o0+of; const cp=(Ty,c,by)=>{const e=c*by;const a=o%by?new Ty(bin.slice(o,o+e)):new Ty(bin,o,c);o+=e;return a;}; const P=cp(Uint16Array,n*5,2),N=cp(Int8Array,n*3,1),BI=cp(Uint8Array,n*4,1),BW=cp(Uint8Array,n*4,1); if((o-o0)%2)o++; const I=cp(Uint16Array,nt*3,2); let w=l.first*8;
       for(let t=0;t<nt;t++)for(let k=0;k<3;k++){const i=I[k*nt+t]; vd[w]=(P[i]|P[n+i]<<16)>>>0;vd[w+1]=(P[2*n+i]|P[3*n+i]<<16)>>>0;vd[w+2]=(P[4*n+i]|(N[i]&255)<<16|(N[n+i]&255)<<24)>>>0;vd[w+3]=N[2*n+i]&255; vd[w+4]=(BI[i]|BI[n+i]<<8|BI[2*n+i]<<16|BI[3*n+i]<<24)>>>0;vd[w+5]=(BW[i]|BW[n+i]<<8|BW[2*n+i]<<16|BW[3*n+i]<<24)>>>0;w+=8;} } if(ctx.idle)await ctx.idle(); }
-  const vt=new THREE.DataTexture(vd,VW,VH,THREE.RGBAIntegerFormat,THREE.UnsignedIntType); vt.internalFormat='RGBA32UI';vt.minFilter=vt.magFilter=THREE.NearestFilter;vt.generateMipmaps=false;vt.needsUpdate=true;
+  const vt=new THREE.DataTexture(vd,VW,VH,THREE.RGBAIntegerFormat,THREE.UnsignedIntType); vt.internalFormat='RGBA32UI';vt.minFilter=vt.magFilter=THREE.NearestFilter;vt.generateMipmaps=false;vt.needsUpdate=true;push(ctx.renderer,slim(vt));
   const bd=new Float32Array(ROWW*max*4),bt=new THREE.DataTexture(bd,ROWW,max,THREE.RGBAFormat,THREE.FloatType); bt.minFilter=bt.magFilter=THREE.NearestFilter;bt.generateMipmaps=false;bt.needsUpdate=true;
   const uInk={value:new THREE.Color(1,1,1)},zPx={value:.0011};
   const uG={zV:{value:vt},zB:{value:bt},zA:{value:tA},zN:{value:tN},zNight:ctx.u?.uNight||{value:0},zDim:{value:1},zPx:zPx,uInk:uInk,uSunC:ctx.u?.uSunCol||{value:new THREE.Color(1,1,1)},uSunW:ctx.u?.uSun||{value:new THREE.Vector3(0,1,0)}};

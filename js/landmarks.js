@@ -114,7 +114,7 @@ class Kit {
 
 // ------------------------------------------------------------------ signs atlas
 class Signs {
-  constructor(T, W = 2048, H = 2048) { this.T = T; this.cv = typeof OffscreenCanvas != 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H }); this.g = this.cv.getContext('2d'); this.W = W; this.H = H; this.x = 0; this.y = 0; this.rh = 0; this.m = new Map(); }
+  constructor(T, W = 2048, H = 2048) { const k = LEAN ? .5 : 1; this.T = T; this.cv = typeof OffscreenCanvas != 'undefined' ? new OffscreenCanvas(W * k, H * k) : Object.assign(document.createElement('canvas'), { width: W * k, height: H * k }); this.g = this.cv.getContext('2d'); this.g.scale(k, k); this.W = W; this.H = H; this.x = 0; this.y = 0; this.rh = 0; this.m = new Map(); }
   add(id, s, asp = 3) { // s: {text, sub, col, bg, font, round}
     if (this.m.has(id)) return; const h = s.px || (asp < 1.6 ? 160 : 96), w = Math.min(640, Math.round(h * asp)); if (this.x + w > this.W) { this.x = 0; this.y += this.rh + 4; this.rh = 0; } if (this.y + h > this.H) { this.m.set(id, [0, 0, 4, 4]); return; }
     const g = this.g, x = this.x, y = this.y; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = s.bg || '#f1eee4'; g.fillRect(x, y, w, h); if (s.edge !== 0) { g.strokeStyle = s.edge || s.col || '#222'; g.lineWidth = h * .035; g.strokeRect(x + h * .05, y + h * .05, w - h * .1, h - h * .1); }
@@ -123,11 +123,12 @@ class Signs {
     for (const t of lines) { put(t, lh * .82, true); cy += lh; } cy -= lh * .2; for (const t of sub) { put(t, lh * .46, false); cy += lh * .55; } g.restore(); this.m.set(id, [x + 1, y + 1, w - 2, h - 2]); this.x += w + 4; this.rh = Math.max(this.rh, h);
   }
   flag(id, k) { const w = 190, h = 100; if (this.x + w > this.W) { this.x = 0; this.y += this.rh + 4; this.rh = 0; } const g = this.g, x = this.x, y = this.y; if (k == 0) { for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#e9e6e0' : '#a02a34'; g.fillRect(x, y + i * h / 13, w, h / 13 + 1); } g.fillStyle = '#2c3354'; g.fillRect(x, y, w * .4, h * 7 / 13); g.fillStyle = '#e9e6e0'; for (let r = 0; r < 9; r++) for (let c = 0; c < (r % 2 ? 5 : 6); c++) g.fillRect(x + 6 + (r % 2 ? 6 : 0) + c * 12, y + 4 + r * 5.4, 3.4, 3); } else { g.fillStyle = k == 1 ? '#b5302c' : k == 2 ? '#33507f' : '#e4d9a8'; g.fillRect(x, y, w, h); } this.m.set(id, [x + 1, y + 1, w - 2, h - 2]); this.x += w + 4; this.rh = Math.max(this.rh, h); }
-  tex() { const t = new this.T.CanvasTexture(this.cv); t.colorSpace = this.T.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = this.T.LinearMipmapLinearFilter; this.t = t; return t; }
+  tex() { const t = new this.T.CanvasTexture(this.cv); t.colorSpace = this.T.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = this.T.LinearMipmapLinearFilter; this.t = t; return slim(t); }
   uv(id) { const r = this.m.get(id); return r ? [r[0] / this.W, 1 - (r[1] + r[3]) / this.H, (r[0] + r[2]) / this.W, 1 - r[1] / this.H] : [0, 0, 0, 0]; }
 }
 import { MODELS, setH } from './landmarks_models.js';
 import { GLK } from './look.js';
+import { LEAN, slim, town } from './lean.js';
 import { SKYFN, DOMFN, clouds, skyU } from './sky.js';
 import { ROOMS } from './rooms.js';
 import { S5 } from './letters.js';
@@ -158,10 +159,10 @@ export default async function create(ctx) {
   const T = ctx.THREE; THREE_ = T; const base = ctx.base || './', u = ctx.u || {};
   const data = ctx.landmarks || await (await fetch(base + 'world/landmarks.json')).json();
   // ---- texture array from the 4 x 6 atlas
-  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = base + 'tex/lmk_atlas.jpg'; });
-  const S0 = 512, S = (ctx.quality ?? 2) < 1 ? 256 : 512, N = 24, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true }), buf = new Uint8Array(S * S * 4 * N);
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = base + town('tex/lmk_atlas.jpg'); });
+  const S0 = LEAN ? 256 : 512, S = (ctx.quality ?? 2) < 1 || LEAN ? 256 : 512, N = 24, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true }), buf = new Uint8Array(S * S * 4 * N);
   for (let i = 0; i < N; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.drawImage(img, (i % 4) * S0, Math.floor(i / 4) * S0, S0, S0, 0, 0, S, S); buf.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }
-  const arr = new T.DataArrayTexture(buf, S, S, N); arr.format = T.RGBAFormat; arr.colorSpace = T.SRGBColorSpace; arr.wrapS = arr.wrapT = T.RepeatWrapping; arr.minFilter = T.LinearMipmapLinearFilter; arr.magFilter = T.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = 8; arr.needsUpdate = true;
+  const arr = new T.DataArrayTexture(buf, S, S, N); arr.format = T.RGBAFormat; arr.colorSpace = T.SRGBColorSpace; arr.wrapS = arr.wrapT = T.RepeatWrapping; arr.minFilter = T.LinearMipmapLinearFilter; arr.magFilter = T.LinearFilter; arr.generateMipmaps = true; arr.anisotropy = 8; arr.needsUpdate = true; slim(arr); if (LEAN) img.src = 'data:,';
   const U = { uLmk: { value: arr }, uSnow: u.uSnow || { value: 0 }, uNight: u.uNight || { value: 0 }, uSkyCol: u.uSkyCol || { value: new T.Color('#9fb7d0') }, uTime: u.uTime || { value: 0 }, uNz: { value: ctx.noise || null }, uSun: u.uSun || { value: new T.Vector3(0, 1, 0) }, uGroundCol: u.uGroundCol || { value: new T.Color('#6b6252') } };
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); mat.defines = { COV_BREAK: 1 };
   mat.onBeforeCompile = s => {

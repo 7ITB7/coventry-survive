@@ -125,12 +125,12 @@ export function groom(cls, cx, cz) {
 }
 /** ground texture sheets -> RGBA (albedo+height) and RG normal arrays */
 export async function decodeTex(albBuf,hBuf,S,n){
-  const px=async b=>{const im=await createImageBitmap(new Blob([b]),{premultiplyAlpha:'none',colorSpaceConversion:'none'}); const c=new OffscreenCanvas(S,S*n),g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0,S,S*n); return g.getImageData(0,0,S,S*n).data;};
-  const a=await px(albBuf),h=await px(hBuf),alb=new Uint8Array(a.buffer.slice(0)),nrm=new Uint8Array(S*S*n*2),M=S-1;
+  const px=async b=>{const im=await createImageBitmap(new Blob([b]),{premultiplyAlpha:'none',colorSpaceConversion:'none'}); const c=new OffscreenCanvas(S,S*n),g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(im,0,0,S,S*n); im.close?.(); const d=g.getImageData(0,0,S,S*n).data; c.width=c.height=1; return d;},K=.012*S/512;
+  const a=await px(albBuf),h=await px(hBuf),alb=new Uint8Array(a.buffer),nrm=new Uint8Array(S*S*n*2),M=S-1;
   for(let l=0;l<n;l++){const o=l*S*S; for(let y=0;y<S;y++) for(let x=0;x<S;x++){const k=o+y*S+x; alb[k*4+3]=h[k*4];
     const g=(xx,yy)=>h[(o+(yy&M)*S+(xx&M))*4];
     const dx=(g(x-1,y)-g(x+1,y))*2+g(x-1,y-1)-g(x+1,y-1)+g(x-1,y+1)-g(x+1,y+1),dy=(g(x,y-1)-g(x,y+1))*2+g(x-1,y-1)-g(x-1,y+1)+g(x+1,y-1)-g(x+1,y+1);
-    const nx=dx*.012,ny=dy*.012,i=1/Math.hypot(nx,ny,1); nrm[k*2]=127.5+nx*i*127.5;nrm[k*2+1]=127.5+ny*i*127.5;}}
+    const nx=dx*K,ny=dy*K,i=1/Math.hypot(nx,ny,1); nrm[k*2]=127.5+nx*i*127.5;nrm[k*2+1]=127.5+ny*i*127.5;}}
   return {alb,nrm};
 }
 export async function decodeFar(raw){

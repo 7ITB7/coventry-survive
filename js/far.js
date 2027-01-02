@@ -2,11 +2,12 @@
 import * as THREE from '../lib/three.module.js';
 import {CLS,SEASONS,CANOPY,srgb} from './palette.js';
 import {LK,GROUND} from './look.js';
+import {slim} from './lean.js';
 const X0=-7680,Z0=-7168,RS=16,PC=32; // patch = 32 cells of 16 m = 512 m
 export function createFar(ctx,env,F,noise,cells){
   const {w,h}=F,n=w*h,a=new Uint8Array(n*4),b=new Uint8Array(n*4);
   for(let i=0;i<n;i++){const v=Math.max(0,Math.min(65535,Math.round(F.H[i]*100))); a[i*4]=v>>8;a[i*4+1]=v&255;a[i*4+2]=F.can[i];a[i*4+3]=F.cov[i]; b[i*4]=F.nor[i*4]+128;b[i*4+1]=F.nor[i*4+2]+128;b[i*4+2]=F.con[i];b[i*4+3]=0;}
-  const T=(d)=>{const t=new THREE.DataTexture(d,w,h,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t;}; const tA=T(a),tB=T(b);
+  const T=(d)=>{const t=new THREE.DataTexture(d,w,h,THREE.RGBAFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return slim(t);}; const tA=T(a),tB=T(b);
   const tp=new Uint16Array(n); for(let i=0;i<n;i++)tp[i]=THREE.DataUtils.toHalfFloat(F.H[i]+F.can[i]*.2); const tT=new THREE.DataTexture(tp,w,h,THREE.RedFormat,THREE.HalfFloatType); tT.minFilter=tT.magFilter=THREE.LinearFilter; tT.unpackAlignment=2; tT.needsUpdate=true;
   const mask=new Uint8Array(30*28),tM=new THREE.DataTexture(mask,30,28,THREE.RedFormat);tM.minFilter=tM.magFilter=THREE.NearestFilter;tM.unpackAlignment=1;tM.needsUpdate=true;
   // height for physics / fallback: bilinear between sample centres

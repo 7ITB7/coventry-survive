@@ -1,12 +1,14 @@
 // Survival game sounds. Everything is synthesised here: each sound is a small node graph rendered once per variant with an
 // OfflineAudioContext (off the main thread), then played from memory. createSound(app) -> see out/game/NOTES_gear.md
+import {LEAN,LIGHT} from '../lean.js';
 const SR=32000,TAU=Math.PI*2;
 const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0], dB=v=>10**(v/20), clamp=(v,a,b)=>v<a?a:v>b?b:v;
 let NW=null,NP=null,NB=null; // shared noise tables (white, pink, brown), 3 s each
 function tables(){ if(NW)return; const n=SR*3;NW=new Float32Array(n);NP=new Float32Array(n);NB=new Float32Array(n);let b0=0,b1=0,b2=0,l=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;NW[i]=w;b0=.99765*b0+w*.0990460;b1=.96300*b1+w*.2965164;b2=.57000*b2+w*1.0526913;NP[i]=(b0+b1+b2+w*.1848)*.22;l=(l+.02*w)/1.02;NB[i]=l*3.4;}
   for(const a of[NW,NP,NB]){const f=1600;for(let i=0;i<f;i++){const t=i/f;a[i]=a[i]*Math.sqrt(t)+a[n-f+i]*Math.sqrt(1-t);}} }
 /** drawing kit on an (offline) context */
-function kit(c){ const bufs={}; const nb=k=>{ if(!bufs[k]){const s=k==='w'?NW:k==='p'?NP:NB;const b=c.createBuffer(1,s.length-1600,SR);b.copyToChannel(s.subarray(0,s.length-1600),0);bufs[k]=b;}return bufs[k];};
+const shared={}; // one copy of each noise for all of them: 260 sounds with a copy each was more than an iPhone allows
+function kit(c){ const nb=k=>{ if(!shared[k]){const s=k==='w'?NW:k==='p'?NP:NB,o={numberOfChannels:1,length:s.length-1600,sampleRate:SR};let b;try{b=new AudioBuffer(o);}catch{b=c.createBuffer(1,o.length,SR);}b.copyToChannel(s.subarray(0,o.length),0);shared[k]=b;}return shared[k];};
   const K={c,out:c.destination,
     noise(k='w',t=0,d=9,rate=1){const s=c.createBufferSource();s.buffer=nb(k);s.loop=true;s.playbackRate.value=rate;s.start(t,Math.random()*2.5);s.stop(t+d);return s;},
     osc(type,f,t=0,d=9){const o=c.createOscillator();o.type=type;o.frequency.setValueAtTime(f,0);o.start(t);o.stop(t+d);return o;},
@@ -167,21 +169,24 @@ export default function createSound(app){
   function impulse(sec,decay,slaps,bright){ const n=Math.floor(sec*ac.sampleRate),b=ac.createBuffer(2,n,ac.sampleRate);for(let ch=0;ch<2;ch++){const D=b.getChannelData(ch);let l=0;for(let i=0;i<n;i++){const t=i/ac.sampleRate;const k=bright*Math.exp(-t*2.2)+.03;l+=(Math.random()*2-1-l)*k;D[i]=l*Math.exp(-t*decay)*.5;}for(const [t,v] of slaps){const o=Math.floor((t+ch*.004)*ac.sampleRate);for(let i=0;i<900&&o+i<n;i++)D[o+i]+=(Math.random()*2-1)*v*Math.exp(-i/160);}for(let i=0;i<64;i++)D[i]*=i/64;let e=0;for(let i=0;i<n;i++)e+=D[i]*D[i];e=.9/Math.sqrt(e);for(let i=0;i<n;i++)D[i]*=e;}return b; }
   function build(){ ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); tables(); master=ac.createGain();master.gain.value=0;lim=ac.createDynamicsCompressor();lim.threshold.value=-9;lim.knee.value=8;lim.ratio.value=9;lim.attack.value=.002;lim.release.value=.16;master.connect(lim);lim.connect(ac.destination); sfx=ac.createGain();sfx.connect(master);
     const wet=(buf,v)=>{const inp=ac.createGain(),c=ac.createConvolver(),g=ac.createGain();c.normalize=false;c.buffer=buf;g.gain.value=v;inp.connect(c);c.connect(g);g.connect(master);return{inp,g};}; wetO=wet(impulse(2.0,3.4,[[.09,.5],[.17,.34],[.31,.22],[.52,.12]],.55),.55); wetI=wet(impulse(.55,9,[[.012,.5],[.021,.4],[.034,.25]],.8),0);
-    for(const n of [...FIRST,...NAMES.filter(n=>!FIRST.includes(n))])for(let i=0;i<S[n][1];i++)queue.push([n,i]); queue.sort((a,b)=>(a[1]-b[1])||0); pump(); }
+    for(const n of LEAN?FIRST:[...FIRST,...NAMES.filter(n=>!FIRST.includes(n))])for(let i=0;i<(LEAN?1:S[n][1]);i++)queue.push([n,i]); // where memory is short the rest is made when it is first heard
+    queue.sort((a,b)=>(a[1]-b[1])||0); pump(); }
   const has=n=>bank.get(n);
-  async function make(n,i){ const D=await render(n,i); const b=ac.createBuffer(1,D.length,SR);b.copyToChannel(D,0);let a=bank.get(n);if(!a)bank.set(n,a=[]);a[i]=b;return b; }
-  async function pump(){ if(busy)return;busy=1; while(queue.length){const [n,i]=queue.shift();if(!bank.get(n)?.[i])try{await make(n,i);}catch(e){console.warn('sound',n,String(e));} if(!loopsPending(n))0; await new Promise(r=>setTimeout(r,on?6:30));} busy=0; }
+  let line=Promise.resolve(); const wait=new Map();
+  function make(n,i){ const k=n+i; let p=wait.get(k); if(!p){ p=LEAN?line.then(()=>make1(n,i)):make1(n,i); if(LEAN)line=p.catch(()=>{}); wait.set(k,p); p.finally(()=>wait.delete(k)).catch(()=>{}); } return p; } // one at a time there
+  async function make1(n,i){ const D=await render(n,i); const b=ac.createBuffer(1,D.length,SR);b.copyToChannel(D,0);let a=bank.get(n);if(!a)bank.set(n,a=[]);a[i]=b;return b; }
+  async function pump(){ if(busy)return;busy=1; while(queue.length){const [n,i]=queue.shift();if(!bank.get(n)?.[i])try{await make(n,i);}catch(e){console.warn('sound',n,String(e));} if(!loopsPending(n))0; await new Promise(r=>setTimeout(r,LEAN?60:on?6:30));} busy=0; }
   const loopsPending=n=>{const L=loops.get(n);if(L&&L.want&&!L.src)startLoop(n,L);return false;};
   function startLoop(n,L){ const b=bank.get(n)?.[0];if(!b||!ac)return; L.src=ac.createBufferSource();L.src.buffer=b;L.src.loop=true;L.src.playbackRate.value=L.rate||1;L.g=ac.createGain();L.g.gain.value=0;L.lp=ac.createBiquadFilter();L.lp.type='lowpass';L.lp.frequency.value=14000;L.pan=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();L.src.connect(L.lp);L.lp.connect(L.g);L.g.connect(L.pan);L.pan.connect(sfx);L.src.start(0,Math.random()*b.duration);setLoop(L); }
   const near=(d,ref)=>1/(1+(d/ref)**1.45), cut=d=>clamp(15000*Math.exp(-d/52),420,15000);
   function setLoop(L){ if(!L.src)return;const t=ac.currentTime,d=L.dist||0;L.g.gain.setTargetAtTime(L.want?L.vol*near(d,4):0,t,L.want?.25:.18);L.lp.frequency.setTargetAtTime(cut(d*1.6),t,.2);if(L.pan.pan)L.pan.pan.setTargetAtTime(clamp(L.p||0,-1,1),t,.1);L.src.playbackRate.setTargetAtTime(L.rate||1,t,.15); }
   const api={ names:NAMES,aliases:ALIAS, get enabled(){return on;}, get context(){return ac;}, get voices(){return voices.length;}, get ready(){return !queue.length&&!busy&&!!ac;},
     /** call from a tap */
-    enable(){ try{ if(!ac)build(); ac.resume(); on=true; master.gain.setTargetAtTime(.9*vol,ac.currentTime,.08); return true; }catch(e){console.warn('sound off',e);return false;} },
+    enable(){ if(LIGHT>2)return false; try{ if(!ac)build(); ac.resume(); on=true; master.gain.setTargetAtTime(.9*vol,ac.currentTime,.08); return true; }catch(e){console.warn('sound off',e);return false;} },
     disable(){ on=false; if(ac){master.gain.setTargetAtTime(0,ac.currentTime,.05);setTimeout(()=>{if(!on)ac.suspend();},400);} },
     volume(v){vol=clamp(v,0,1);if(ac&&on)master.gain.setTargetAtTime(.9*vol,ac.currentTime,.05);},
     /** one sound; dist in metres, pan -1..1, rate = pitch, delay in s. false when nothing was played */
-    play(name,{vol:v=1,pan=0,dist=0,rate=1,delay=0,variant}={}){ if(!on||ac.state==='closed')return false; const n=resolve(name); if(!n){console.warn('no sound',name);return false;} const A=has(n),k=S[n]; if(!A||!A.some(Boolean)){ const t0=performance.now(); make(n,0).then(()=>{if(performance.now()-t0<140)api.play(n,{vol:v,pan,dist,rate});}).catch(()=>{}); return false; }
+    play(name,{vol:v=1,pan=0,dist=0,rate=1,delay=0,variant}={}){ if(!on||ac.state==='closed')return false; const n=resolve(name); if(!n){console.warn('no sound',name);return false;} const A=has(n),k=S[n]; if(!A||!A.some(Boolean)){ const t0=performance.now(); make(n,0).then(()=>{if(performance.now()-t0<(LEAN?450:140))api.play(n,{vol:v,pan,dist,rate});}).catch(()=>{}); return false; }
       const now=ac.currentTime,lt=last.get(n)||-9; if(now-lt<.028&&!delay)return false; last.set(n,now); const L=A.filter(Boolean); let b=variant!==undefined?A[variant%A.length]||L[0]:L[Math.random()*L.length|0]; const lvl=k[2],ref=lvl>-5?26:lvl>-9?9:lvl>-14?6:3.6; const g=v*near(dist,ref); if(g<.004)return false;
       if(voices.length>=MAX){ let w=0;for(let i=1;i<voices.length;i++)if(voices[i].p<voices[w].p)w=i; if(voices[w].p>g*dB(lvl)*1.4)return false; const q=voices.splice(w,1)[0]; q.g.gain.cancelScheduledValues(now);q.g.gain.setTargetAtTime(0,now,.008);try{q.s.stop(now+.05);}catch{} }
       const s=ac.createBufferSource();s.buffer=b;const jitter=n.startsWith('ui_')||k[0]>3?1:rnd(.955,1.045);s.playbackRate.value=rate*jitter; const gn=ac.createGain();gn.gain.value=g; let node=s; if(dist>6){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=cut(dist);f.Q.value=.4;node.connect(f);node=f;} node.connect(gn); let o=gn; if(ac.createStereoPanner&&pan){o=ac.createStereoPanner();o.pan.value=clamp(pan,-1,1)*.85;gn.connect(o);} o.connect(sfx); let ws=null; const send=k[3]*(1+Math.min(1.6,dist/22)); if(send>.03){ws=ac.createGain();ws.gain.value=send;gn.connect(ws);ws.connect(st.mode==='indoor'?wetI.inp:wetO.inp);} 
