@@ -6,7 +6,7 @@ const ios = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.max
 /** 0 everything, 1 small pictures, 2 also the plainest drawing, 3 also no sound. A phone that closed the game goes one up each time */
 export const LIGHT = q != null ? +q || 0 : Math.min(3, (ios ? 1 : 0) + CUT);
 export const LEAN = LIGHT > 0;
-/** what every phone does without: second copies of pictures, and sharper dogs, zombies, guns, clouds and far hills than anybody sees. ?lean=0 brings it back to compare */
+/** what every phone does without: second copies of pictures, and sharper dogs, zombies, guns, clouds and ground color than anybody sees. ?lean=0 brings it back to compare */
 export const SLIM = q !== '0';
 /** the file to fetch for a picture, and whether it is already the small one */
 export const small = f => LEAN ? 's/' + f : f;
@@ -19,7 +19,7 @@ export const turn = f => { if (!LEAN) return f(); const p = line.then(f, f); lin
 const TOWN = new Set(['trees_far_s.webp', 'trees_far_w.webp', 'trees_farn_s.webp', 'trees_farn_w.webp', 'trees_leaf.webp', 'trees_bark.webp', 'trees_grass.webp', 'trees_grass_n.webp', 'prop_signs.webp', 'road_macro.jpg', 'road_leaf.webp', 'road_leaf_n.webp', 'road_grav.jpg', 'road_grav_n.webp', 'lmk_atlas.jpg']);
 const FARAWAY = /^tex\/trees_farn?_/, TINT = /^world\/(tint(_fall)?\.jpg)$/;
 /** the same for a path like tex/trees_leaf.webp */
-export const town = p => SLIM && TINT.test(p) ? p.replace(TINT, 'world/s/$1') : SLIM && FARAWAY.test(p) ? 'tex/s/' + p.slice(4) : LEAN && /^tex\/[^/]+$/.test(p) && TOWN.has(p.slice(4)) ? 'tex/s/' + p.slice(4) : p;
+export const town = p => SLIM && TINT.test(p) ? p.replace(TINT, 'world/s/$1') : LEAN && FARAWAY.test(p) ? 'tex/s/' + p.slice(4) : LEAN && /^tex\/[^/]+$/.test(p) && TOWN.has(p.slice(4)) ? 'tex/s/' + p.slice(4) : p;
 /** once a picture is on the graphics chip its copy in the page's own memory is let go. It cannot be sent again after that: load it anew */
 export function slim(t) {
   if (!SLIM || !t || t.slim) return t; t.slim = true; const was = t.onUpdate;

@@ -189,12 +189,14 @@ export default function create(app) {
     unstick(); const k = inp.keys; if (hook.walk && !hook.inside) { /* moves.js has turned already */ } else if (k.has('ArrowLeft')) W.h -= 1.7 * dt; if (k.has('ArrowRight') && !(hook.walk && !hook.inside)) W.h += 1.7 * dt;
     const [jx, jy] = axes(), run = inp.run || k.has('ShiftLeft') || k.has('ShiftRight'), sp = hook.speed ? hook.speed(run, jx, jy) : run ? 6 : 2.1, w0 = docks.length && onDock(W.x, W.z) != null || roadHit && roadHit.dist < roadHit.hw + .3 ? 0 : wet(W.x, W.z), sl = w0 > 0 ? .45 : 1, s = Math.sin(W.h), c = Math.cos(W.h);
     W.vx = damp(W.vx, (s * jy + c * jx) * sp * sl, 9, dt); W.vz = damp(W.vz, (-c * jy + s * jx) * sp * sl, 9, dt);
-    let nx = W.x + W.vx * dt, nz = W.z + W.vz * dt; const mv = Math.hypot(W.vx, W.vz);
+    const mv = Math.hypot(W.vx, W.vz), steps = Math.max(1, Math.ceil(mv * dt / .25)), whole = dt; dt /= steps; let nx = W.x, nz = W.z; for (let i = 0; i < steps; i++) { /* small steps: at a run one slow frame is longer than a wall is thick */
+    nx = W.x + W.vx * dt; nz = W.z + W.vz * dt;
     if (mv > .03 && canStand(W.x, W.z)) { if (!canStand(nx, nz)) { if (canStand(nx, W.z)) nz = W.z; else if (canStand(W.x, nz)) nx = W.x; else { // slide along slanted walls
         let ok = false; for (const a of [.5, -.5, 1, -1, 1.35, -1.35]) { const vx = W.vx * Math.cos(a) - W.vz * Math.sin(a), vz = W.vx * Math.sin(a) + W.vz * Math.cos(a), q = Math.cos(a) * dt; if (canStand(W.x + vx * q, W.z + vz * q)) { nx = W.x + vx * q; nz = W.z + vz * q; ok = true; break; } } if (!ok) { nx = W.x; nz = W.z; W.vx = W.vz = 0; } } } }
     const y0 = floor(W.x, W.z), y1 = floor(nx, nz), run2 = Math.hypot(nx - W.x, nz - W.z); if (run2 > 1e-4 && (y1 - y0) / run2 > 1.8) { nx = W.x; nz = W.z; }
-    W.x = nx; W.z = nz; const fy = floor(nx, nz); W.y = Math.abs(fy - W.y) > 4 ? fy : damp(W.y, fy, 11, dt); W.y = Math.max(W.y, fy - .35);
-    W.bob += mv * dt * (run ? 2.3 : 3.6); const b = reduced.matches ? 0 : Math.sin(W.bob) * .014 * Math.min(1, mv / 2);
+    W.x = nx; W.z = nz; const fy = floor(nx, nz); W.y = Math.abs(fy - W.y) > 4 ? fy : damp(W.y, fy, 11, dt); W.y = Math.max(W.y, fy - .35); }
+    dt = whole;
+    W.bob += Math.min(6, mv) * dt * (run ? 2.3 : 3.6); const b = reduced.matches ? 0 : Math.sin(W.bob) * .014 * Math.min(1, mv / 2);
     state.x = nx; state.z = nz; state.y = W.y + WALK_EYE + b - (hook.dip || 0) - (w0 > 0 ? Math.min(.35, w0 * .2) : 0); state.speed = mv; state.wading = w0 > 0; state.baseHeading = W.h; state.basePitch = W.p; state.step = W.bob;
     if (roadHit && nav.street[roadHit.s] && roadHit.dist < roadHit.hw + 4) nav.mark(roadHit.s, roadHit.d); state.surface = roadHit && roadHit.dist < roadHit.hw + .3 ? 0 : 2;
   }
