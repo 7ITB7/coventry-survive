@@ -3,6 +3,7 @@ import {LEAN,slim} from './lean.js'
 import {GLK,lookU} from './look.js'
 import {SKYFN,DOMFN,clouds,skyU} from './sky.js'
 import {ROOMS} from './rooms.js'
+import {COURSE} from './courses.js'
 import {createYard} from './yard.js'
 import {createGarden} from './garden.js'
 import {streetThings} from './street.js'
@@ -27,11 +28,11 @@ varying float hAg;
 uniform sampler2DArray hA,hB; uniform sampler2D uNz; uniform float uSnow,uNight; uniform vec3 uSkyCol,uGroundCol,uSun,uSunCol;
 varying vec2 hUv; varying vec4 hCol; flat varying vec4 hExt; varying vec3 hT; varying vec3 hWN; varying vec3 hWP;
 float hh(float n){return fract(sin(n*12.9898)*43758.547);}
-float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;
-${ROOMS}`)
+float hSnow,hGlass,hRough; vec3 hGlow; vec4 hBt;${COURSE}${ROOMS}`)
   .replace('#include <map_fragment>',`
-{ float hSv=dot(vViewPosition,hT); vec2 hDu=vec2(dFdx(hUv.x),dFdy(hUv.x)),hDs=vec2(dFdx(hSv),dFdy(hSv)); float lay=hExt.x; int fl=int(hExt.y+.5); vec4 a=texture(hA,vec3(hUv,lay)); hBt=texture(hB,vec3(hUv,lay)); hRough=a.a; hGlass=hBt.a; hGlow=vec3(0.); float sd=hExt.z;
-  vec3 c=a.rgb*mix(vec3(1.),hCol.rgb,hBt.b);
+{ float hSv=dot(vViewPosition,hT); vec2 hDu=vec2(dFdx(hUv.x),dFdy(hUv.x)),hDs=vec2(dFdx(hSv),dFdy(hSv)); float lay=hExt.x; int fl=int(hExt.y+.5); bool crs=lay<3.5||lay==${L.asphalt}.||lay==${L.tab3}.; vec2 hFw=fwidth(hUv), hU2=crs?hUv*3.:hUv; vec4 a=texture(hA,vec3(hU2,lay)); hBt=texture(hB,vec3(hU2,lay)); hBp=vec2(0.); hRough=a.a; hGlass=hBt.a; hGlow=vec3(0.); float sd=hExt.z;
+  vec3 c=a.rgb*mix(vec3(1.),hCol.rgb,hBt.b); if(crs){ float nz=texture2D(uNz,hUv*3.3).g; c=courses(lay,hUv,hFw,c,nz);
+    if(lay>9.){ float n1=texture2D(uNz,hWP.xz*.021).r, n2=texture2D(uNz,hWP.xz*.17).g, st=texture2D(uNz,vec2(hUv.x*.9,hUv.y*.055)).r, no=smoothstep(.10,-.35,hWN.z); c*=1.-.20*smoothstep(.48,.76,st)*(.35+.65*no); c=mix(c,vec3(.060,.078,.030)*(.7+.9*nz),smoothstep(.56,.70,n1*.55+n2*.45+no*.07-.02)*(.25+.6*no)*.85); } } // moss and dark streaks, most of it on the side away from the sun
   if((fl&${F_GRIME|F_ROOF})!=0){ // slow, large-scale unevenness so repeats never read as a pattern
     vec2 q=(fl&${F_ROOF})!=0?hWP.xz:vec2(hWP.x+hWP.z,hWP.y); float n1=texture(hA,vec3(q*.047,${L.stucco}.)).r, n2=texture(hA,vec3(q.yx*.013+.37,${L.concrete}.)).r;
     float g=(n1-.75)*1.1+(n2-.34)*1.3; c*=1.+clamp(g,-.16,.14)*((fl&${F_ROOF})!=0?1.:.6); }
@@ -58,7 +59,7 @@ ${ROOMS}`)
   c=mix(c,vec3(.83,.86,.90)*(.93+.14*a.r),hSnow*(.90+.10*smoothstep(.2,.7,a.g))); diffuseColor.rgb=c; }`)
   .replace('#include <roughnessmap_fragment>',`float roughnessFactor=mix(hRough,.92,hSnow);`)
   .replace('#include <normal_fragment_maps>',`
-{ vec2 n2=(hBt.rg*255./127.5-1.)*(1.-.85*hSnow)*(1.+.75*covLook.x); if(hGlass>.5){ float s=hExt.z; n2+=(vec2(hh(s),hh(s+1.))-.5)*.022+vec2(sin(hUv.y*9.+s),cos(hUv.x*8.+s))*.004; }
+{ vec2 n2=(hBt.rg*255./127.5-1.)*(1.-.85*hSnow)*(1.+.75*covLook.x)+hBp*(1.-hSnow); if(hGlass>.5){ float s=hExt.z; n2+=(vec2(hh(s),hh(s+1.))-.5)*.022+vec2(sin(hUv.y*9.+s),cos(hUv.x*8.+s))*.004; }
   vec3 b=cross(normal,hT); normal=normalize(hT*n2.x+b*n2.y+normal*sqrt(max(.05,1.-dot(n2,n2)))); }`)
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
 if(hGlass>.004){ vec3 V=normalize(vViewPosition); float nv=clamp(dot(normal,V),0.,1.); vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix); float F=.13+.87*pow(1.-nv,5.);
@@ -68,7 +69,7 @@ if(hGlass>.004){ vec3 V=normalize(vViewPosition); float nv=clamp(dot(normal,V),0
   totalEmissiveRadiance+=mix(low,sky,k)*F*hGlass*(1.-hSnow); }
 totalEmissiveRadiance+=hGlow;`)
   .replace('#include <aomap_fragment>',`reflectedLight.indirectDiffuse*=hCol.a; reflectedLight.directDiffuse*=mix(1.,hCol.a,.35); reflectedLight.indirectSpecular*=hCol.a*(1.-hGlass);`)}
- m.customProgramCacheKey=()=>'houses-v6';return m}
+ m.customProgramCacheKey=()=>'houses-v7';return m}
 
 const R0=[45,75,105,140],R1=[220,400,620,900]
 export {footprints}

@@ -318,7 +318,7 @@ export class Gen{
    if(cn){const a=this.rp(q,s0,hw,0),f=y-d;this.q4(L.ribmetal,tint('ribmetal','#d6d6d2'),[0,-1,0],[...this.rp(q,s0,-hw,f),...this.rp(q,s1,-hw,f),...this.rp(q,s1,hw,f),...this.rp(q,s0,hw,f)],[0,0,q.l*.5,0,q.l*.5,q.w*.25,0,q.w*.25],.55)}
    if(com&&this.lod<2&&q.l*q.w>140&&!(S.fac&&S.fac.noac))this.rooftop(q,y)}
   // gutters
-  if(this.lod<1&&S.gut&&(q.t=='gable'||q.t=='hip'||q.t=='gambrel'||q.t=='shed'))for(const sd of q.t=='shed'?[q.ro<0?1:-1]:[1,-1]){const A=sd>0?[s0,hw,e]:[s1,-hw,e],Z=sd>0?[s1,hw,e]:[s0,-hw,e]
+  if(this.lod<1&&S.gut&&(!S.gu||q.t=='gambrel')&&(q.t=='gable'||q.t=='hip'||q.t=='gambrel'||q.t=='shed'))for(const sd of q.t=='shed'?[q.ro<0?1:-1]:[1,-1]){const A=sd>0?[s0,hw,e]:[s1,-hw,e],Z=sd>0?[s1,hw,e]:[s0,-hw,e]
     for(const[u,v]of this.runs(q,A,Z)){const F={x:0,z:0,nx:-q.sa*sd,nz:q.ca*sd},o=this.rp(q,u[0],u[1],0),ln=Math.abs(v[0]-u[0]);F.tx=F.nz;F.tz=-F.nx;F.x=o[0];F.z=o[2];if(ln<.8)continue;this.bx(F,0,e-.135,0,ln,e-.015,.11,L.trim,S.tc,'flrtb',1,0)
      for(const en of[.18,ln-.18]){const p=this.fpt(F,en,-.05),w=-q.ih;let ok=true;for(const[a,c]of[[0,.3],[en<1?-.35:.35,-q.ih+.1],[0,-q.ih+.08]]){const z=this.fpt(F,en+a,c);if(this.solid(z[0],z[1],q,0)>-1e8)ok=false}if(!ok||ln<3&&en<1)continue;const gy=this.env.ground(p[0],p[1]);if(e-gy>9||e-gy<1.5)continue;this.bx(F,en-.035,gy+.12,w,en+.035,e-.42,w+.05,L.trim,S.tc,'flr')
       const a=this.fpt(F,en-.035,w+.05),b2=this.fpt(F,en+.035,w+.05),c1=this.fpt(F,en+.035,.05),d1=this.fpt(F,en-.035,.05);this.q4(L.trim,S.tc,[F.nx*.7,-.7,F.nz*.7],[a[0],e-.42,a[1],b2[0],e-.42,b2[1],c1[0],e-.13,c1[1],d1[0],e-.13,d1[1]],[0,0,.1,0,.1,.2,0,.2],.8)
@@ -329,7 +329,7 @@ export class Gen{
  /** pieces of the eave a->b that no neighbouring roof runs over */
  runs(q,a,b){if(q.nt&&q.t!='shed'&&a[1]==b[1]&&a[1]*q.nt>0||q.nh&&q.t=='shed'&&a[1]==b[1]&&a[1]*q.ro>0)return[];const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(L/.4)),ox=(b[1]-a[1])/L*-1,ds=(b[0]-a[0])/L,dt=(b[1]-a[1])/L,out=[];let st=null;const at=i=>[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n,a[2]]
   // outward in (s,t): rotate the direction by +90 degrees (s->t)
-  for(let i=0;i<=n;i++){const p=at(clamp(i,.05,n-.05)),w=this.rp(q,p[0]-dt*.14,p[1]+ds*.14,0),v=this.rp(q,p[0]+dt*.16,p[1]-ds*.16,0),f=(q.self||this.solid(w[0],w[2],q,0)<a[2]-.45)&&this.solid(v[0],v[2],q.self||q,0)<a[2]-(q.self?.12:.05);if(f&&st==null)st=i;if((!f||i==n)&&st!=null){if(i>st)out.push([at(st),at(i)]);st=null}}return out}
+  for(let i=0;i<=n;i++){const p=at(clamp(i,.05,n-.05)),w=this.rp(q,p[0]-dt*.14,p[1]+ds*.14,0),v=this.rp(q,p[0]+dt*.16,p[1]-ds*.16,0),f=(q.self||this.solid(w[0],w[2],q,0)<a[2]-.45)&&this.solid(v[0],v[2],q.self||q,0)<a[2]-(q.self?.12:.40);if(f&&st==null)st=i;if((!f||i==n)&&st!=null){if(i>st)out.push([at(st),at(i)]);st=null}}return out}
  ridge(q,A,B,l,c,sl){const w=.15,y=.022,n=[];for(const sg of[1,-1]){const a=[A[0],A[1],A[2]+y],b=[B[0],B[1],B[2]+y],d=[B[0],B[1]+w*sg,B[2]+y-w*Math.min(sl,1.7)],e=[A[0],A[1]+w*sg,A[2]+y-w*Math.min(sl,1.7)];
    const P=(sg>0?[e,d,b,a]:[d,e,a,b]);this.plane(q,P,l,c,F_ROOF)}}
  rooftop(q,y){const S=this.S,n=Math.min(5,1+(q.l*q.w/220|0));for(let i=0;i<n;i++){const s=(S.k1*7.3+i*.37)%1-.5,t=(S.k2*5.1+i*.61)%1-.5,F={x:0,z:0,nx:-q.sa,nz:q.ca};F.tx=F.nz;F.tz=-F.nx;const p=this.rp(q,s*q.l*.7,t*q.w*.6,0);F.x=p[0];F.z=p[2];const w=1.1+((i*.37+S.k3)%1),h=.7+((i*.53+S.k4)%1)*.6;this.bx(F,-w/2,y,-.6,w/2,y+h,.6,L.trim,tint('trim','#a9aba8'),'flrtk',[.8,1])}}
@@ -402,7 +402,7 @@ export class Gen{
    const y1=F.top(clamp(u-(e?cb:-cb)*(F.k>1?0:1),0,len))-.03;this.bx(F,e?len-cb:-.022,sill-.02,0,e?len+.022:cb,y1,.022,t,S.tc,e?'flr':'flr',[.9,.6])}
   // free stretches for the horizontal boards
   const seg=[];let a=null;const N=Math.max(4,Math.ceil(len/.5));for(let i=0;i<=N;i++){const u=len*i/N,f=cov(clamp(u,.05,len-.05))<F.top(u)-.35;if(f&&a==null)a=u;if((!f||i==N)&&a!=null){if(u-a>.4)seg.push([a,u]);a=null}}
-  if(F.k<2&&q.t!='flat')for(const[u0,u1]of seg){const y=F.top(len/2)-Math.max(0,.17+.04-(q.ih*Math.min(1.5,(q.r-q.e)/(q.w/2)))),h=S.old?.24:.16;const yt=(q.t=='shed'?F.top(len/2)+.1:q.e)-.17;this.bx(F,u0,yt-h,0,u1,yt+.02,.026,t,S.tc,'fb',.62);if(S.old)this.bx(F,u0,yt-.05,0,u1,yt+.02,.07,t,S.tc,'fb',.7)}
+  if(F.k<2&&q.t!='flat')for(const[u0,u1]of seg){const y=F.top(len/2)-Math.max(0,.17+.04-(q.ih*Math.min(1.5,(q.r-q.e)/(q.w/2)))),h=S.old?.24:.16;const yt=(q.t=='shed'&&(F.k?-1:1)!=(q.ro<0?1:-1)?F.top(len/2)+.1:q.e)-.17;this.bx(F,u0,yt-h,0,u1,yt+.02,.026,t,S.tc,'fb',.62);if(S.old)this.bx(F,u0,yt-.05,0,u1,yt+.02,.07,t,S.tc,'fb',.7)}
   // sill board
   if(!F.low&&c!='barn'&&c!='shed'&&this.S.wall!='batten'&&(S.old||S.k4<.4))for(const[u0,u1]of seg)if(cov((u0+u1)/2)<sill)this.bx(F,u0,sill-.03,0,u1,sill+.13,.024,t,S.tc,'ftb',.85)
   // rake frieze on gable ends
@@ -427,9 +427,11 @@ export class Gen{
    this.fq(F,u-w/2,v0,u+w/2,v0+h,.03,lay,c,1,F_NOSNOW,4,sd,true)
    if(sh)for(const s of[-1,1])this.fq(F,u+s*(w/2+.1+sw/2)-sw/2,v0-.03,u+s*(w/2+.1+sw/2)+sw/2,v0+h+.05,.02,L.shutter,S.sc,1,F_NOSNOW,3,0,true);return true}
   this.fq(F,u-w/2,v0,u+w/2,v0+h,.010,lay,c,[1,1,.78,.78],F_NOSNOW|(this.whole&&!this.whole(v0)?F_BROKEN:0),1,sd,true)
-  if(!opt.bare){const t=L.trim,a=.09,d=.034;this.bx(F,u-w/2-a,v0-.01,0,u-w/2,v0+h,d,t,tc,'flr');this.bx(F,u+w/2,v0-.01,0,u+w/2+a,v0+h,d,t,tc,'flr')
-   this.bx(F,u-w/2-a-.012,v0+h,0,u+w/2+a+.012,v0+h+.115,d+.012,t,tc,'flrtb',.92);if(S.old||opt.cap)this.bx(F,u-w/2-a-.04,v0+h+.115,0,u+w/2+a+.04,v0+h+.145,.075,t,tc,'flrtb')
-   this.bx(F,u-w/2-a-.02,v0-.055,0,u+w/2+a+.02,v0,.072,br?L.granite:t,br?tint('granite','#a9a59b'):tc,'flrtb')}
+  if(!opt.bare&&br){const t=L.trim,a=.05,d=.03,bk=S.wall=='brick',lt=bk?tint('granite',S.k1<.55?'#b3ada0':'#8d6a58'):tint('granite','#a9a59b');this.bx(F,u-w/2-a,v0-.01,0,u-w/2,v0+h,d,t,tc,'flr');this.bx(F,u+w/2,v0-.01,0,u+w/2+a,v0+h,d,t,tc,'flr');this.bx(F,u-w/2-a,v0+h,0,u+w/2+a,v0+h+a,d,t,tc,'flrtb',.9)
+   this.bx(F,u-w/2-a-.13,v0+h+a,0,u+w/2+a+.13,v0+h+a+(opt.tight?.12:.19),.026,L.granite,lt,'flrtb',[.82,1]);this.bx(F,u-w/2-a-.07,v0-.10,0,u+w/2+a+.07,v0-.005,.105,L.granite,lt,'flrtb',[.8,1])}
+  else if(!opt.bare){const t=L.trim,a=.10,d=.046;this.bx(F,u-w/2-a-.004,v0-.01,0,u-w/2-a+.022,v0+h+.02,d+.016,t,tc,'flr');this.bx(F,u+w/2+a-.022,v0-.01,0,u+w/2+a+.004,v0+h+.02,d+.016,t,tc,'flr');this.bx(F,u-w/2-a,v0-.01,0,u-w/2,v0+h,d,t,tc,'flr');this.bx(F,u+w/2,v0-.01,0,u+w/2+a,v0+h,d,t,tc,'flr')
+   this.bx(F,u-w/2-a-.012,v0+h,0,u+w/2+a+.012,v0+h+.115,d+.014,t,tc,'flrtb',.92);this.bx(F,u-w/2-a-.035,v0+h+.115,0,u+w/2+a+.035,v0+h+(S.old||opt.cap?.15:.137),S.old||opt.cap?.095:.075,t,tc,'flrtb')
+   this.bx(F,u-w/2-a-.035,v0-.05,0,u+w/2+a+.035,v0-.008,.105,t,tc,'flrtb');this.bx(F,u-w/2-a,v0-.125,0,u+w/2+a,v0-.05,.03,t,tc,'flrb',[.7,.8])}
   if(sh)for(const s of[-1,1]){const x=u+s*(w/2+.1+sw/2);if(this.shutX&&this.shutX(F,x,v0-.04,sw,h+.10))continue;this.bx(F,x-sw/2,v0-.04,0,x+sw/2,v0+h+.06,.03,L.trim,S.sc.map(v=>v*.95),'lrtb',.9);this.fq(F,x-sw/2,v0-.04,x+sw/2,v0+h+.06,.031,L.shutter,S.sc,1,F_NOSNOW,1,0,true)}
   if(this.winX)this.winX(F,u,v0,w,h)
   return true}
@@ -476,7 +478,7 @@ export class Gen{
   for(const[u,w]of ds)this.gdoor(F,u,y,w,Math.min(h,(F.under?q.ff-.3:1e9)-y))}
  gdoor(F,u,fy,w,h,lay=this.S.gl,c=this.S.gc){const S=this.S,lod=this.lod;if(!this.fits(F,u-w/2-.12,fy-.02,u+w/2+.12,fy+h+.1,null))return false;this.occ(F,u-w/2-.25,fy-.1,u+w/2+.25,fy+h+.3)
   const wide=w>3.6,un=wide?2:1;if(lod>0)this.fq(F,u-w/2-.12,fy-.05,u+w/2+.12,fy+h+.12,.02,L.trim,S.tc,1,F_NOSNOW,2)
-  for(let i=0;i<un;i++){const a=u-w/2+w*i/un,b=a+w/un;this.fq(F,a,fy,b,fy+h,lod?.03:-.0,lay,c,[.92,.92,.7,.7],F_NOSNOW,lod?4:2,this.seed(),true)}
+  for(let i=0;i<un;i++){const a=u-w/2+w*i/un,b=a+w/un;this.fq(F,a,fy,b,fy+h,lod?.03:.008,lay,c,[.92,.92,.7,.7],F_NOSNOW,lod?4:2,this.seed(),true)}
   if(lod<1){const t=L.trim,T=S.tc;this.bx(F,u-w/2-.14,fy-.05,0,u-w/2,fy+h,.05,t,T,'flr');this.bx(F,u+w/2,fy-.05,0,u+w/2+.14,fy+h,.05,t,T,'flr');this.bx(F,u-w/2-.15,fy+h,0,u+w/2+.15,fy+h+.17,.06,t,T,'flrtb')
    this.bx(F,u-w/2-.05,fy-.35,0,u+w/2+.05,fy-.01,.32,L.concrete,tint('concrete','#9d9a92'),'flrt',[.7,.9])}
   return true}
