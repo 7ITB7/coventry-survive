@@ -4,6 +4,7 @@ import * as THREE from '../../lib/three.module.js';
 import {haze} from '../env.js';
 import {LK,GLK,lookU} from '../look.js';
 import {detail,flannel,launcher} from './rifle_gfx.js';
+import {LEAN,small} from '../lean.js';
 const HERE=new URL('../../tex/game/',import.meta.url).href;
 // ---------- shared assets
 const NL=16; let shared=null;
@@ -15,13 +16,13 @@ function parse(buf){ const u8=new Uint8Array(buf),hl=new DataView(buf).getUint32
     const A=(a,s,nm)=>new THREE.BufferAttribute(a,s,nm); g.setAttribute('position',A(P,3));g.setAttribute('normal',A(N,4,true));g.setAttribute('uv',A(U,2));g.setAttribute('aC',A(C,4,true));g.setAttribute('aM',A(M,4));g.setAttribute('aB',A(B,4)); g.setIndex(A(X,1));
     g.boundingBox=new THREE.Box3(new THREE.Vector3(...m.mn),new THREE.Vector3(...m.mx));g.boundingSphere=g.boundingBox.getBoundingSphere(new THREE.Sphere()); g.setDrawRange(m.rng[0][0],m.rng[0][1]); out[k]={g,rng:m.rng,meta:m.meta||{},n};} return out; }
 async function layers(files,size,srgb,aniso){ // vertical strips -> one array texture; the last file fills alpha
-  const im=await Promise.all(files.map(f=>fetch(HERE+f).then(r=>r.blob()).then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})))); const D=new Uint8Array(size*size*4*NL),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d',{willReadFrequently:true});
+  const im=await Promise.all(files.map(f=>fetch(HERE+small(f)).then(r=>r.blob()).then(b=>createImageBitmap(b,{premultiplyAlpha:'none',colorSpaceConversion:'none'})))); const D=new Uint8Array(size*size*4*NL),c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d',{willReadFrequently:true});
   for(let l=0;l<NL;l++){ im.forEach((b,q)=>{const s=b.width;x.clearRect(0,0,size,size);x.drawImage(b,0,l*s,s,s,0,0,size,size);const p=x.getImageData(0,0,size,size).data,o=l*size*size*4;if(q===0)D.set(p,o);else for(let i=0;i<p.length;i+=4)D[o+i+3]=p[i];}); if(l%3===2)await tick(); } im.forEach(b=>b.close?.());
   const t=new THREE.DataArrayTexture(D,size,size,NL);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=aniso;t.needsUpdate=true;return t; }
 const blank=v=>{const t=new THREE.DataArrayTexture(new Uint8Array(4*NL).map((_,i)=>v[i%4]),1,1,NL);t.needsUpdate=true;return t;};
 /** the player's own arms: faded red shirt sleeves and lighter skin than the baked ones */
 function dress(S){ const T=[150,52,50]; for(const k in S){ if(k!=='sleeve'&&!/^h_/.test(k))continue; const C=S[k].g.attributes.aC.array,M=S[k].g.attributes.aM.array,n=C.length/4; if(k==='sleeve'){ let a=0;for(let i=0;i<n;i++)a+=C[i*4+1];a/=n; for(let i=0;i<n;i++){const v=Math.min(1.5,C[i*4+1]/a);for(let c=0;c<3;c++)C[i*4+c]=Math.min(255,T[c]*v);for(let c=0;c<4;c++)if(M[i*4+c]===2){M[i*4+c]=15;break;}} } else for(let i=0;i<n;i++){let sk=false;for(let c=0;c<1;c++)if(M[i*4]%16===0)sk=true;if(sk)for(let c=0;c<3;c++)C[i*4+c]=Math.min(255,C[i*4+c]*[1.24,1.27,1.29][c]);} } return S; }
-function assets(ctx){ if(shared)return shared; const A=shared={alb:{value:blank([188,188,188,128])},nrm:{value:blank([127,127,150,255])},view:null,world:null,err:null}; const q=ctx.quality??2,size=q<1?256:512,an=Math.min(ctx.renderer?.capabilities.getMaxAnisotropy()||1,q>1?8:4);
+function assets(ctx){ if(shared)return shared; const A=shared={alb:{value:blank([188,188,188,128])},nrm:{value:blank([127,127,150,255])},view:null,world:null,err:null}; const q=ctx.quality??2,size=q<1||LEAN?256:512,an=Math.min(ctx.renderer?.capabilities.getMaxAnisotropy()||1,q>1?8:4);
   A.pt=(async()=>{const a=await layers(['g_alb.webp','g_h.webp'],size,true,an);const n=await layers(['g_nrm.webp'],size,false,an);A.alb.value=a;A.nrm.value=n;})(); A.pv=gun('g_view.bin').then(b=>A.view=dress(parse(b))); A.pw=gun('g_world.bin').then(b=>A.world=parse(b)); for(const p of[A.pt,A.pv,A.pw])p.catch(e=>{A.err=e;console.error('gear assets',e);}); return A; }
 // ---------- material
 // wear colour (linear) + metalness, and roughness of the bare material under each layer's worn edges

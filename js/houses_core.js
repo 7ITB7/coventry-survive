@@ -24,9 +24,10 @@ export function handle(m){
 function safe(b,lod,t){const v=G.B.nv,i=G.B.ni;try{G.build(b,lod,t.env,t.over)}catch(e){G.B.nv=v;G.B.ni=i;console.warn('house',b.id,String(e.stack).slice(0,300))}}
 
 /** builds the two texture arrays from the 6 atlas sheets: A = albedo rgb + roughness, B = normal xy, tint mask, glass mask */
-const N=512,COLS=6
+const COLS=6
 export async function textures(base,S,idle){const names=['a','nx','ny','r','t','g'],n=LAYERS.length
- const bm=await Promise.all(names.map(async k=>{const r=await fetch(`${base}tex/house_${k}.webp`);if(!r.ok)throw Error('house_'+k);return createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'})}))
+ const half=S<=256,N=half?256:512; // small arrays come from the half-size sheets, so the big ones are never unpacked
+ const bm=await Promise.all(names.map(async k=>{const r=await fetch(`${base}tex/${half?'s/':''}house_${k}.webp`);if(!r.ok)throw Error('house_'+k);return createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'})}))
  const A=new Uint8Array(S*S*4*n),B=new Uint8Array(S*S*4*n),cv=typeof OffscreenCanvas!='undefined'?new OffscreenCanvas(S,S):Object.assign(document.createElement('canvas'),{width:S,height:S}),g=cv.getContext('2d',{willReadFrequently:true})
  for(let l=0;l<n;l++){const sx=(l%COLS)*N,sy=(l/COLS|0)*N,o=S*S*4*l
   for(let k=0;k<6;k++){g.drawImage(bm[k],sx,sy,N,N,0,0,S,S);const d=new Uint32Array(g.getImageData(0,0,S,S).data.buffer),T=k==0||k==3?A:B,c=k==1?0:k==2?1:k==4?2:3

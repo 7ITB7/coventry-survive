@@ -1,6 +1,7 @@
 // People renderer: the player , civilians, guards, farmers and riders. Same idea as zombies_gfx.js: modules (head, hair, top, trousers, arms, shoes,
 import {cel,FOOTV,FOOTF,footing,footBias} from './cel.js';
 import {LK,GLK} from '../look.js';
+import {LEAN,small,turn} from '../lean.js';
 // pack or vest, weapon) pulled from data textures, one instanced draw per detail level, skeleton posed on the CPU. Notes: out/game/NOTES_people.md
 // Original geometry, textures and motion (sculpted and baked by gp/py).
 const NB=26, ROWW=NB*3+13, NM=120, SLOTS=10, PN=98, MR=NB*3;
@@ -211,11 +212,11 @@ const mixM=(o,a,b,k)=>{for(let i=0;i<9;i++)o[i]=a[i]+(b[i]-a[i])*k;return ortho(
 const cols=(o,x0,x1,x2,y0,y1,y2,z0,z1,z2)=>{o[0]=x0;o[3]=x1;o[6]=x2;o[1]=y0;o[4]=y1;o[7]=y2;o[2]=z0;o[5]=z1;o[8]=z2;return o;};
 export default async function create(ctx,{max=28}={}){
   const {THREE}=ctx,B=(ctx.base||'')+'tex/game/'; const get=f=>fetch(B+f).then(r=>{if(!r.ok)throw Error(f+' '+r.status);return r;});
-  const image=async(f,srgb,big)=>{ const b=await get(f).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(ctx.quality<(big||1)){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
-    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t; };
+  const image=(f,srgb,big)=>turn(async()=>{ const sm=LEAN&&big!==0,b=await get(sm?small(f):f).then(r=>r.blob()); let bm; const o={premultiplyAlpha:'none',colorSpaceConversion:'none'}; if(!sm&&ctx.quality<(big??1)){const q=await createImageBitmap(b,o);bm=await createImageBitmap(q,{...o,resizeWidth:q.width>>1,resizeHeight:q.height>>1,resizeQuality:'medium'});q.close();}else bm=await createImageBitmap(b,o);
+    const t=new THREE.Texture(bm); t.flipY=false;t.premultiplyAlpha=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=Math.min(4,ctx.renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t; });
   const gun=async r=>{const b=await r.arrayBuffer(),u=new Uint8Array(b,0,2);return u[0]===31&&u[1]===139?new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():b;};
   const [bin,tA,tN,tF,bin2,tA2,tN2]=await Promise.all([get('p_model.bin').then(gun),image('p_alb.webp',true),image('p_nrm.webp',false),null,get('p_rae.bin').then(gun),image('p_rae.webp',true,2),image('p_raen.webp',false,3)]); // the two big sheets come at half size where memory is short
-  const zF={value:null},zFr={value:new THREE.Vector2(0,.1)}; let faceOf=-1; async function faces(){ const n=LK.x?1:0; if(n===faceOf)return; faceOf=n; try{ const t=await image(n?'n_face.webp':'p_face.webp',true); if(n!==faceOf){t.dispose();return;} const o=zF.value; zF.value=t; zFr.value.set(0,n?1/7:.1); if(o){o.dispose();o.image?.close?.();} }catch(e){console.warn('faces',e);} } await faces();
+  const zF={value:null},zFr={value:new THREE.Vector2(0,.1)}; let faceOf=-1; async function faces(){ const n=LK.x?1:0; if(n===faceOf)return; faceOf=n; try{ const t=await image(n?'n_face.webp':'p_face.webp',true,LEAN?0:1); if(n!==faceOf){t.dispose();return;} const o=zF.value; zF.value=t; zFr.value.set(0,n?1/7:.1); if(o){o.dispose();o.image?.close?.();} }catch(e){console.warn('faces',e);} } await faces();
   const head_=b=>{const n=new DataView(b).getUint32(0,true);return {b,o:4+n,...JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)))};}, one=head_(bin),two=head_(bin2),mods=[...one.m,...two.m],MX=one.m.length,ix={}; one.m.forEach(m=>m.s=one); two.m.forEach(m=>m.s=two); mods.forEach((m,i)=>ix[m.n]=i); // two = Rae's second set, with its own texture sheet
   // ---- expand to one record per triangle corner (2 texels RGBA32UI), so one call can mix all modules
   let corners=0; for(const m of mods)for(const l of m.l){l.first=corners;corners+=l[2]*3;} const VW=2048,VH=Math.ceil(corners*2/VW),vd=new Uint32Array(VW*VH*4);

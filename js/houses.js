@@ -1,4 +1,5 @@
 // Buildings layer. Notes: out/NOTES_house-render.md. See houses_gen.js for the geometry generator (runs in houses_worker.js).
+import {LEAN} from './lean.js'
 import {GLK,lookU} from './look.js'
 import {SKYFN,DOMFN,clouds,skyU} from './sky.js'
 import {ROOMS} from './rooms.js'
@@ -84,7 +85,7 @@ export default async function create(ctx){
   wk.onmessage=e=>{const f=wait.get(e.data.id);wait.delete(e.data.id);if(e.data.r.err)console.warn(e.data.r.err);f&&f(e.data.r)};wk.onerror=e=>console.warn('houses worker',e.message)
   post=(m,tr)=>new Promise(r=>{m.id=++seq;wait.set(m.id,r);wk.postMessage(m,tr||[])})}
  catch(e){console.warn('houses: no worker, using main thread',String(e));wk&&wk.terminate();wk=null;await fallback()}
- const TS=q<1?256:512,abs=new URL(ctx.base||'./',location.href).href;let tx=wk?await post({op:'tex',base:abs,size:TS}):null;if(!tx||!tx.A)tx=await(await import('./houses_core.js')).textures(abs,TS,ctx.idle)
+ const TS=q<1||LEAN?256:512,abs=new URL(ctx.base||'./',location.href).href;let tx=wk?await post({op:'tex',base:abs,size:TS}):null;if(!tx||!tx.A)tx=await(await import('./houses_core.js')).textures(abs,TS,ctx.idle)
  const tA=mkArr(ctx,tx.A,TS,true),tB=mkArr(ctx,tx.B,TS,false),mat=material(ctx,tA,tB);tx=null
  let over=null;try{const w=ctx.landmarks||(ctx.world&&ctx.world.landmarks)||await(await fetch((ctx.base||'')+'world/landmarks.json')).json();over=w.over||null}catch{}
  const geo=r=>{const g=new THREE.BufferGeometry(),A=(a,n,z)=>new THREE.BufferAttribute(a,n,z)
