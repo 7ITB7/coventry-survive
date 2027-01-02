@@ -3,6 +3,7 @@
 // Every phone moves only its own player and tells the other what it does. Whoever fires says whether it was a hit, whoever is hit loses the health.
 //   messages: hello, welcome, no, load, ready, go [seconds, round], s (where I am, many times a second), h (you are hit), x (explosion), f (fire), t (something thrown), r (rocket),
 //   b (things that broke), die, c (a crate was taken), again, bye
+import { isRae, kenLook, raeLook } from './duo.js'; import { RAE } from './story.js';
 import connect, { NETV, newCode, cleanCode, awake } from './net.js';
 import { ITEMS, WEAPONS, many } from './data.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, R = Math.random, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
@@ -17,7 +18,7 @@ const LOOK2 = { top: 'jacket', topColor: '#2d5fa8', bot: 'cargo', botColor: '#2b
 export function lobby(app, card, o) {
   let link = null, off = false, arena = ARENAS[0].id; const $ = q => card.querySelector(q), store = (k, v) => { try { if (v == null) return localStorage.getItem('coventry3d.vs.' + k) || ''; localStorage.setItem('coventry3d.vs.' + k, v); } catch { return ''; } };
   let lock = null; const light = async () => { try { lock ||= await navigator.wakeLock?.request('screen'); } catch { /* not allowed: fine */ } }, end = () => { off = true; link?.close(); link = null; lock?.release?.().catch(() => { }); lock = null; }, frame = h => { card.innerHTML = `<h2>Play against a friend</h2>${h}`; };
-  const myLook = () => { const l = o.save?.me; if (!l) return null; const q = { ...l }; for (const k of ['girth', 'scale', 'beard']) if (q[k] != null) q[k] = +q[k]; for (const k of ['hair', 'extra']) if (q[k] === '') q[k] = null; return q; };
+  const myLook = () => isRae(o.save) ? { ...raeLook(o.save.rae?.look || RAE), rae: 1 } : kenLook(o.save?.me);
   const mine = () => ({ v: NETV, name: nameOk(store('name')), look: myLook() });
   const problem = t => { end(); off = false; frame(`<p>${esc(t)}</p><button class="sb main" data-v="menu">Go back</button>`); };
 
@@ -70,9 +71,9 @@ export default function createVersus(L) {
   /** the game to start with: everything both phones have to agree on comes out of the setup */
   function fresh(o) {
     const s = o.setup, a = ARENAS.find(q => q.id === s.arena) || ARENAS[0], b = s.turn + (o.me ? Math.PI : 0), x = a.x + Math.sin(b) * 60, z = a.z - Math.cos(b) * 60;
-    return { vs: 1, seed: s.seed, hours: 15.5, day: 1, kit: 1, food: 100, water: 100, hp: 100, x: r2(x), z: r2(z), h: r3(Math.atan2(a.x - x, -(a.z - z))), rides: [], got: {}, line: 1, pop: 6012, qs: { done: {}, at: {}, st: {}, fame: 0 }, me: o.me && same(s.looks) ? { ...LOOK2 } : s.looks[o.me] || undefined, fp: o.fp };
+    return { vs: 1, seed: s.seed, hours: 15.5, day: 1, kit: 1, food: 100, water: 100, hp: 100, x: r2(x), z: r2(z), h: r3(Math.atan2(a.x - x, -(a.z - z))), rides: [], got: {}, line: 1, pop: 6012, qs: { done: {}, at: {}, st: {}, fame: 0 }, ...(l => l?.rae ? { as: 'rae', rae: { look: l } } : { me: l || undefined })(o.me && same(s.looks) ? other(s.looks[o.me]) : s.looks[o.me]), fp: o.fp };
   }
-  const same = l => !l[0] && !l[1] || JSON.stringify(l[0] || null) === JSON.stringify(l[1] || null), lookOf = i => i && same(m.setup.looks) ? { ...LOOK2 } : m.setup.looks[i] || null;
+  const same = l => !l[0] && !l[1] || JSON.stringify(l[0] || null) === JSON.stringify(l[1] || null), other = l => l?.rae ? { ...l, topColor: '#2257b0', botColor: '#1d1c1e', hairColor: '#d9b474' } : { ...LOOK2 }, lookOf = i => i && same(m.setup.looks) ? other(m.setup.looks[i]) : m.setup.looks[i] || null;
   function arm() { const q = G(); q.wp = KIT.wp.map(id => ({ id, dur: WEAPONS[id].dur || 0 })); q.bag = { ...KIT.bag }; q.mag = {}; for (const id of KIT.wp) if (WEAPONS[id].t === 'gun') q.mag[id] = WEAPONS[id].mag; q.gun = 'ar15'; q.melee = 'machete'; q.hp = q.sta = 100; delete q.vest; }
 
   /** the friend may already be talking while the town still loads */
@@ -134,7 +135,7 @@ export default function createVersus(L) {
   }
 
   // ------------------------------------------------------------------ the other player on this phone
-  function make(d) { const i = 1 - m.me, p = person(d.x, d.z, { role: 'raider', gfx: 'you', look: lookOf(i), seed: 7, qf: 1, qz: 1, net: 1, said: 1, name: names()[1], wp: null }); if (!p) return null; p.held = undefined; p.hp = 100; m.p = p; return p; }
+  function make(d) { const i = 1 - m.me, p = person(d.x, d.z, { role: 'raider', gfx: lookOf(i)?.rae ? 'partner' : 'you', look: lookOf(i), seed: 7, qf: 1, qz: 1, net: 1, said: 1, name: names()[1], wp: null }); if (!p) return null; p.held = undefined; p.hp = 100; m.p = p; return p; }
   function sample(t) { const B = m.buf; let i = B.length - 1; if (i < 0) return null; while (i > 0 && B[i].t > t) i--; const a = B[i], b = B[i + 1]; while (B.length > 3 && i-- > 1) B.shift(); if (!b) { const k = clamp((t - a.t) / 1000, 0, .22), o = B[B.length - 2]; if (!o || a.t - o.t > 400 || a.t === o.t) return { a, b: a, k: 0, x: a.x, z: a.z, y: a.y }; const v = 1000 / (a.t - o.t); return { a, b: a, k: 0, x: a.x + (a.x - o.x) * v * k, z: a.z + (a.z - o.z) * v * k, y: a.y }; } const k = clamp((t - a.t) / (b.t - a.t || 1), 0, 1), far = hyp(b.x - a.x, b.z - a.z) > 9; return { a, b, k, x: far ? b.x : a.x + (b.x - a.x) * k, z: far ? b.z : a.z + (b.z - a.z) * k, y: far ? b.y : a.y + (b.y - a.y) * k }; }
   const mix = (a, b, k) => a + wrap(b - a) * k, PO = { up: 1 };
   function show(dt) {

@@ -3,6 +3,7 @@
 // G.crime = { heat: 0 to 5, dead: { key: day }, again: { key: how often }, rev: [{ n, at, c, f }], bury: [[name, day, yours]], loot: { fort: day }, sore: { giver: day } }
 //   keys: n:dottie a neighbor, q:dutch somebody with a star, b:lake who runs a clan, t:lake its trader, g:lake2 a guard post, c:lake1 a resident
 // Rae and the dogs only go down. Nobody can be hurt on the school grounds.
+import { KEN_SAY, isRae, tell } from './duo.js';
 import { ITEMS, WEAPONS, many } from './data.js';
 import { FACTIONS } from './people_data.js';
 import { HOOD } from './story.js';
@@ -30,7 +31,7 @@ export default function createCrime(L) {
   const { ctx, g, men, person, drop0, T, S, block, trunk, sight, rep, addRep } = L, { THREE } = ctx, G = () => g.G, Q = () => L.quests, F = () => L.folk;
   const C = () => G().crime ||= { heat: 0, dead: {}, again: {}, rev: [], bury: [], loot: {}, sore: {} }, level = () => Math.min(5, Math.floor((G()?.crime?.heat || 0) + .001)), isDead = k => G()?.crime?.dead?.[k] != null;
   let calmT = 0, slow = 0, cd = 30, squad = [], bird = null, helped = false, sq = 0, revT = 20, aimOn = null, aimT = 0, saidAt = 0, clock = 0, raeN = 0, raeDay = 0;
-  const hint = (k, t) => { const s = G().spk ||= {}; if (s[k]) return; s[k] = 1; g.later(.8, () => g.hud.toast(t)); }, talk = (who, t, gap = 2.6) => { if (clock - saidAt < gap) return; saidAt = clock; g.hud.sub(who, t); };
+  const hint = (k, t) => { const s = G().spk ||= {}; if (s[k]) return; s[k] = 1; g.later(.8, () => g.hud.toast(t)); }, talk = (who, t, gap = 2.6) => { if (clock - saidAt < gap) return; saidAt = clock; g.hud.sub(who, tell(G(), t)); };
   const nameOf = p => p.nb ? HOOD[p.nb].n : p.role === 'boss' ? 'the ' + p.name.toLowerCase() : p.name, alive = p => p.st !== 'dead' && men.includes(p), out = () => !g.inside && !g.dead && !g.moving;
 
   // ------------------------------------------------------------------ who your weapons may touch
@@ -51,9 +52,9 @@ export default function createCrime(L) {
   }
   /** she has opinions about this */
   function rae(p) {
-    const m = F().mate, d = G().mate; if (!m || !d?.in || m.st === 'down' || dist(m, S) > 40) return; if (raeDay !== G().day) { raeDay = G().day; raeN = 0; } g.later(.7, () => talk(F().name, pick(SAY.rae), 0)); F().bond(-3);
+    const m = F().mate, d = G().mate; if (!m || !d?.in || m.st === 'down' || dist(m, S) > 40) return; if (raeDay !== G().day) { raeDay = G().day; raeN = 0; } g.later(.7, () => talk(F().name, pick((isRae(G()) ? KEN_SAY : SAY).rae), 0)); F().bond(-3);
   }
-  function raeSaw() { const m = F().mate, d = G().mate; if (!m || !d?.in || m.st === 'down' || dist(m, S) > 40) return; F().bond(-5); if (++raeN < 4 || d.mode !== 'follow' || Q().busy()) return; raeN = 0; g.later(2.2, () => { talk(F().name, 'I am going home. Do not follow me for a while.', 0); F().mode(G().base ? 'home' : 'stay'); }); }
+  function raeSaw() { const m = F().mate, d = G().mate; if (!m || !d?.in || m.st === 'down' || dist(m, S) > 40) return; F().bond(-5); if (++raeN < 4 || d.mode !== 'follow' || Q().busy()) return; raeN = 0; g.later(2.2, () => { talk(F().name, isRae(G()) ? KEN_SAY.home : 'I am going home. Do not follow me for a while.', 0); F().mode(G().base ? 'home' : 'stay'); }); }
 
   /** a crime. w = how far it raises the price on your head if somebody gets away to tell */
   function crime(p, w) {
@@ -95,10 +96,10 @@ export default function createCrime(L) {
   }
   function up(p) {
     if (!p.danny) return; const n = G().tale.shot, r = F().near(40);
-    g.hud.scene(n > 1 ? [['Danny', pick(['That is twice now. I am keeping count.', 'I would like you to find another hobby.', 'Still here. Please stop checking.'])]] : r ? [['Danny', '...Ow.'], [F().name, 'You SHOT him! You shot my BROTHER!'], [F().name, 'Danny. Danny, how are you... that went right through you.'], ['Danny', 'It must have missed.'], [F().name, 'I was standing right HERE, Danny.'], ['Danny', 'Then I got lucky. Can we please not do it again?']] : [['Danny', '...Ow.'], ['You', 'You were dead.'], ['Danny', 'I was tired. It is different. Do not tell my sister.']], null, () => { });
+    g.hud.scene(n > 1 ? [['Danny', pick(['That is twice now. I am keeping count.', 'I would like you to find another hobby.', 'Still here. Please stop checking.'])]] : r ? [['Danny', '...Ow.'], [F().name, isRae(G()) ? 'You SHOT him! You shot your own BROTHER!' : 'You SHOT him! You shot my BROTHER!'], [F().name, 'Danny. Danny, how are you... that went right through you.'], ['Danny', 'It must have missed.'], [F().name, 'I was standing right HERE, Danny.'], ['Danny', 'Then I got lucky. Can we please not do it again?']] : [['Danny', '...Ow.'], ['You', 'You were dead.'], ['Danny', tell(G(), 'I was tired. It is different. Do not tell my sister.')]], null, () => { });
   }
   /** Rae: she goes down, gets up, and does not forget */
-  function hitRae(n) { const m = F().mate, d = G().mate; if (!m || !d) return; F().hurtMate(n * .7, 'me'); if (m.st === 'down') { F().bond(-12); g.later(3, () => g.hud.toast(`You did that. Help ${F().name} up.`)); } else { F().bond(-4); talk(F().name, pick(SAY.raeHit), 1.4); } }
+  function hitRae(n) { const m = F().mate, d = G().mate; if (!m || !d) return; F().hurtMate(n * .7, 'me'); if (m.st === 'down') { F().bond(-12); g.later(3, () => g.hud.toast(`You did that. Help ${F().name} up.`)); } else { F().bond(-4); talk(F().name, pick((isRae(G()) ? KEN_SAY : SAY).raeHit), 1.4); } }
 
   // ------------------------------------------------------------------ a gun in the face
   const canAim = () => out() && g.aim && S.mode === 'walk' && !L.riding() && WEAPONS[g.eq].t === 'gun' && !L.peace(S.x, S.z) && !g.zs.some(z => z.st === 'chase' && !z.inn && hyp(z.x - S.x, z.z - S.z) < 24);

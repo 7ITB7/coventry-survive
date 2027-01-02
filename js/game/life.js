@@ -1,5 +1,6 @@
 // Survive mode, the living half: the player seen from behind, quads and dirt bikes, four dogs, survivors, faction forts, wildlife.
 // createLife(app, g) -> life. g = the game's own helpers (see game.js). Everything here is optional: if a part fails to load the rest goes on.
+import { hero, isRae } from './duo.js';
 import { ITEMS, WEAPONS, many } from './data.js';
 import createBreak from './break.js';
 import createAir, { AIR } from './air.js';
@@ -53,9 +54,10 @@ export default async function createLife(app, g, progress = () => { }) {
   // ------------------------------------------------------------------ the player, seen from behind
   let me = -1, meA = '', meH = 0, held = null, camD = 4.3, camS = .3, camU = .5, tight = false; const cam = { x: 0, y: 0, z: 0 };
   const fp = () => !P || !!inside() || !!G()?.fp && !(riding && AIR[riding.r.k]) && !quests?.dog && !g.act3 && !fishing?.on || g.scoping; // rooms are too small for a camera behind you
-  const myLook = () => { const l = G()?.me; if (!l) return null; const o = { ...l }; for (const k of ['girth', 'scale', 'beard']) if (o[k] != null) o[k] = +o[k]; if (o.hair === '') o.hair = null; if (o.extra === '') o.extra = null; return o; };
-  const sleeves = () => { if (P?.shirtOf) g.tint(P.shirtOf(7, myLook() || {})); };
-  function addMe() { if (P && me < 0) { me = P.spawn({ seed: 7, role: 'you', look: myLook() }); held = undefined; } }
+  const myLook = () => hero(G()).look;
+  /** what covers your arms in first person. Most of her tops leave them bare */
+  const sleeves = () => { if (!P?.shirtOf) return; const l = myLook() || {}; g.tint(P.shirtOf(7, l), isRae(G()) && /^(saloon|halter|wrap|tank|bikini)_rae$/.test(l.top)); };
+  function addMe() { if (P && me < 0) { me = P.spawn({ seed: 7, ...hero(G()) }); held = undefined; } }
   function meReset() { if (me >= 0) { P.remove(me); me = -1; } }
   function stepMe(dt) {
     if (!P) return; if (fp() || S.mode === 'fly' || quests.dog) { if (me >= 0) meReset(); if (riding) { rgT -= dt; shotT -= dt; } return; } addMe(); if (me < 0) return;
