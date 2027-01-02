@@ -517,7 +517,7 @@ const FRAG_MAIN = `
       col=mix(col,vec3(.50,.30,.035)*(.8+.2*la),clamp(yl,0.,1.)*wear*.92); col=mix(col,vec3(.50,.50,.48)*(.8+.2*la),line*wear*.85); rRough=mix(rRough,.7,max(yl,line)*.6);
       // sand and grit collect at the edges and along the centre of quiet streets
       sand=smoothstep(.75,-.05,e+.28*n1+.15*(lg-1.))*.62*(drv?.6:1.);
-      gr=smoothstep(.05,-.07,e+.10*n1+.07*(lg-1.));            // ragged edge: pavement gives way to the gravel shoulder
+      gr=smoothstep(.022,-.022,e+.07*n1+.16*(lg-1.)*smoothstep(1.2,.2,pu*40.)); { float eb=e+.07*n1; col*=1.-.38*smoothstep(.16,.02,eb)*step(0.,eb)*smoothstep(.95,.70,lg); }            // ragged edge: pavement gives way to the gravel shoulder
       leaf=smoothstep(.9,-.25,e+.45*n1)*(.12+.88*uFall)+uFall*.18*smoothstep(.1,.9,n1+n2);
     } else if(kind<1.5){                                       // crushed stone / gravel
       nn=(tg.gb-.5)*2.4; vec3 b=mix(vec3(.24,.225,.20),vec3(.21,.175,.135),fract(seed*5.7)); col=b*mix(1.,lg,.75)*(1.+.14*n1+.12*n2);
@@ -539,15 +539,15 @@ const FRAG_MAIN = `
       float b=v/.145, id=floor(b); col=vec3(.21,.18,.145)*(.8+.4*h11(id))*(1.+.1*n1)*mix(1.,la,.2); col*=1.-.75*ln(fract(b)*.145-.0725+.07,.006,pv); nn*=.3; rRough=.85; a=step(0.,e);
     }
     // ---------------- shoulder: sand, gravel, then thinning into the verge
-    vec3 sc=mix(vec3(.215,.180,.135),vec3(.17,.14,.105),mid)*mix(1.,lg,.8)*(1.+.15*n2);
+    vec3 sc=mix(vec3(.212,.190,.158),vec3(.165,.143,.113),mid)*mix(1.,lg,.8)*(1.+.15*n2);
     float lot=asph?smoothstep(.15,.7,vLot*2.):0.; sand*=1.-lot; gr*=1.-lot; leaf*=1.-.7*lot;
     if(asph){
       col=mix(col,sc*1.12,sand); nn=mix(nn,(tg.gb-.5)*2.2,max(gr,sand*.5)); col=mix(col,sc,gr); rRough=mix(rRough,.96,gr);
       float w=hw>2.4?1.:.36; a=smoothstep(-w,-w*.22,e+.30*w*n1+.26*w*(lg-1.)); a=mix(a,smoothstep(-.5,.1,e+.1*n1),lot); }
     // ---------------- the new look: blown sand along the edges of the pavement, and puddles
     if(covLook.x>.5&&uSnow<.002){ col*=vec3(.96,1.0,1.05);
-      if(asph){ float gg=texture2D(tM,p*(19./512.)+.17).b, tr=exp(-sq((abs(abs(u)-hw*.5)-.35)/.55)); float wd=smoothstep(3.3,4.4,hw)*(1.-smoothstep(.15,.7,vLot*2.)); float du=-.30*wd-.10+.60*(gg-.5)*2.+.40*n1+.35*n2-.30*tr+(.85+.30*wd)*smoothstep(1.0,-.1,e+.4*n1); du=smoothstep(.12,1.05,du)*.80;
-        vec3 dc=mix(vec3(.272,.212,.146),vec3(.205,.157,.106),mid)*mix(1.,lg,.62)*(1.+.12*n1); col=mix(col,dc,du*.93); nn=mix(nn,(tg.gb-.5)*2.6,du); rRough=mix(rRough,.97,du);
+      if(asph){ float gg=texture2D(tM,p*(19./512.)+.17).b, tr=exp(-sq((abs(abs(u)-hw*.5)-.35)/.55)); float wd=smoothstep(3.3,4.4,hw)*(1.-smoothstep(.15,.7,vLot*2.)); float du=-.30*wd-.34+.62*(gg-.5)*2.+.40*n1+.35*n2-.30*tr+(.95+.30*wd)*smoothstep(.42,-.06,e+.20*n1+.10*(lg-1.)); du=smoothstep(.12,1.05,du)*.72;
+        vec3 dc=mix(vec3(.246,.214,.170),vec3(.180,.152,.117),mid)*mix(1.,lg,.62)*(1.+.12*n1); col=mix(col,dc,du*.93); nn=mix(nn,(tg.gb-.5)*2.6,du); rRough=mix(rRough,.97,du);
         float wq=max(uWet,covLook.w*.80); if(covLook.y>.5&&wq>.05&&dist<70.&&uSnow<.002){ float pw=textureLod(tM,p*(13./512.)+.61,3.).b*.62+textureLod(tM,p*(7./512.)+.31,3.).b*.38, pd=smoothstep(.664,.682,pw+.018*(wq-.80)+.005*(ta.r-.5))*smoothstep(-.05,.35,e)*(1.-du*.85)*smoothstep(70.,45.,dist); float rim=smoothstep(.612,.672,pw)*smoothstep(-.05,.35,e); col*=1.-mix(.13,.38,min(wq*1.25,1.))*rim*(1.-du*.6); rPud=pd; nn*=1.-pd; rRough=mix(rRough,.12,pd); } } }
     // ---------------- leaf litter
     float ld=clamp(leaf,0.,1.)*(1.-uSnow); float lv=covLook.x>.5?clamp((lf.a-.3)/.7,0.,1.):fract(lf.r*7.+mid*3.); if(covLook.x>.5) lf.a=smoothstep(.10,.28,lf.a); float lk=lf.a*smoothstep(1.02-ld*1.02,1.12-ld*.72,lv*.55+.45*texture2D(tM,p*(97./512.)).b+.12);

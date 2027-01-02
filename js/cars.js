@@ -6,9 +6,9 @@ import { slimGeo } from './lean.js'
 
 // material numbers in the mesh: 0 paint 1 second paint 2 glass 3 rubber and trim 4 chrome 5 gap 6 head lamp 7 tail lamp 8 amber 9 tire 10 alloy 11 steel wheel
 // 12 cloth 13 plastic 14 plate 15 light bar 16 sheet metal 17 lettering 18 underneath 19 bed 20 wood 21 canvas
-const ROUGH = [.30, .32, .07, .78, .16, .95, .10, .16, .16, .93, .34, .62, .96, .72, .55, .25, .46, .60, .97, .88, .90, .95]
+const ROUGH = [.13, .15, .05, .78, .16, .95, .10, .16, .16, .93, .34, .62, .96, .72, .55, .25, .46, .60, .97, .88, .90, .95]
 const SHINE = [1, 1, 1, .10, 1, 0, .9, .75, .75, 0, .8, .22, 0, .10, .2, .5, .55, .3, 0, .12, 0, 0]
-const F0 = [.045, .045, .07, .04, .62, 0, .16, .07, .07, .02, .42, .12, .0, .035, .04, .06, .05, .04, 0, .05, .02, .02]
+const F0 = [.085, .085, .10, .04, .62, 0, .16, .07, .07, .02, .42, .12, .0, .035, .04, .06, .05, .04, 0, .05, .02, .02]
 const num = v => v.toFixed(3)
 
 /** what stands around a car: sky, clouds, a line of trees, the ground */
@@ -54,27 +54,29 @@ ${CARENV}`)
    float up=smoothstep(.25,.95,wn.y),fd=ag*ag*(.30+.70*up)*smoothstep(.25,.75,n1*.7+n2*.3); float lu=dot(c,vec3(.3,.6,.1)); c=mix(c,vec3(lu)*1.1+.035,fd*.55); cR=mix(cR,.72,fd); cS*=1.-.75*fd;
    float r0=vA.y*(.35+.65*ag)+(ag-.62)*.55, rk=smoothstep(.60,.66,r0*.62+(n2*.55+n1*.30+n3*.15)*.62-.10+.0)*step(.18,ag); vec3 rc=mix(vec3(.085,.035,.018),vec3(.235,.095,.034),n3*.7+n1*.3)*(.7+.6*n2); float hl=smoothstep(.565,.60,r0*.62+(n2*.55+n1*.30+n3*.15)*.62-.10)*step(.18,ag); c=mix(c,c*.55+vec3(.05,.03,.02),hl*.6); c=mix(c,rc,rk); cR=mix(cR,.95,rk); cS*=1.-rk; cover=rk; }
   else if(cM==4){ float rk=smoothstep(.62,.70,(n2*.6+n3*.4)*.7+ag*.34); c=mix(c,vec3(.17,.075,.035),rk*.85); cT=c; cS*=1.-rk; cR=mix(cR+ag*.12,.9,rk); }
-  else if(cM==6){ c=mix(vec3(.30,.315,.33),vec3(.10),.35*n3); c=mix(c,vec3(.36,.31,.19),ag*.45); if(lit) cE=vec3(1.,.90,.70)*(1.3+2.4*uNight); } else if(cM==5){ c=mix(vec3(.004),vI.rgb*.055,.5); }
+  else if(cM==6){ float fl=abs(fract(vP.x*34.)-.5)*2.,hr=smoothstep(.06,.02,abs(fract(vP.y*23.+.3)-.5)); c=mix(vec3(.11,.118,.128),vec3(.52,.55,.58),pow(fl,1.6))*(1.-.45*hr); c=mix(c,vec3(.36,.31,.19),ag*.45); if(lit) cE=vec3(1.,.90,.70)*(1.3+2.4*uNight); } else if(cM==5){ c=mix(vec3(.004),vI.rgb*.055,.5); }
   else if(cM==7||cM==8){ vec2 g=vP.xy*62.; c*=.55+.45*step(.5,fract(g.x))*step(.5,fract(g.y))+.35*n3; if(cM==7) cE=c*(brk?3.4:lit?.55+.5*uNight:0.); }
   else if(cM==10||cM==11){ c*=.82+.3*n3; float bd=smoothstep(.35,.75,n2+ag*.2)*.55; c=mix(c,vec3(.085,.062,.045),bd); cS*=1.-bd; cT=vec3(.9); if(cM==11){ float rk=smoothstep(.60,.70,n2*.6+n3*.3+ag*.30); c=mix(c,vec3(.13,.060,.030),rk); cS*=1.-rk; } }
   else if(cM==14){ vec2 g=vec2((vP.z<0.?-vP.x:vP.x)+.1225,vP.y-(vCc.r>2.?0.:floor(vP.y*100.)*0.)); float u=g.x/.035,ci=floor(u); vec2 w=vec2(fract(u)*4.,(vPl+.27)*9.6); if(ci>=0.&&ci<7.&&w.x<3.&&w.y>=0.&&w.y<5.){ int gl=GLY[int(ch1(ci*7.7+sd*91.)*20.)%(ci<2.?10:10)+(ci<2.?10:0)]; int bt=int(w.x)+3*(4-int(w.y)); if(((gl>>(14-bt))&1)==1) c=vec3(.022,.050,.150); } c=mix(c,vec3(.10,.22,.45),smoothstep(.40,.47,vPl)*.6); }
   else if(cM==15){ float sd2=vP.x<0.?0.:.5,ft=fract(uTime*1.55+sd2); cE=c*(srn?(ft<.42&&fract(ft*7.1)<.62?7.:.12):.05+.10*uNight); }
-  else if(cM==12){ c*=.72+.5*n3; } else if(cM==9){ c*=.75+.4*n2; float bd=smoothstep(.45,.8,n1)*.35; c=mix(c,vec3(.12,.095,.07),bd); } else if(cM==19){ c*=.7+.6*n2; c=mix(c,vec3(.20,.17,.13),smoothstep(.45,.75,n1)*.5); } else if(cM==20){ c*=.55+.8*texture2D(uNz,q*vec2(.5,7.)).r; } else if(cM==21) c*=.8+.35*n2;
+  else if(cM==2){ c=vec3(.010,.017,.015); } else if(cM==12||cM==13){ c*=(.72+.5*n3)*mix(.16,1.,smoothstep(.42,1.,vP.y)); } else if(cM==9){ c*=.75+.4*n2; float rr=length(vP.yz),an=atan(vP.y,vP.z)/6.2832+.5; // ribs, raised letters and tread
+   if(al.x>.5){ c*=.80+.35*smoothstep(.2,.8,abs(fract(rr*82.)*2.-1.)); float ci=floor(an*64.),lb=(rr-.243)/.026; if(lb>0.&&lb<1.&&mod(ci,32.)<19.&&mod(ci,32.)!=8.&&mod(ci,32.)!=13.){ vec2 w=vec2(fract(an*64.)*4.,lb*5.); if(w.x<3.){ int gl=GLY[int(ch1(mod(ci,32.)*3.7)*20.)%10+10]; int bt=int(w.x)+3*(4-int(w.y)); if(((gl>>(14-bt))&1)==1) c=c*1.9+.018; } } }
+   else { float gv=smoothstep(.16,.05,abs(fract(vP.x*21.+.5)-.5)),sp=smoothstep(.17,.09,abs(fract(an*46.+sign(vP.x)*abs(vP.x)*6.)-.5))*step(.035,abs(vP.x)); c*=1.-.72*max(gv,sp); } float bd=smoothstep(.45,.8,n1)*.35; c=mix(c,vec3(.12,.095,.07),bd); } else if(cM==19){ c*=.7+.6*n2; c=mix(c,vec3(.20,.17,.13),smoothstep(.45,.75,n1)*.5); } else if(cM==20){ c*=.55+.8*texture2D(uNz,q*vec2(.5,7.)).r; } else if(cM==21) c*=.8+.35*n2;
   // months of dust on top, mud thrown up from below, streaks where rain ran down
-  float dirt=(.30+.70*ag); { float t=smoothstep(.15,1.,wn.y+(n1-.5)*.7)*.62*dirt,lo=smoothstep(.62,.10,vP.y+(n2-.5)*.35)*.80*dirt,st=smoothstep(.60,.92,texture2D(uNz,vec2(q.x*2.7+n1*.05,q.y*.11)).r*.62+n1*.38)*(1.-abs(wn.y))*.17*dirt; float d=clamp(max(max(t,lo),st)*(.55+.75*n2),0.,.92); if(cM==5||cM==12||cM==13) d*=.12; if(cM==9||cM==18) d*=.26; if(cM==14) d*=.5; vec3 dc=mix(vec3(.225,.180,.128),vec3(.160,.124,.088),n1);
+  if(cM==0) c*=mix(.22,1.,smoothstep(.40,.80,vA.x)); float dirt=(.30+.70*ag); { float t=smoothstep(.15,1.,wn.y+(n1-.5)*.7)*.62*dirt,lo=smoothstep(.62,.10,vP.y+(n2-.5)*.35)*.80*dirt,st=smoothstep(.60,.92,texture2D(uNz,vec2(q.x*2.7+n1*.05,q.y*.11)).r*.62+n1*.38)*(1.-abs(wn.y))*.17*dirt; float d=clamp(max(max(t,lo),st)*(.55+.75*n2),0.,.92); if(cM==5||cM==12||cM==13) d*=.12; if(cM==9||cM==18) d*=.26; if(cM==14) d*=.5; vec3 dc=mix(vec3(.225,.180,.128),vec3(.160,.124,.088),n1);
    #ifdef CAR_GLASS
    d=d*.55+.05; if(cM==6)d*=.5; cA=d;
    #endif
-   c=mix(c,dc,d); cR=mix(cR,.95,d); cS*=1.-d*.92; }
+   if(cM==0) dc*=mix(.22,1.,smoothstep(.40,.80,vA.x)); c=mix(c,dc,d); cR=mix(cR,.95,d); cS*=1.-d*.92; }
   if(uSnow>.01){ float sn=uSnow*smoothstep(.40,.72,wn.y+.3*(n2-.5)); if(cM==12||cM==13)sn=0.; c=mix(c,vec3(.80,.83,.88),sn); cS*=1.-sn; cR=mix(cR,.85,sn); cSn=sn; }
   if(burnt){ cS=0.; cE=vec3(0.); cR=.97; c=cM==2?vec3(.006):mix(vec3(.020,.018,.017),vec3(.165,.070,.030),.85*smoothstep(.40,.72,n1+.3*(n2-.5)))*(.45+1.1*n2)*(cM==9?.4:cM==5||cM==18||cM==12||cM==13?.30:1.); }
   diffuseColor.rgb=c; cS*=mix(.25,1.,vA.x); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(cR,.05,1.);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=cE;')
       .replace('#include <aomap_fragment>', `{ float ao=vA.x; reflectedLight.indirectDiffuse*=ao; reflectedLight.directDiffuse*=mix(1.,ao,.30); reflectedLight.directSpecular*=mix(1.,ao,.6)*mix(.25,1.,cS); reflectedLight.indirectSpecular=vec3(0.);
-  if(cS>.004){ vec3 vv=normalize(vViewPosition); float nv=saturate(dot(normal,vv)),f=cF+(1.-cF)*pow(1.-nv,5.)*(1.-cR*.6); vec3 R=inverseTransformDirection(reflect(-vv,normal),viewMatrix); vec3 e=carEnv(normalize(R),cR*5.); reflectedLight.indirectSpecular=e*f*cS*(cM==4||cM==10?diffuseColor.rgb*1.5:vec3(1.));
+  if(cS>.004){ vec3 vv=normalize(vViewPosition); float nv=saturate(dot(normal,vv)); if(cM<2){ float fk=.65+.35*ch1(floor(fract(vI.a)*64.)*1.3); reflectedLight.directDiffuse*=mix(mix(.58,1.16,nv),1.,step(fk,.80)); reflectedLight.indirectDiffuse*=mix(mix(.62,1.12,nv),1.,step(fk,.80)); } float f=cF+(1.-cF)*pow(1.-nv,5.)*(1.-cR*.6); vec3 R=inverseTransformDirection(reflect(-vv,normal),viewMatrix); vec3 e=carEnv(normalize(R),cR*5.); reflectedLight.indirectSpecular=e*f*cS*(cM==4||cM==10?diffuseColor.rgb*1.5:vec3(1.));
    #ifdef CAR_GLASS
-   cA=clamp(cA+f*cS+(cM==6?.02:.10),0.,1.);
+   cA=clamp(cA+f*cS+(cM==6?.02:.30),0.,1.);
    #endif
   } if(cM==4||cM==10) { reflectedLight.directDiffuse*=.45; reflectedLight.indirectDiffuse*=.45; }
   #ifdef CAR_GLASS
@@ -83,7 +85,7 @@ ${CARENV}`)
  }`)
     if (glass) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a=cA;')
   }
-  m.customProgramCacheKey = () => 'car1' + (glass ? 'g' : ''); return m
+  m.customProgramCacheKey = () => 'car2' + (glass ? 'g' : ''); return m
 }
 
 /** Uint8Array of a packed file -> { name: { geo: { P, N, C, A, I }, ... } , meta } */
@@ -142,7 +144,7 @@ export function createFleet(ctx) {
     const near = [], solid = []; for (const n in U.mesh) { const [k, l] = n.split('_'); if (LOOSE.has(k)) { if (l[0] !== 'w' && l !== '3' && U.mesh[n].I.length) (MODEL[k] ||= {})[l] = toGeometry(THREE, U.mesh[n]); continue } (l === 'g' ? near : solid).push(n) } MODEL.on = 1; for (const f of WAIT.splice(0)) f()
     const make = (names, mat, max) => { const g = names.map(n => [n, U.mesh[n].I.length ? toGeometry(THREE, U.mesh[n]) : null]).filter(x => x[1]); let nv = 0, ni = 0; for (const [, q] of g) { nv += q.attributes.position.count; ni += q.index.count } const bm = new THREE.BatchedMesh(max, nv, ni, mat); bm.sortObjects = false; bm.frustumCulled = false; const o = {}; for (const [n, q] of g) o[n] = bm.addGeometry(q); { V4.set(1, 1, 1, 0); const id = bm.addInstance(o[g[0][0]]); bm.setColorAt(id, V4); bm.deleteInstance(id) } ctx.scene.add(bm); return [bm, o] }
     ;[body, B] = make(solid, carMaterial(ctx), 1500); body.name = 'cars'; body.castShadow = body.receiveShadow = true;slimGeo(body.geometry);[glass, G] = make(near, carMaterial(ctx, { glass: true }), 120); glass.name = 'carglass'; slimGeo(glass.geometry); glass.receiveShadow = true; glass.renderOrder = 3; body.renderOrder = -5; ctx.scene.add(blobs)
-    for (const k in U.cars) if (KIND[k]) W[k] = U.cars[k].wm.map(w => new THREE.Matrix4().compose(P.set(w[0], w[1], w[2]), Q.setFromAxisAngle(S.set(0, 1, 0), w[3]), new THREE.Vector3(w[6] || 1, w[5] || 1, w[5] || 1))); dirty = true
+    for (const k in U.cars) if (KIND[k]) W[k] = U.cars[k].wm.map(w => new THREE.Matrix4().compose(P.set(w[0] - Math.sign(w[0]) * .03, w[1], w[2]), Q.setFromAxisAngle(S.set(0, 1, 0), w[3]), new THREE.Vector3(w[6] || 1, w[5] || 1, w[5] || 1))); dirty = true
   }
   const color = it => V4.set(it.c[0], it.c[1], it.c[2], it.al + 16 * it.fl + it.sd)
   const wheelM = (it, i, o) => { o.copy(W[it.k][i]); if (it.flat >> i & 1) { o.elements[13] -= .045; o.scale(S.set(1.1, .93, 1)) } if (it.st && i < 2) o.multiply(N.makeRotationY(it.st)); if (it.sp) o.multiply(N.makeRotationX(W[it.k][i].elements[0] < 0 ? it.sp : -it.sp)); return o.premultiply(it.mw || it.m) }

@@ -31,6 +31,7 @@ export function createTerrain(ctx,env,tex){
       s.fragmentShader=`precision highp sampler2DArray;
 uniform sampler2DArray tAlb,tNrm; uniform sampler2D tNoise,tCls,tFar; uniform vec4 uCls[16]; uniform vec3 uTint[16],uMean[14]; uniform vec2 uShD,uOrg; uniform float uSnow,uFall,uWint,uDet; uniform vec3 uSunK,uSunC; varying vec2 vLoc; varying vec3 vWN; uniform sampler2D tEr; uniform vec4 uErU;
 float gShade,gAO,gSnow,gRg=.9,gSp=0.,gEr=0.; vec2 gN;
+float hrd(float r){ float c=floor(r*255.+.5); return c==4.||c==10.||c==13.?1.:0.; }
 vec4 lay(float l,vec2 uv,vec2 dx,vec2 dy){ return textureGrad(tAlb,vec3(uv,l),dx,dy); }
 // one cover class: detail at its own scale plus a rotated, larger copy that hides the repeat. rgb relative to the layer mean, a = height
 vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float ix,out vec2 n){ vec4 k=uCls[c]; float s=k.y; vec4 a,b; vec2 Q=vec2(P.y,-P.x); float s2=s*.25; vec3 m=uMean[int(k.x)];
@@ -59,7 +60,8 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float ix,out vec2 n){ vec4 k=uCls[c]; fl
  float wfar=smoothstep(.6,1.7,foot*1.25+dist*.0008); vec3 col=cfar; gN=vec2(0.); float hgt=.5; int A=1; float road=0.;
  vec4 er=vec4(.5,.5,0.,0.); float ek=0.; if(uErU.w>.5&&covLook.y>.5){ vec2 q=(W-uErU.xy)*uErU.z; float e=max(abs(q.x),abs(q.y)); if(e<.5){ er=texture2D(tEr,q+.5); ek=1.-smoothstep(.36,.49,e); if(dist<30.){ vec3 vw=normalize(vFogW); vec2 o=vw.xz/max(-vw.y,.34)*(er.b*.30*ek*smoothstep(30.,14.,dist)); P+=o; W+=o; vec4 e2=texture2D(tEr,(W-uErU.xy)*uErU.z+.5); er=mix(er,e2,.8); } } }
  if(wfar<.999){
-  vec2 p=P-.5+(n1.rg-.5)*.95+(n2.gr-.5)*.7; p=clamp(p,vec2(0.),vec2(510.999)); ivec2 ip=ivec2(floor(p)); vec2 f=fract(p);
+  vec2 p=clamp(P-.5,vec2(0.),vec2(510.999)); float hd; { ivec2 i0=ivec2(floor(p)); vec2 g=fract(p); vec4 h=vec4(hrd(texelFetch(tCls,i0,0).r),hrd(texelFetch(tCls,i0+ivec2(1,0),0).r),hrd(texelFetch(tCls,i0+ivec2(0,1),0).r),hrd(texelFetch(tCls,i0+ivec2(1,1),0).r)); hd=mix(mix(h.x,h.y,g.x),mix(h.z,h.w,g.x),g.y); } // where people paved, the edge is a clean line; everywhere else it wanders
+  p=P-.5+((n1.rg-.5)*.95+(n2.gr-.5)*.7)*mix(1.,.10,smoothstep(0.,.22,hd)); p=clamp(p,vec2(0.),vec2(510.999)); ivec2 ip=ivec2(floor(p)); vec2 f=fract(p);
   vec2 t00=texelFetch(tCls,ip,0).rg,t10=texelFetch(tCls,ip+ivec2(1,0),0).rg,t01=texelFetch(tCls,ip+ivec2(0,1),0).rg,t11=texelFetch(tCls,ip+ivec2(1,1),0).rg;
   vec4 w=vec4((1.-f.x)*(1.-f.y),f.x*(1.-f.y),(1.-f.x)*f.y,f.x*f.y); vec4 c=floor(vec4(t00.r,t10.r,t01.r,t11.r)*255.+.5); float tone=dot(w,vec4(t00.g,t10.g,t01.g,t11.g));
   vec4 s=vec4(dot(w,vec4(equal(c,c.xxxx))),dot(w,vec4(equal(c,c.yyyy))),dot(w,vec4(equal(c,c.zzzz))),dot(w,vec4(equal(c,c.wwww))));
@@ -68,7 +70,7 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float ix,out vec2 n){ vec4 k=uCls[c]; fl
   vec2 T=P; vec3 an=abs(wn); if(an.y<.72){ T=an.x>an.z?vec2(P.y,vFogW.y+cameraPosition.y):vec2(P.x,vFogW.y+cameraPosition.y); }
   vec2 dx=dFdx(T),dy=dFdy(T); { float m=max(dot(dx,dx),dot(dy,dy)); if(m>4.){dx=dFdx(P);dy=dFdy(P);} }
   vec2 na=vec2(0.),nb=vec2(0.); float ix=covLook.x>.5?textureLod(tNoise,P/41.+.13,2.5).g*11.:0.; A=int(ca); vec4 a=cover(A,T,dx,dy,ix,na); road=float(A==4||A==10)*1.; float mixb=0.; vec4 b=a;
-  if(wb>.02){ int Bc=int(cb); b=cover(Bc,T,dx,dy,ix,nb); bool hard=(A==4||Bc==4||A==10||Bc==10||A==13||Bc==13); float k=hard?.10:.30; float x=(wb+b.a*k*1.4)-(wa+a.a*k*1.4); mixb=smoothstep(-k,k,x); road=mix(road,float(Bc==4||Bc==10),mixb); }
+  if(wb>.02){ int Bc=int(cb); b=cover(Bc,T,dx,dy,ix,nb); bool hard=(A==4||Bc==4||A==10||Bc==10||A==13||Bc==13); float k=hard?.085:.30; float x=(wb+b.a*k*1.4)-(wa+a.a*k*1.4); mixb=smoothstep(-k,k,x); if(hard){ float ed=1.-abs(mixb*2.-1.); a.rgb*=1.-.42*ed; b.rgb*=1.-.42*ed; } /* the turf stands a little above the pavement */ road=mix(road,float(Bc==4||Bc==10),mixb); }
   float tn=1.+(tone-.502)*(road>.5?.9:1.15); vec3 near=mix(a.rgb,b.rgb,mixb)*tn; hgt=mix(a.a,b.a,mixb); gN=mix(na,nb,mixb);
   bool green=(A==1||A==2||A==12||A==9||A==3);
   if(green){ near*=vec3(1.+hue*.26,1.+hue*.05,1.-hue*.22); // drier and lusher patches
@@ -83,8 +85,8 @@ vec4 cover(int c,vec2 P,vec2 dx,vec2 dy,float ix,out vec2 n){ vec4 k=uCls[c]; fl
   float lake=0.; if(covLook.x>.5&&A==6&&uWint<.5){ float wy=vFogW.y+cameraPosition.y; lake=smoothstep(159.3,158.3,wy)*step(40.,W.x)*step(W.x,2420.)*step(-790.,W.y)*step(W.y,1340.);
    if(lake>.01){ float g2=texture2D(tNoise,P*1.9).b,g3=texture2D(tNoise,P/3.1).g; vec3 sd=vec3(.520,.425,.290)*(.93+.14*n1.r)*(.92+.16*g2)*(1.-.06*smoothstep(.45,.75,g3)); sd*=1.-.45*smoothstep(.80,.88,g2)*smoothstep(18.,6.,dist);
     float wet=smoothstep(.40,.06,wy-155.90+(n1.g-.5)*.26); sd*=mix(vec3(1.),vec3(.44,.45,.46),wet); near=mix(near,sd,lake*(1.-mixb*.6)); gN=mix(gN,(vec2(g3,n1.b)-.5)*.55*(1.-wet),lake); gRg=mix(gRg,.30,lake*wet); gSp=max(gSp,lake*wet*.8); } }
-  if(covLook.x>.5&&A==4&&uWint<.5){ float q1=texture2D(tNoise,P/19.+.4).g,q2=covLook.y>.5?texture2D(tNoise,P/5.3).r:.5,du=smoothstep(.52,.86,q1*.35+q2*.15+mixb*.62); // sand along the edge of parking lots and driveways, oil further in
-   if(covLook.y>.5) near*=(.88+.24*q2)*(1.-.10*smoothstep(.56,.78,texture2D(tNoise,P/9.+.7).b)); near=mix(near,vec3(.265,.215,.155)*(.72+.56*a.a),du*.45); gN=mix(gN,gN*1.8,du); }
+  if(covLook.x>.5&&A==4&&uWint<.5){ float q1=texture2D(tNoise,P/19.+.4).g,q2=covLook.y>.5?texture2D(tNoise,P/5.3).r:.5,du=smoothstep(.56,.95,q1*.42+q2*.22+mixb*.40); // sand along the edge of parking lots and driveways, oil further in
+   if(covLook.y>.5) near*=(.88+.24*q2)*(1.-.10*smoothstep(.56,.78,texture2D(tNoise,P/9.+.7).b)); near=mix(near,vec3(.225,.198,.160)*(.72+.56*a.a),du*.34); gN=mix(gN,gN*1.8,du); }
   { float g=dot(near,vec3(.3,.6,.1)); gRg=min(gRg,road>.5?.78:(A==0||A==11)?.58+.25*(1.-hgt):(A==1||A==2||A==12)?.62:.80); gSp=max(gSp,(1.-wfar)*(road>.5?.55:.30+.70*smoothstep(.35,.75,hgt))); }
   near*=mix(1.,macro,road>.5?.35:.8); col=mix(near,cfar*macro,wfar); gN*=1.-wfar;
  } else col=cfar*macro*vec3(1.+hue*.12,1.,1.-hue*.1);
