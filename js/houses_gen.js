@@ -424,7 +424,7 @@ export class Gen{
   F.nw=(F.nw||0)+1;this.occ(F,u-w/2-m-sw,v0-.1,u+w/2+m+sw,v0+h+.16)
   const c=opt.c||(lay==L.wrib?S.rib:S.sash),sd=opt.seed??this.seed(),tc=opt.tc||S.tc,lod=this.lod,br=S.wall=='brick'||S.wall=='stone'||S.wall=='stucco'||opt.br
   if(lod>0){if(!opt.bare)this.fq(F,u-w/2-.1,v0-.07,u+w/2+.1,v0+h+.12,.02,L.trim,tc,.95,F_NOSNOW,2)
-   this.fq(F,u-w/2,v0,u+w/2,v0+h,.03,lay,c,1,F_NOSNOW,4,sd,true)
+   if(this.bw&&this.bw(F,u,v0))this.fq(F,u-w/2-.08,v0-.04,u+w/2+.08,v0+h+.04,.05,L.deck,tint('deck',S.pc),.9,F_NOSNOW,4);else this.fq(F,u-w/2,v0,u+w/2,v0+h,.03,lay,c,1,F_NOSNOW,4,sd,true)
    if(sh)for(const s of[-1,1])this.fq(F,u+s*(w/2+.1+sw/2)-sw/2,v0-.03,u+s*(w/2+.1+sw/2)+sw/2,v0+h+.05,.02,L.shutter,S.sc,1,F_NOSNOW,3,0,true);return true}
   this.fq(F,u-w/2,v0,u+w/2,v0+h,.010,lay,c,[1,1,.78,.78],F_NOSNOW|(this.whole&&!this.whole(v0)?F_BROKEN:0),1,sd,true)
   if(!opt.bare&&br){const t=L.trim,a=.05,d=.03,bk=S.wall=='brick',lt=bk?tint('granite',S.k1<.55?'#b3ada0':'#8d6a58'):tint('granite','#a9a59b');this.bx(F,u-w/2-a,v0-.01,0,u-w/2,v0+h,d,t,tc,'flr');this.bx(F,u+w/2,v0-.01,0,u+w/2+a,v0+h,d,t,tc,'flr');this.bx(F,u-w/2-a,v0+h,0,u+w/2+a,v0+h+a,d,t,tc,'flrtb',.9)
@@ -452,6 +452,7 @@ export class Gen{
     if(style=='pediment'){const y2=y+.31,H=W*.42,p=(uu,v,ww)=>{const z=this.fpt(F,uu,ww);return[z[0],v,z[1]]},n=[F.nx,0,F.nz],d2=d+.03;this.q4(t,T,n,[...p(u-W,y2,d2),...p(u+W,y2,d2),...p(u,y2+H,d2),...p(u,y2+H,d2)],[0,0,1,0,.5,.3,.5,.3],.9)
      for(const s of[-1,1]){const a=[u+s*(W+.06),y2-.01],b=[u,y2+H+.05],A=s>0?a:b,B=s>0?b:a,m=[-(B[1]-A[1]),B[0]-A[0]],k=-Math.hypot(...m);const nn=[F.tx*m[0]/k,m[1]/k,F.tz*m[0]/k];this.q4(t,T,nn,[...p(A[0],A[1],d+.1),...p(B[0],B[1],d+.1),...p(B[0],B[1],0),...p(A[0],A[1],0)],[0,0,1,0,1,.1,0,.1],1);this.q4(t,T,n,[...p(B[0],B[1]-.07,d+.1),...p(A[0],A[1]-.07,d+.1),...p(A[0],A[1],d+.1),...p(B[0],B[1],d+.1)],[0,0,1,0,1,.03,0,.03],1)}}}
    if(!o.nolamp){const x=u+(fl?-1:1)*(e+pw+.22),y=fy+1.72;this.bx(F,x-.05,y,.03,x+.05,y+.2,.13,L.trim,tint('trim','#2a2a28'),'flrtb',1,F_LAMP);this.bx(F,x-.06,y+.2,.02,x+.06,y+.23,.14,L.trim,tint('trim','#1d1d1c'),'flrtb')}}
+  if(lod<1&&this.doorX)this.doorX(F,u,fy,w,h)
   if(!o.nosteps)this.steps(F,u,fy-.04,Math.max(tot+.5,1.5),o)
   return true}
  steps(F,u,y,w,o={}){const S=this.S,p=this.fpt(F,u,1.9),g=this.env.ground(p[0],p[1]),rise=y-g;const D=o.D??(S.old?.75:1.15);if(rise<.06||rise>3.2)return;const n=Math.max(0,Math.ceil(rise/.19)-1),mat=o.wood?'deck':S.old?'granite':S.k4<.45?'concrete':S.k4<.75?'brick':'granite',l=L[mat],c=mat=='deck'?S.dkc:mat=='brick'?S.bc:mat=='concrete'?tint('concrete','#a7a49b'):tint('granite','#9b9890'),gg=g-.45,h=rise/(n+1)
@@ -479,7 +480,7 @@ export class Gen{
  gdoor(F,u,fy,w,h,lay=this.S.gl,c=this.S.gc){const S=this.S,lod=this.lod;if(!this.fits(F,u-w/2-.12,fy-.02,u+w/2+.12,fy+h+.1,null))return false;this.occ(F,u-w/2-.25,fy-.1,u+w/2+.25,fy+h+.3)
   const wide=w>3.6,un=wide?2:1;if(lod>0)this.fq(F,u-w/2-.12,fy-.05,u+w/2+.12,fy+h+.12,.02,L.trim,S.tc,1,F_NOSNOW,2)
   for(let i=0;i<un;i++){const a=u-w/2+w*i/un,b=a+w/un;this.fq(F,a,fy,b,fy+h,lod?.03:.008,lay,c,[.92,.92,.7,.7],F_NOSNOW,lod?4:2,this.seed(),true)}
-  if(lod<1){const t=L.trim,T=S.tc;this.bx(F,u-w/2-.14,fy-.05,0,u-w/2,fy+h,.05,t,T,'flr');this.bx(F,u+w/2,fy-.05,0,u+w/2+.14,fy+h,.05,t,T,'flr');this.bx(F,u-w/2-.15,fy+h,0,u+w/2+.15,fy+h+.17,.06,t,T,'flrtb')
+  if(lod<1){(F.sheets||=[]).push([u,fy,w,h,.022]);const t=L.trim,T=S.tc;this.bx(F,u-w/2-.14,fy-.05,0,u-w/2,fy+h,.05,t,T,'flr');this.bx(F,u+w/2,fy-.05,0,u+w/2+.14,fy+h,.05,t,T,'flr');this.bx(F,u-w/2-.15,fy+h,0,u+w/2+.15,fy+h+.17,.06,t,T,'flrtb')
    this.bx(F,u-w/2-.05,fy-.35,0,u+w/2+.05,fy-.01,.32,L.concrete,tint('concrete','#9d9a92'),'flrt',[.7,.9])}
   return true}
 

@@ -74,6 +74,8 @@ class Kit {
     if (o.frieze) { const h = o.frieze; this.box(-x - .05, x + .05, e - h, e, -z - .05, z + .05, tr, 0, 'd'); }
     if (o.sill !== false && W[0] == L.clap) this.box(-x - .03, x + .03, f - .02, f + .16, -z - .03, z + .03, tr, 0, 'd');
   }
+  /** graffiti (js/graf.js): piece i with its middle at u, y of this wall, wd metres wide */
+  spray(i, u, y, wd, a, b = a, off = .02) { const m = this.m; (this.gr ||= []).push([i, m[2] + u * m[0] + off * m[1], m[3] + y, m[4] - u * m[1] + off * m[0], Math.atan2(m[1], -m[0]), wd, i < 12 ? wd / 2 : wd, a, b, ((i * 7 + 3) % 5 - 2) * .02]); }
   face(s, w, d, fn) { const q = { f: [0, 0, d / 2, 0], b: [0, 0, -d / 2, PI], r: [w / 2, 0, 0, PI / 2], l: [-w / 2, 0, 0, -PI / 2] }[s]; this.push(...q); fn(this); this.pop(); return this; }
   // ---- a year without neighbors: boards, painted words, and where things can stand
   /** a plank nailed on: centre, length, width, turned by a, from z0 out by th */
@@ -199,6 +201,7 @@ export default async function create(ctx) {
       if (performance.now() - t0 > 6) { await idle(); if (st.dead) return; t0 = performance.now(); }
     }
     const mk = (p, n, t, idx, ex, mt, sh, order) => { const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); G.setAttribute('uv', new T.Float32BufferAttribute(t, 2)); for (const k in ex) G.setAttribute(k, new T.Float32BufferAttribute(ex[k][0], ex[k][1])); G.setIndex(p.length / 3 > 65535 ? new T.Uint32BufferAttribute(idx, 1) : new T.Uint16BufferAttribute(idx, 1)); G.computeBoundingSphere(); const o = new T.Mesh(G, mt); o.castShadow = sh; o.receiveShadow = true; o.matrixAutoUpdate = false; if (order) o.renderOrder = order; tile.group.add(o); st.ms.push(o); return o; };
+    if (K.gr && ctx.graf) st.graf = ctx.graf.add(K.gr, tile);
     if (K.i.length) mk(K.p, K.n, K.t, K.i, { color: [K.c, 3], aL: [K.l, 1], aG: [base0, 1] }, mat, true);
     if (K.signs) { const p = [], n = [], t = [], I = []; for (const s of K.signs) { const r = signs.uv(s.id), b = p.length / 3; s.P.forEach((v, i) => { p.push(...v); n.push(...s.n); t.push(i == 0 || i == 3 ? r[0] : r[2], i < 2 ? r[1] : r[3]); }); I.push(b, b + 1, b + 2, b, b + 2, b + 3); } mk(p, n, t, I, {}, smat, false); }
     if (K.flags) { const p = [], n = [], t = [], W = [], I = []; for (const [x, y, z, s, k] of K.flags) { const r = signs.uv('flag' + k); const M = 8, b = p.length / 3; for (let i = 0; i <= M; i++) for (const e of [0, 1]) { const a = i / M; p.push(x + a * s * 1.8, y - (1 - e) * s, z); n.push(0, .2, 1); t.push(r[0] + (r[2] - r[0]) * a, e ? r[3] : r[1]); W.push(a); if (i < M && !e) I.push(b + i * 2, b + i * 2 + 2, b + i * 2 + 3, b + i * 2, b + i * 2 + 3, b + i * 2 + 1); } } const o = mk(p, n, t, I, { aW: [W, 1] }, fmat, true); }
@@ -214,7 +217,7 @@ export default async function create(ctx) {
       O.push([k, +(px - tile.cx).toFixed(2), +g.toFixed(2), +(pz - tile.cz).toFixed(2), +(a + (r3 - .5) * .2).toFixed(3), { can: 0, news: '#1f3f7a', bike: '#8f2a24', barrel: '#3d5a3a' }[k] || 0]); }
     st.yard = ctx.yard.add(O, tile);
   }
-  function removeTile(tile) { const s = tile.user.lmk; if (!s) return; s.dead = true; if (s.yard) ctx.yard?.remove(s.yard); for (const o of s.ms) { tile.group.remove(o); o.geometry.dispose(); } live.delete(tile); tile.user.lmk = null; }
+  function removeTile(tile) { const s = tile.user.lmk; if (!s) return; s.dead = true; if (s.yard) ctx.yard?.remove(s.yard); if (s.graf) ctx.graf?.remove(s.graf); for (const o of s.ms) { tile.group.remove(o); o.geometry.dispose(); } live.delete(tile); tile.user.lmk = null; }
   return {
     addTile, removeTile, update() { }, setQuality(v) { q = v; }, setSeason() { },
     dispose() { for (const t of [...live]) removeTile(t); arr.dispose(); stex.dispose(); mat.dispose(); smat.dispose(); fmat.dispose(); wmat.dispose(); }, _live: live, data

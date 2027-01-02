@@ -19,7 +19,7 @@ export function handle(m){
  if(m.op=='lod'){// whole tile merged, one index range per building
   G.B.reset();const n=t.b.length,ranges=new Uint32Array(n*2),anch={};for(let i=0;i<n;i++){t.env.b=t.b[i];const a=G.B.ni;safe(t.b[i],m.lod,t);if(m.lod==2&&t.over&&t.over[t.b[i].id]&&t.over[t.b[i].id].sign)anch[i]=G.S.anchor;ranges[i*2]=a;ranges[i*2+1]=G.B.ni-a}
   const s=pack(G.B);s.ranges=ranges;s.anch=anch;return[s,[...buffers(s),ranges.buffer]]}
- if(m.op=='one'){G.B.reset();t.env.b=t.b[m.i];safe(t.b[m.i],0,t);const s=pack(G.B);s.yard=G.Y||[];s.info=m.dbg?{S:{yr:G.S.yr,wall:G.S.wall,col:G.S.col,w:G.S.w,ff:G.S.ff,nf:G.S.nf,sh:G.S.sh}}:null;return[s,buffers(s)]}
+ if(m.op=='one'){G.B.reset();t.env.b=t.b[m.i];safe(t.b[m.i],0,t);const s=pack(G.B);s.yard=G.Y||[];s.graf=G.A||[];s.info=m.dbg?{S:{yr:G.S.yr,wall:G.S.wall,col:G.S.col,w:G.S.w,ff:G.S.ff,nf:G.S.nf,sh:G.S.sh}}:null;return[s,buffers(s)]}
 }
 function safe(b,lod,t){const v=G.B.nv,i=G.B.ni;try{G.build(b,lod,t.env,t.over)}catch(e){G.B.nv=v;G.B.ni=i;console.warn('house',b.id,String(e.stack).slice(0,300))}}
 

@@ -6,6 +6,7 @@ import {ROOMS} from './rooms.js'
 import {COURSE} from './courses.js'
 import {createYard} from './yard.js'
 import {createGarden} from './garden.js'
+import {createGraf} from './graf.js'
 import {streetThings} from './street.js'
 import {LAYERS,L,TSCALE,F_NOSNOW,F_GRIME,F_ROOF,F_LAMP,F_BROKEN,F_SHOP,footprints} from './houses_gen.js'
 const mkArr=(ctx,d,S,srgb)=>{const {THREE}=ctx,t=new THREE.DataArrayTexture(d,S,S,LAYERS.length);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(ctx.quality>1?8:4,ctx.renderer.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return slim(t)}
@@ -93,7 +94,7 @@ export default async function create(ctx){
   g.setAttribute('position',A(r.pos,3));const nb=new THREE.InterleavedBuffer(r.nrm,4);g.setAttribute('normal',new THREE.InterleavedBufferAttribute(nb,3,0,true));g.setAttribute('aLift',new THREE.InterleavedBufferAttribute(nb,1,3,false))
   g.setAttribute('uv',A(r.uv,2));g.setAttribute('aCol',A(r.col,4,true));g.setAttribute('aExt',A(r.ext,4,false));g.setIndex(A(r.idx,1));const s=r.sphere;g.boundingSphere=new THREE.Sphere(new THREE.Vector3(s[0],s[1],s[2]),s[3]+.5);return g}
  const mesh=(g,t,shadow)=>{const m=new THREE.Mesh(g,mat);m.castShadow=shadow;m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();t.tile.group.add(m);return m}
- const yard=ctx.yard=createYard(ctx),garden=createGarden(ctx),drop=m=>{if(!m)return;m.parent&&m.parent.remove(m);m.geometry.dispose();if(m.yard){yard.remove(m.yard);m.yard=null}}
+ const yard=ctx.yard=createYard(ctx),garden=createGarden(ctx),graf=ctx.graf=createGraf(ctx),drop=m=>{if(!m)return;m.parent&&m.parent.remove(m);m.geometry.dispose();if(m.yard){yard.remove(m.yard);m.yard=null}if(m.graf){graf.remove(m.graf);m.graf=null}}
  // merged tile mesh whose buildings can be switched off individually (degenerate index ranges)
  const setVis=(L,i,on)=>{if(!L||L.vis[i]==on)return;L.vis[i]=on;const a=L.ranges[i*2],n=L.ranges[i*2+1];if(!n)return;const ix=L.mesh.geometry.index;if(on)ix.array.set(L.src.subarray(a,a+n),a);else ix.array.fill(0,a,a+n);ix.addUpdateRange(a,n);ix.needsUpdate=true;L.count+=on?n:-n;L.mesh.visible=L.count>0}
  const merged=(r,t,sh)=>{const g=geo(r);g.index.onUploadCallback=function(){this.clearUpdateRanges()};return{mesh:mesh(g,t,sh),src:r.idx.slice(),ranges:r.ranges,vis:new Uint8Array(r.ranges.length/2).fill(1),count:r.idx.length}}
@@ -105,7 +106,7 @@ export default async function create(ctx){
   t.info=r.info;t.ids=r.ids;t.foot=flat.size?r.foot.filter(f=>!flat.has(f.id)):r.foot;t.foot0=r.foot;for(const f of r.foot){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<f.poly.length;i+=2){a=Math.min(a,f.poly[i]);c=Math.max(c,f.poly[i]);b=Math.min(b,f.poly[i+1]);d=Math.max(d,f.poly[i+1])}f.bb=[a,b,c,d]}t.street=yard.add(streetThings(ctx,tile),tile);t.n=r.ids.length;if(!t.n)return;const m=await post({op:'lod',key:t.key,lod:2});if(t.dead||!m.pos)return;if(ctx.idle)await ctx.idle();if(t.dead)return;t.l2=merged(m,t,false);signs(t,m.anch);last.x=1e9
   if(ctx.camera){const c=ctx.camera.position,d=Math.max(Math.abs(c.x-tile.cx)-256,Math.abs(c.z-tile.cz)-256);if(d<R1[q])await want1(t);await near(t,c,true)}}
  async function want1(t){if(t.l1||t.busy1)return;t.busy1=true;const m=await post({op:'lod',key:t.key,lod:1});if(!t.dead&&m.pos){t.l1=merged(m,t,true);for(let i=0;i<t.n;i++)setVis(t.l1,i,0);last.x=1e9}t.busy1=false}
- async function want0(t,i){t.l0.set(i,null);inflight++;const m=await post({op:'one',key:t.key,i});inflight--;if(t.dead||!t.l0.has(i)){return}if(!m.pos||!m.idx.length){t.l0.set(i,0);return}const h=mesh(geo(m),t,true);if(m.yard&&m.yard.length)h.yard=yard.add(m.yard,t.tile);t.l0.set(i,h);last.x=1e9}
+ async function want0(t,i){t.l0.set(i,null);inflight++;const m=await post({op:'one',key:t.key,i});inflight--;if(t.dead||!t.l0.has(i)){return}if(!m.pos||!m.idx.length){t.l0.set(i,0);return}const h=mesh(geo(m),t,true);if(m.yard&&m.yard.length)h.yard=yard.add(m.yard,t.tile);if(m.graf&&m.graf.length)h.graf=graf.add(m.graf,t.tile);t.l0.set(i,h);last.x=1e9}
  function dist(t,i,c){const a=t.info,dx=t.tile.cx+a[i*4]-c.x,dz=t.tile.cz+a[i*4+2]-c.z,dy=(a[i*4+1]+3-c.y);return Math.max(0,Math.sqrt(dx*dx+dz*dz+dy*dy)-a[i*4+3]*.8)}
  async function near(t,c){const W=[];for(let i=0;i<t.n;i++){const d=dist(t,i,c);if(d<R0[q]&&!t.l0.has(i)&&!flat.has(t.ids[i]))W.push([d,i])}W.sort((a,b)=>a[0]-b[0]);await Promise.all(W.slice(0,8).map(w=>want0(t,w[1])))}
  function scan(c){const r0=R0[q],r1=R1[q];let best=null,bd=1e9
@@ -132,11 +133,11 @@ export default async function create(ctx){
  function solid(x,z,r=.3){for(const t of tiles.values()){const lx=x-t.tile.cx,lz=z-t.tile.cz;if(!t.foot||Math.abs(lx)>300||Math.abs(lz)>300)continue;for(const f of t.foot){const b=f.bb;if(lx<b[0]-r||lx>b[2]+r||lz<b[1]-r||lz>b[3]+r)continue;if(hit(f.poly,lx,lz,r))return true}}return false}
  if(ctx.app&&!ctx.app.solid)ctx.app.solid=solid
  /** take building id down; hands over its close-up mesh, if there is one, for whoever wants to show the fall */
- function level(id){flat.add(id);let o=null;for(const t of tiles.values()){const i=t.ids?t.ids.indexOf(id):-1;if(i<0)continue;const m=t.l0.get(i)||null;t.l0.set(i,0);setVis(t.l1,i,0);setVis(t.l2,i,0);t.foot=t.foot.filter(f=>f.id!==id);o={tile:t.tile,i,mesh:m,foot:t.foot0.filter(f=>f.id===id)}}last.x=1e9;return o}
+ function level(id){flat.add(id);let o=null;for(const t of tiles.values()){const i=t.ids?t.ids.indexOf(id):-1;if(i<0)continue;const m=t.l0.get(i)||null;if(m&&m.graf){graf.remove(m.graf);m.graf=null}t.l0.set(i,0);setVis(t.l1,i,0);setVis(t.l2,i,0);t.foot=t.foot.filter(f=>f.id!==id);o={tile:t.tile,i,mesh:m,foot:t.foot0.filter(f=>f.id===id)}}last.x=1e9;return o}
  let pend=false
  return{addTile,
   removeTile(tile){const t=tile.user.houses;if(!t)return;t.dead=true;tiles.delete(t.key);if(t.street)yard.remove(t.street);for(const m of t.l0.values())if(m)drop(m);t.l0.clear();drop(t.l1&&t.l1.mesh);drop(t.l2&&t.l2.mesh);t.l1=t.l2=null;if(t.signs){t.signs.material.map.dispose();t.signs.material.dispose();drop(t.signs)}tile.user.houses=null;post({op:'drop',key:t.key})},
-  yard,garden,update(dt,c){yard.update(dt||0,c);garden.update(c);garden.hide(flat.has(garden.id));clock+=dt||0;const mv=Math.abs(c.x-last.x)+Math.abs(c.z-last.z)+Math.abs(c.y-last.y);if(mv<1.5&&!pend)return;if(clock<.05&&mv<1e6)return;clock=0;last.copy(c);pend=!!scan(c)},
+  yard,garden,graf,update(dt,c){yard.update(dt||0,c);graf.update(c);garden.update(c);garden.hide(flat.has(garden.id));clock+=dt||0;const mv=Math.abs(c.x-last.x)+Math.abs(c.z-last.z)+Math.abs(c.y-last.y);if(mv<1.5&&!pend)return;if(clock<.05&&mv<1e6)return;clock=0;last.copy(c);pend=!!scan(c)},
   setQuality(v){q=v;last.x=1e9;yard.setQuality(v)},setSeason(){},
   stats(){let a=0,b=0,d=0,n=0;for(const t of tiles.values()){for(const m of t.l0.values())if(m){a+=m.geometry.index.count/3;n++}if(t.l1)b+=t.l1.count/3;if(t.l2)d+=t.l2.count/3}return{lod0:a,near:n,lod1:b,lod2:d,tiles:tiles.size,inflight,worker:!!wk}},
-  collide,solid,material:mat,tiles,flat,level,async restore(tile){const t=tile.user.houses;if(!t)return;this.removeTile(tile);await addTile(tile)},dispose(){wk&&wk.terminate();tA.dispose();tB.dispose();mat.dispose();yard.dispose();garden.dispose()}}}
+  collide,solid,material:mat,tiles,flat,level,async restore(tile){const t=tile.user.houses;if(!t)return;this.removeTile(tile);await addTile(tile)},dispose(){wk&&wk.terminate();tA.dispose();tB.dispose();mat.dispose();yard.dispose();garden.dispose();graf.dispose()}}}

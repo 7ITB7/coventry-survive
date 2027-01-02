@@ -1,0 +1,26 @@
+// Graffiti: what people sprayed on their town after it started. The house generator says where there is room on a wall, this draws all of it in one go
+// from one sheet (tex/graf.webp: red = first color, green = second color on top, blue = light and dark inside the paint).
+/** the pieces: [x, y, w, h] on a sheet of 8 x 4. 0-5 big letters, 6-11 sprayed words, 12-19 signs */
+export const PIECES = [...Array(12)].map((_, i) => [i % 4 * 2, i / 4 | 0, 2, 1]).concat([...Array(8)].map((_, i) => [i, 3, 1, 1]))
+const INK = { red: '#a11c14', black: '#15161a', white: '#dedace', orange: '#d9581a', blue: '#1f5fb0', green: '#58b848', yellow: '#e0b21c', pink: '#d4487e', teal: '#1f9a94', violet: '#6a3fa0', blood: '#5e120d', soot: '#15110e' }
+const MAX = 420
+export function createGraf(ctx) {
+  const { THREE, u } = ctx, items = new Set(), tex = ctx.tex('tex/graf.webp', { srgb: false, aniso: 4 }), g = new THREE.PlaneGeometry(1, 1), cell = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3), b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), M = new THREE.Matrix4(), C = new THREE.Color(), last = { x: 1e9, z: 0 }; let far = 90, dirty = true
+  g.setAttribute('gCell', cell); g.setAttribute('gA', a); g.setAttribute('gB', b)
+  const mat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); mat.name = 'graf'; mat.defines = { COV_BREAK: 1 }
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { gT: { value: tex }, gN: { value: ctx.noise || null } })
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 gCell;attribute vec3 gA;attribute vec4 gB;varying vec2 gU,gQ;varying vec3 gCa,gCb;varying float gS,gD,gM;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngU=vec2(gCell.x+uv.x*gCell.z,1.-gCell.y-(1.-uv.y)*gCell.w);gCa=gA;gCb=gB.rgb;gS=gB.a;gM=0.;if(gCell.z<0.){gM=-gCell.z;gU=uv;}vec4 gW=instanceMatrix*vec4(position,1.);gQ=vec2(gW.x+gW.z,gW.y);gD=distance((modelMatrix*gW).xyz,cameraPosition);')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D gT,gN;varying vec2 gU,gQ;varying vec3 gCa,gCb;varying float gS,gD,gM;').replace('#include <map_fragment>', `if(gM>.5){ float k,n=texture2D(gN,gQ*.34+gS).g,n2=texture2D(gN,gQ*1.3+gS).r; vec3 c=gCa; if(gM<1.5){ float e=abs(gU.x-.5)*2.,wd=mix(.66,.98,sqrt(gU.y)); k=(1.-smoothstep(.25+n*.35,1.,gU.y))*(1.-smoothstep(wd-.42,wd,e+(n-.5)*.5))*(.55+n2*.55); } else { vec2 q=gU*vec2(8.,5.5),b=floor(q),h=fract(sin(vec2(dot(b,vec2(12.9,78.2)),dot(b,vec2(39.3,11.1)))+gS*40.)*4375.5); float on=step(.60,fract(h.x*7.3+h.y*3.1))*step(length(gU-.5),.47),d=length(fract(q)-.3-h*.4)+(n2-.5)*.08; k=on*(1.-smoothstep(.10,.19,d)); c=mix(vec3(.012),vec3(.42,.38,.32),smoothstep(.085,.12,d)); k*=.95; } diffuseColor=vec4(c,k*.9*smoothstep(92.,74.,gD)); if(diffuseColor.a<.01)discard; } else { vec3 t=texture2D(gT,gU).rgb; float k=smoothstep(.08,.48,max(t.r,t.g)),q=smoothstep(.3,.7,t.g); float n1=texture2D(gN,gQ*.9+gS).g,n2=texture2D(gN,gQ*.13+gS*2.).r; // the weather has been at it
+  k*=mix(.82,1.,smoothstep(.30,.52,n1))*mix(.88,1.,smoothstep(.35,.6,n2)); vec3 c=mix(gCa,gCb*(.55+t.b*.75),q); diffuseColor=vec4(c,k*.96*smoothstep(${'FAR'}.,${'NEAR'}.,gD)); if(diffuseColor.a<.01)discard; }`.replace('FAR', '92').replace('NEAR', '74'))
+  }; mat.customProgramCacheKey = () => 'graf2'
+  const mesh = new THREE.InstancedMesh(g, mat, MAX); mesh.name = 'graf'; mesh.count = 0; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = -7; mesh.matrixAutoUpdate = false; ctx.scene.add(mesh)
+  return {
+    items, mesh,
+    /** L = [[piece, x, y, z, heading of the wall, width, height, first color, second color, tilt], ...] in tile coordinates, x y z = the middle */
+    add(L, tile) { const O = []; for (const [i, x, y, z, h, w, ht, c1, c2, r] of L) { const nx = Math.sin(h), nz = -Math.cos(h), it = { i, x: x + tile.cx, z: z + tile.cz, c: [C.set(INK[c1] || c1).toArray(), C.set(INK[c2] || c2).toArray()], s: (x * 7.13 + z * 3.7) % 1, m: new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz)) }; it.m.multiply(M.makeRotationZ(r || 0)).multiply(M.makeScale(w, ht, 1)).setPosition(it.x, y, it.z); items.add(it); O.push(it) } dirty = true; return O },
+    remove(L) { for (const it of L) items.delete(it); dirty = true },
+    update(c) { if (!dirty && Math.abs(c.x - last.x) + Math.abs(c.z - last.z) < 4) return; dirty = false; last.x = c.x; last.z = c.z; const N = []; for (const it of items) { const d = Math.hypot(it.x - c.x, it.z - c.z); if (d < far + 6) N.push([d, it]) } if (N.length > MAX) { N.sort((p, q) => p[0] - q[0]); N.length = MAX } N.forEach(([, it], n) => { mesh.setMatrixAt(n, it.m); const p = PIECES[it.i]; if (!p) cell.setXYZW(n, 0, 0, 19 - it.i, 1); else cell.setXYZW(n, p[0] / 8, p[1] / 4, p[2] / 8, p[3] / 4); a.setXYZ(n, ...it.c[0]); b.setXYZW(n, ...it.c[1], it.s) }); mesh.count = N.length; mesh.visible = N.length > 0; mesh.instanceMatrix.needsUpdate = cell.needsUpdate = a.needsUpdate = b.needsUpdate = true },
+    dispose() { mesh.removeFromParent(); g.dispose(); mat.dispose(); mesh.dispose() }
+  }
+}

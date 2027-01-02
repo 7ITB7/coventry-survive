@@ -16,7 +16,7 @@ let line = Promise.resolve();
 /** one at a time where memory is short, so the unpacked pictures never pile up */
 export const turn = f => { if (!LEAN) return f(); const p = line.then(f, f); line = p.catch(() => { }); return p; };
 // half-size copies of the town's own pictures (tex/s)
-const TOWN = new Set(['trees_far_s.webp', 'trees_far_w.webp', 'trees_farn_s.webp', 'trees_farn_w.webp', 'trees_leaf.webp', 'trees_bark.webp', 'trees_grass.webp', 'trees_grass_n.webp', 'prop_signs.webp', 'road_macro.jpg', 'road_leaf.webp', 'road_leaf_n.webp', 'road_grav.jpg', 'road_grav_n.webp', 'lmk_atlas.jpg']);
+const TOWN = new Set(['trees_far_s.webp', 'trees_far_w.webp', 'trees_farn_s.webp', 'trees_farn_w.webp', 'trees_leaf.webp', 'trees_bark.webp', 'trees_grass.webp', 'trees_grass_n.webp', 'prop_signs.webp', 'road_macro.jpg', 'road_leaf.webp', 'road_leaf_n.webp', 'road_grav.jpg', 'road_grav_n.webp', 'lmk_atlas.jpg', 'graf.webp']);
 const FARAWAY = /^tex\/trees_farn?_/, TINT = /^world\/(tint(_fall)?\.jpg)$/;
 /** the same for a path like tex/trees_leaf.webp */
 export const town = p => SLIM && TINT.test(p) ? p.replace(TINT, 'world/s/$1') : LEAN && FARAWAY.test(p) ? 'tex/s/' + p.slice(4) : LEAN && /^tex\/[^/]+$/.test(p) && TOWN.has(p.slice(4)) ? 'tex/s/' + p.slice(4) : p;
