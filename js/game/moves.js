@@ -290,6 +290,7 @@ export default function createMoves(L) {
     if (!n) return null; face = h ?? face; P0.an = an(n); P0.rate = v; P0.h = h; P0.t = q; P0.grab = M && st === 'vault' ? M.y0 + (M.h || .9) : M && (st === 'climb' || st === 'mantle') ? M.y1 : null; P0.aim = M?.A && st === 'grapple' ? Math.atan2(M.A.y - W.y - 1.5, hyp(M.A.x - W.x, M.A.z - W.z) || .1) : 0; return P0;
   }
   function press(on) { // the one button
+    if (L.versus?.passing) return;
     if (on === held) return; held = on; heldT = 0; if (!on || !G() || g.halt || g.hud.isOpen) return; const r = ride(); if (r?.car) return L.drive.horn(true); if (r && !r.fly) return; const a = act = choose(); actT = .12; if (a.k === 'vault' || a.k === 'climb') { if (st === 'ground' || st === 'swim') path(a); } else if (a.k === 'grapple') grapple(a.at); else if (a.k) doIt(a.k === 'zip' ? 'zip' : a.k);
   }
   function press2(on) { // the small one: crouch, slide, hand brake

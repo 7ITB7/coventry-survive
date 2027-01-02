@@ -129,6 +129,7 @@ async function main(){
     for(const o of modules)if(o.m.update)try{const n=scene.children.length;o.m.update(dt,camera.position);for(let k=n;k<scene.children.length;k++)scene.children[k].userData.mod??=o.name;}catch(e){o.ue=(o.ue||0)+1;if(o.ue<4)console.error('update '+o.name+': '+(e&&e.stack||e));}
     if(app.line)app.line.update(dt,camera.position.x,camera.position.z);
     if(app.ui?.update)try{app.ui.update(dt);}catch(e){if(!app.uiErr)console.error('ui',e);app.uiErr=1;}
+    if(app.game?.showing)try{app.game.fit(dt);}catch(e){app.game.fitting(null);}
     if(app.game?.active)try{app.game.update(dt);}catch(e){app.gameErr=(app.gameErr||0)+1;if(app.gameErr<6)console.error('game: '+(e&&e.stack||e));}
     snow&&snow.update(dt);
     beams?.update(!!app.game?.inside); water?.step(dt,camera);

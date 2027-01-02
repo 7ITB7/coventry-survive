@@ -72,6 +72,8 @@ export default function createBoats(L) {
     }; live.add(o); return o;
   }
 
+  build = g.MIR.wheels(build, 'boat');
+
   // ------------------------------------------------------------------ water: where it is, where the docks are, and what a boat leaves on it
   const lakeY = 155.9, wj = app.world?.water || {}, DOCKS = [...(wj.docks || []).map(d => ({ ...d, g: 0 })), ...(wj.docksGuess || []).map(d => ({ ...d, g: 1 }))].filter(d => d.l > 0 && d.x < 2420 && d.z > -800 && d.z < 1340).map(d => ({ ...d, c: cos(d.a), s: sin(d.a) }));
   for (const d of PIER) { DOCKS.push({ ...d, g: 0, c: cos(d.a), s: sin(d.a) }); T.addDock?.({ ...d, on: () => !!app.game?.active && !G()?.vs }); } const pier = createPier(L), camp = createCamp(L);
