@@ -16,6 +16,7 @@ import createVersus from './versus.js';
 import createBoats, { BOATS } from './boats.js';
 import createFishing from './fishing.js';
 import createDrive from './drive.js';
+import { has } from './pack.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; }, hyp = Math.hypot, R = Math.random, pick = a => a[R() * a.length | 0];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), turn = (h, to, m) => h + clamp(wrap(to - h), -m, m), to = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z)), dist = (a, b) => hyp(a.x - b.x, a.z - b.z);
 
@@ -143,9 +144,10 @@ export default async function createLife(app, g, progress = () => { }) {
   function fuelRide(r) { if (!(G().bag.gas > 0)) return; g.take({ gas: 1 }); r.fuel = Math.min(100, r.fuel + 60); g.snd.play('water'); g.hud.toast('Tank at ' + Math.round(r.fuel) + '%.'); g.hud.refresh(); }
 
   // ------------------------------------------------------------------ dogs
-  const dogs = [], DK = Object.keys(DOGS); const dog = k => dogs.find(d => d.k === k), alive = d => d.st !== 'down';
+  const dogs = []; const dog = k => dogs.find(d => d.k === k), alive = d => d.st !== 'down';
   const dogSave = k => (G().dogs ||= {})[k] ||= { hp: DOGS[k].hp, come: 1 };
-  function addDogs() { if (!A || dogs.length) return; DK.forEach((k, i) => { const s = dogSave(k), a = S.heading + 2 + i * .7, x = S.x + Math.sin(a) * 2.4, z = S.z - Math.cos(a) * 2.4, id = A.spawn(k); if (id < 0) return; dogs.push({ dog: 1, k, id, c: DOGS[k], s, x, z, y: T.floor(x, z), h: S.heading, st: 'follow', an: 'idle', rate: 0, still: 0, th: R() * .4, cool: 0, bite: 0, t: 0, inn: false, bark: 0, hit: 0, sc: 5 + R() * 5, bend: 0, bt: 0 }); }); }
+  /** the dogs that are turned on, and no others */
+  function addDogs() { if (!A) return; for (let i = dogs.length; i--;) { const d = dogs[i]; if (!has(d.k)) { A.remove(d.id); d.st = 'down'; d.gone = 1; d.ab = d.car = 0; dogs.splice(i, 1); for (const z of [...g.foes(), ...men, ...beasts]) if (z.foe === d) z.foe = null; } } Object.keys(DOGS).forEach((k, i) => { if (!has(k) || dog(k)) return; const s = dogSave(k), a = S.heading + 2 + i * .7, x = S.x + Math.sin(a) * 2.4, z = S.z - Math.cos(a) * 2.4, id = A.spawn(k); if (id < 0) return; dogs.push({ dog: 1, k, id, c: DOGS[k], s, x, z, y: T.floor(x, z), h: S.heading, st: 'follow', an: 'idle', rate: 0, still: 0, th: R() * .4, cool: 0, bite: 0, t: 0, inn: false, bark: 0, hit: 0, sc: 5 + R() * 5, bend: 0, bt: 0 }); }); }
   function dogHurt(d, n, z) { if (d.st === 'down') return; d.s.hp -= n; d.hit = .3; A.hitFlash(d.id); if (z) { d.foe = z; } if (d.s.hp <= 0) { d.s.hp = 0; d.st = 'down'; d.t = 50; d.foe = null; g.say(d, 'growl'); g.hud.toast(`${d.c.n} is down. Use a bandage, or give it time.`); } else if (R() < .4) g.say(d, 'growl'); }
   function dogUp(d, k) { d.s.hp = Math.max(d.s.hp, d.c.hp * k); d.st = 'follow'; A.remove(d.id); d.id = A.spawn(d.k); g.say(d, 'bark'); }
   function stepDog(d, dt, i) {
@@ -306,7 +308,7 @@ export default async function createLife(app, g, progress = () => { }) {
     const cp = ctx.camera.position; clock += dt; P?.key?.(0); if ((slow -= dt) <= 0) { slow = .3; syncRides(); syncForts(); sleeves(); if (F) gates(); } if (!halt) { if (!versus.passing) moves.step(dt); stepMe(dt); brk.step(dt); home.step(dt); } else if (g.hud?.dressing === 'me') { addMe(); if (me >= 0) P.set(me, W.x, W.y, W.z, dressH, 'idle', 1); } versus.tick(dt); if (!G()?.vs) return; if (!halt) drive.step(dt); A?.update(dt, cp); drive.late(dt); for (const f of fx) if (f.t > 0 && (f.t -= dt) <= 0) f.s.visible = false; P?.update(dt, cp); Q?.update(dt, cp); F?.update(dt, cp);
   }
   function update(dt, halt) {
-    if (!G()) return; if (G().vs) return updateVs(dt, halt); clock += halt ? 0 : dt; const cp = ctx.camera.position; if (!halt) { slow -= dt; if (slow <= 0) { slow = .3; syncRides(); syncForts(); sleeves(); if (shell) shell.m.visible = !inside(); if (F) gates(); if (tick++ % 3 === 0) { syncJob(); helpers(); if (A && !dogs.length && !inside()) addDogs(); } } spawnCivs(dt); patrols(dt); spawnWild(dt); }
+    if (!G()) return; if (G().vs) return updateVs(dt, halt); clock += halt ? 0 : dt; const cp = ctx.camera.position; if (!halt) { slow -= dt; if (slow <= 0) { slow = .3; syncRides(); syncForts(); sleeves(); if (shell) shell.m.visible = !inside(); if (F) gates(); if (tick++ % 3 === 0) { syncJob(); helpers(); if (A && !inside() && !quests.dog) addDogs(); } } spawnCivs(dt); patrols(dt); spawnWild(dt); }
     if (versus.on) versus.tick(dt); if (inside()) hideOut(); if (!halt) { const pd = quests.dog; for (let i = 0; i < dogs.length; i++) { const d = dogs[i]; if (!pd) stepDog(d, dt, i); else if (d !== pd.d) A.set(d.id, d.x, d.y, d.z, d.h, d.st === 'down' ? 'die' : 'sit', 1); } if (!inside()) { for (let i = men.length - 1; i >= 0; i--) if (men[i]) stepMan(men[i], dt); for (let i = beasts.length - 1; i >= 0; i--) if (beasts[i]) stepBeast(beasts[i], dt); } moves.step(dt); home.step(dt); fishing.step(dt); stepMe(dt); crime.step(dt); folk.update(dt); versus.quest(1); quests.step(dt); versus.quest(0); war.step(dt); brk.step(dt); air.step(dt); boats.step(dt); drive.step(dt); bosses.step(dt); } else if (g.hud?.dressing) { if (g.hud.dressing === 'me') { addMe(); if (me >= 0) P.set(me, W.x, W.y, W.z, dressH, 'idle', 1); } else folk.dressStep(dt); P?.update(dt, cp); }
     drive.late(halt ? 0 : dt); for (const f of fx) if (f.t > 0 && (f.t -= dt) <= 0) f.s.visible = false; if (!(halt && g.hud?.dressing)) P?.update(halt ? 0 : dt, cp); fishing.late(me); A?.update(halt ? 0 : dt, cp); Q?.update(halt ? 0 : dt, cp); F?.update(halt ? 0 : dt, cp);
   }

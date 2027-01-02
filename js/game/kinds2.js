@@ -181,7 +181,7 @@ export default function createKinds(H) {
     // ---------------------------------------------------------------- choice
     choice: {
       go(s, r) { r.t = .25; }, step(s, r, c, dt) {
-        if (r.done) { const o = r.done, i = o.go; return i != null ? { go: i } : 1; } if (!r.up && (r.t -= dt) <= 0 && !g.hud.isOpen && !g.moving) { r.up = 1; r.left = s.t || 0; const api = H.api(), L0 = H.lines(typeof s.L === 'function' ? s.L(api) : s.L || [[s.who || 'You', s.ask]]); g.hud.scene(L0, s.O.map(o => ({ t: H.fill(o.t), f: () => { (G().qs.pick ||= {})[s.key || c.d.id] = o.v ?? o.t; c.mem.pick = o.v ?? o.t; o.do?.(api, c); if (o.say) H.say(o.say); r.done = o; } }))); }
+        if (r.done) { const o = r.done, i = o.go; return i != null ? { go: i } : 1; } if (!r.up && (r.t -= dt) <= 0 && !g.hud.isOpen && !g.moving) { r.up = 1; r.left = s.t || 0; const api = H.api(), L0 = H.lines(typeof s.L === 'function' ? s.L(api) : s.L || [[s.who || 'You', s.ask]]); g.hud.scene(L0, (typeof s.O === 'function' ? s.O(api) : s.O).map(o => ({ t: H.fill(o.t), f: () => { (G().qs.pick ||= {})[s.key || c.d.id] = o.v ?? o.t; c.mem.pick = o.v ?? o.t; o.do?.(api, c); if (o.say) H.say(o.say); r.done = o; } }))); }
       }, sub: () => ' ' },
 
     // ---------------------------------------------------------------- the odd ones
